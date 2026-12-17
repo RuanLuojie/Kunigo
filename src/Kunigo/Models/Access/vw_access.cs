@@ -22,7 +22,7 @@ namespace Models.Access;
 [Keyless]
 public partial class vw_access
 {
-    /// <summary>account＝人員；device＝已核准的裝置金鑰；pending＝待核准的裝置金鑰；login＝n8n 寫入的一次登入；ticket＝站台寫入的一次登入（票）；logout_all＝登出所有裝置；connection＝Claude 連線；passkey＝通行金鑰；join_code＝加入碼。</summary>
+    /// <summary>account＝人員；device＝已核准的裝置金鑰；pending＝待核准的裝置金鑰；login＝n8n 寫入的一次登入；ticket＝站台寫入的一次登入（票）；logout_all＝登出所有裝置；connection＝Claude 連線；passkey＝通行金鑰；join_code＝加入碼；setup＝設定連結。</summary>
     [StringLength(20)]
     public string? type { get; set; }
 
@@ -87,7 +87,7 @@ public partial class vw_access
     /// <summary>[pending][ticket] 核准時的三個選項數字（含正確者）。</summary>
     public List<short>? options { get; set; }
 
-    /// <summary>[device] 登入有效：已核准、未登出、未閒置超過 lasts、不早於密碼變更；[ticket] 票算數：放行（done）、人員有效、沒登出、之後沒有登出所有裝置、不早於密碼變更；[connection] 通行權杖未過期；[join_code] 還沒用過、沒過期。</summary>
+    /// <summary>[device] 登入有效：已核准、未登出、未閒置超過 lasts、不早於密碼變更；[ticket] 票算數：放行（done）、人員有效、沒登出、之後沒有登出所有裝置、不早於密碼變更；[connection] 通行權杖未過期；[join_code][setup] 還沒用過、沒過期。</summary>
     public bool? active { get; set; }
 
     /// <summary>[device][pending] 目前登入的編號（最新一筆通過的 login）。</summary>
@@ -115,11 +115,11 @@ public partial class vw_access
     /// <summary>[connection] 更新權杖的 SHA-256。</summary>
     public byte[]? refresh_hash { get; set; }
 
-    /// <summary>[device][pending][login] 核准者；[ticket] 算數的核准者（另一筆登入的編號或加入碼的雜湊）；空為待核准。</summary>
+    /// <summary>[device][pending][login] 核准者；[ticket] 算數的核准者（另一筆登入的編號、加入碼的雜湊或設定連結的權杖）；空為待核准。</summary>
     [Column(TypeName = "character varying")]
     public string? approved_by { get; set; }
 
-    /// <summary>[connection] 通行權杖到期時刻；[join_code] 加入碼到期時刻，空為不限。</summary>
+    /// <summary>[connection] 通行權杖到期時刻；[join_code] 加入碼到期時刻，空為不限；[setup] 設定連結到期時刻。</summary>
     public DateTime? expires_at { get; set; }
 
     /// <summary>[connection] 更新權杖到期時刻。</summary>

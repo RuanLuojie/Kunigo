@@ -150,11 +150,11 @@ SELECT l.id,
                     ELSE w.html
                END AS html) AS v
  CROSS JOIN LATERAL (
-        -- 畫面上看的內文用的變數：沒鎖的照原樣；這封信有鎖住的變數時，內文裡沒給值的那幾個就是鎖住的，換成遮住的字
+        -- 畫面上看的內文用的變數：沒鎖的照原樣；這封信有鎖住的變數時，內文裡公司資料和信本身都沒給值的那幾個就是鎖住的，換成遮住的字
         SELECT COALESCE(b.variables, '{}'::jsonb) || COALESCE(l.template_variables, '{}'::jsonb)
                || COALESCE((SELECT jsonb_object_agg(g.name, '••••••••')
                               FROM (SELECT DISTINCT (regexp_matches(COALESCE(l.html, t.html), '\{\{\{([A-Za-z0-9_]+)\}\}\}', 'g'))[1] AS name) AS g
-                             WHERE l.secret IS NOT NULL AND NOT (COALESCE(l.template_variables, '{}'::jsonb) ? g.name)), '{}'::jsonb) AS variables) AS y
+                             WHERE l.secret IS NOT NULL AND NOT ((COALESCE(b.variables, '{}'::jsonb) || COALESCE(l.template_variables, '{}'::jsonb)) ? g.name)), '{}'::jsonb) AS variables) AS y
 UNION ALL
 SELECT m.id,
        k.state,

@@ -27,7 +27,7 @@ SET client_min_messages = warning;
 \ir databases/person/schemas/principal/functions/describe_change.sql
 \ir databases/person/schemas/principal/functions/issue_email.sql
 \ir databases/person/schemas/principal/functions/issue_employee_no.sql
-\ir databases/person/schemas/principal/functions/issue_password.sql
+\ir databases/person/schemas/principal/functions/issue_setup.sql
 \ir databases/person/schemas/principal/functions/keep_created_at.sql
 \ir databases/person/schemas/principal/functions/log_change.sql
 \ir databases/person/schemas/principal/functions/names_of.sql
@@ -36,6 +36,7 @@ SET client_min_messages = warning;
 \ir databases/person/schemas/principal/functions/queue_notice.sql
 \ir databases/person/schemas/principal/functions/random_text.sql
 \ir databases/person/schemas/principal/functions/stamp_password_changed.sql
+\ir databases/person/schemas/principal/functions/set_password.sql
 \ir databases/person/schemas/principal/functions/start.sql
 \ir databases/person/schemas/principal/tables/principal.sql
 \ir databases/person/schemas/access_key/foreign_tables/access_key.sql

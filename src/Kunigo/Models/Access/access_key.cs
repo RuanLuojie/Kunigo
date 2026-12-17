@@ -19,7 +19,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Models.Access;
 
-/// <summary>登入主題發生過的事：裝置金鑰、登入、核准、撤銷、簽過名的請求、登出所有裝置、加入碼、Claude 連線與換權杖、通行金鑰，只新增不改，一事一列，以 type 區分。驗密碼、外洩檢查的結果由站台照實寫入，放行與否、有效與否由 vw_access 計算。</summary>
+/// <summary>登入主題發生過的事：裝置金鑰、登入、核准、撤銷、簽過名的請求、登出所有裝置、加入碼、設定連結、Claude 連線與換權杖、通行金鑰，只新增不改，一事一列，以 type 區分。驗密碼、外洩檢查的結果由站台照實寫入，放行與否、有效與否由 vw_access 計算。</summary>
 [Table("access_key", Schema = "access_key")]
 [Index("type", "device_code", "code", Name = "access_key_code_key", IsUnique = true)]
 [Index("device_code", "type", "created_at", Name = "access_key_device")]
@@ -34,15 +34,15 @@ public partial class access_key
     [Key]
     public int id { get; set; }
 
-    /// <summary>device＝裝置金鑰；login＝一次登入；approve＝核准裝置；revoke＝撤銷；use＝簽過名的請求；logout_all＝登出所有裝置；join_code＝加入碼；connection＝Claude 連線；renew＝Claude 連線換權杖；passkey＝通行金鑰。</summary>
+    /// <summary>device＝裝置金鑰；login＝一次登入；approve＝核准裝置；revoke＝撤銷；use＝簽過名的請求；logout_all＝登出所有裝置；join_code＝加入碼；setup＝設定連結；connection＝Claude 連線；renew＝Claude 連線換權杖；passkey＝通行金鑰。</summary>
     [StringLength(20)]
     public string type { get; set; } = null!;
 
-    /// <summary>人員 AD。[login] 信箱或通行金鑰的主人，找不到為空；[device]、[approve]、[revoke]、[logout_all]、[join_code]、[connection]、[renew]、[passkey] 那一位。</summary>
+    /// <summary>人員 AD。[login] 信箱或通行金鑰的主人，找不到為空；[device]、[approve]、[revoke]、[logout_all]、[join_code]、[setup]、[connection]、[renew]、[passkey] 那一位。</summary>
     [StringLength(40)]
     public string? owner_no { get; set; }
 
-    /// <summary>編號：隨機 32 位十六進位。[use] 請求的隨機編號，同一裝置金鑰內唯一；[join_code] 加入碼（去連字號、大寫）的 SHA-256 十六進位；[logout_all] 信上的權杖。</summary>
+    /// <summary>編號：隨機 32 位十六進位。[use] 請求的隨機編號，同一裝置金鑰內唯一；[join_code] 加入碼（去連字號、大寫）的 SHA-256 十六進位；[setup] 設定連結上的權杖（隨機 32 位十六進位）；[logout_all] 信上的權杖。</summary>
     [StringLength(64)]
     public string code { get; set; } = null!;
 
@@ -86,7 +86,7 @@ public partial class access_key
     /// <summary>[approve] 用已核准的裝置核准時選的數字：核准裝置金鑰時等於那台的 match_number 才寫 approve、不等寫 revoke mismatch；核准站台寫入的登入時照選的寫入，等不等於那筆登入的 match_number 由 vw_access 判斷。</summary>
     public short? answer_number { get; set; }
 
-    /// <summary>[approve] 核准者：已核准的裝置金鑰編號、核准者那一筆登入的編號（login 的 code），或加入碼的雜湊（等於 join_code 的 code，該加入碼即用掉）；[connection] 同意授權時的裝置金鑰。</summary>
+    /// <summary>[approve] 核准者：已核准的裝置金鑰編號、核准者那一筆登入的編號（login 的 code），加入碼的雜湊（等於 join_code 的 code），或設定連結的權杖（等於 setup 的 code）；加入碼、設定連結即用掉；[connection] 同意授權時的裝置金鑰。</summary>
     [StringLength(64)]
     public string? approved_by { get; set; }
 
@@ -107,7 +107,7 @@ public partial class access_key
     /// <summary>[login] 閒置多久後登入結束（n8n 的 AUTH_IDLE_MINUTES）；[connection] 通行權杖效期長度。</summary>
     public TimeSpan? lasts { get; set; }
 
-    /// <summary>[connection] 通行權杖到期時刻；[join_code] 加入碼到期時刻，空為不限。</summary>
+    /// <summary>[connection] 通行權杖到期時刻；[join_code] 加入碼到期時刻，空為不限；[setup] 設定連結到期時刻；重發過的舊連結由 vw_access 算成不能用。</summary>
     public DateTime? expires_at { get; set; }
 
     /// <summary>[connection] 更新權杖到期時刻。</summary>

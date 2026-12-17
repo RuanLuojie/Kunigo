@@ -26,7 +26,7 @@ public class OrgService(OrgLogic logic)
     public OrgLogic.Answer LoadSaved(OrgLogic.SaveInput input) =>
         logic.Save(input);
 
-    /// <summary>對一筆做一件事：辦好、發加入碼、更換密碼、停用、刪除、復原</summary>
+    /// <summary>對一筆做一件事：辦好、發設定連結、更換密碼、停用、刪除、復原</summary>
     /// <param name="input">哪一頁、哪一筆、做什麼</param>
     public OrgLogic.Answer LoadActed(OrgLogic.ActInput input) =>
         logic.Act(input);

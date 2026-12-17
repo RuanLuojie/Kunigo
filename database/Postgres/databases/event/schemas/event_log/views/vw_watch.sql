@@ -136,7 +136,7 @@ SELECT 'detail', l.range, l.range_text, l.position, l.part, l.id, l.who, l.level
                (SELECT jsonb_agg(jsonb_build_array(to_char(r.created_at AT TIME ZONE 'Asia/Taipei', 'YYYY-MM-DD HH24:MI'), r.text) ORDER BY r.created_at DESC)
                   FROM unnest((array_agg(e.created_at ORDER BY e.created_at DESC))[1:5],
                               (array_agg(CASE e.type WHEN 'request' THEN concat_ws('，', '打了 ' || left(e.path, 120), '回 ' || e.status_code) WHEN 'login_failed' THEN '登入失敗' WHEN 'login_blocked' THEN '在黑名單上，沒有放行' WHEN 'login_leaked' THEN '密碼在外洩資料裡，沒有放行' WHEN 'login' THEN '登入' WHEN 'logout_all' THEN '登出所有裝置'
-                                             WHEN 'device_request' THEN '新裝置等核准' WHEN 'join_request' THEN '新裝置等加入碼' WHEN 'device_add' THEN '核准一台新裝置' WHEN 'device_join' THEN '用加入碼加入裝置' WHEN 'device_reject' THEN '沒有核准新裝置' WHEN 'device_revoke' THEN '登出一台裝置'
+                                             WHEN 'device_request' THEN '新裝置等核准' WHEN 'join_request' THEN '第一台裝置等設定連結' WHEN 'device_add' THEN '核准一台新裝置' WHEN 'device_join' THEN '用設定連結加入裝置' WHEN 'device_reject' THEN '沒有核准新裝置' WHEN 'device_revoke' THEN '登出一台裝置'
                                              WHEN 'mcp_grant' THEN '授權一個 Claude 連線' WHEN 'mcp_revoke' THEN '撤銷一個 Claude 連線' WHEN 'step_up' THEN '再驗證一次' WHEN 'account_change' THEN '改了帳號資料' WHEN 'vault_unlock' THEN '解鎖密碼庫' WHEN 'vault_reveal' THEN '看了一項密碼'
                                              WHEN 'form_submit' THEN '送出表單' WHEN 'error' THEN '站台出錯' WHEN 'change' THEN '改了一筆資料' ELSE '其他紀錄（' || e.type || '）' END ORDER BY e.created_at DESC))[1:5]) AS r(created_at, text)) AS recent,
                jsonb_build_array(

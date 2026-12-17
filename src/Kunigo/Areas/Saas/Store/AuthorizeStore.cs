@@ -8,7 +8,7 @@ using Models.Access;
 namespace Kunigo.Areas.Saas.Store;
 
 /// <summary>登入這個主題唯一碰資料庫與外面的型別</summary>
-/// <remarks>讀 access 庫的 vw_access 一支、event 庫的黑名單 vw_block 一支、比對密碼的函式 password_matches 一支，寫只新增 access_key 的事件列；第一次使用時呼叫 person 庫的 principal.start、access 庫的 issue_join_code；安全信由 event 庫照偵測規則排，這裡不寫信。
+/// <remarks>讀 access 庫的 vw_access 一支、event 庫的黑名單 vw_block 一支、比對密碼的函式 password_matches 一支，寫只新增 access_key 的事件列；第一次使用時呼叫 person 庫的 principal.start、access 庫的 issue_join_code；本人用設定連結設密碼時呼叫 person 庫的 principal.set_password；安全信由 event 庫照偵測規則排，這裡不寫信。
 /// 碰外面的一件：Have I Been Pwned 查密碼外洩過幾次；結果照實交回，判斷在 vw_access。</remarks>
 public class AuthorizeStore(AccessDbContext db, EventDbContext events, Models.Person.PersonDbContext person, HttpClient client)
 {
@@ -49,6 +49,11 @@ public class AuthorizeStore(AccessDbContext db, EventDbContext events, Models.Pe
     /// <param name="password">輸入的密碼</param>
     public bool QueryPasswordMatches(string email, string password) =>
         db.Database.SqlQuery<bool>($"SELECT access_key.password_matches({email}, {password}) AS \"Value\"").AsEnumerable().First();
+
+    /// <summary>單一：權杖對到、還沒用過、沒過期的那一條設定連結</summary>
+    /// <param name="code">連結上的權杖</param>
+    public List<vw_access> QuerySetup(string code) =>
+        [.. ValidRows.Where(row => row.type == "setup" && row.code == code && row.active == true)];
 
     /// <summary>已經有人員了嗎：有一位就不再開放第一次使用</summary>
     public bool QueryStarted() =>
@@ -103,6 +108,12 @@ public class AuthorizeStore(AccessDbContext db, EventDbContext events, Models.Pe
             return string.Empty;
         }
     }
+
+    /// <summary>本人用設定連結設密碼：交給 person 庫的 principal.set_password，回傳他的公司信箱；連結不能用時資料庫擋下</summary>
+    /// <param name="code">連結上的權杖</param>
+    /// <param name="password">本人打的密碼</param>
+    public string InsertPassword(string code, string password) =>
+        person.Database.SqlQuery<string>($"SELECT principal.set_password({code}, {password}) AS \"Value\"").AsEnumerable().First();
 
     /// <summary>發一組加入碼給一個人：交給 access 庫的 issue_join_code，回傳加入碼本身</summary>
     public string InsertJoinCode(string ownerNo, DateTime expires) =>

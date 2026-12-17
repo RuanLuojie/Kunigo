@@ -27,7 +27,7 @@ public partial class principal
     [Key]
     public int id { get; set; }
 
-    /// <summary>organization＝組織；role＝角色；user＝人員；change＝紀錄：一個人員、角色或組織被新增、修改、辦好、停用、刪除、復原了一次（由觸發器 principal_log_change 寫）；suspend＝停用一個人員、角色或組織；delete＝刪除一個人員、角色或組織。人員被停用、刪除：他的裝置、登入、權限同時失效；角色、組織被停用、刪除：它給的權限不再算。ready＝辦好一個人員（parent_nos 是他）：資料庫產生密碼和加入碼、排歡迎信；password＝替一個人員換新密碼、排「登入密碼已換新」；建好的人員還沒有 ready 列、也沒有密碼，就是「建立」，還不能登入。</summary>
+    /// <summary>organization＝組織；role＝角色；user＝人員；change＝紀錄：一個人員、角色或組織被新增、修改、辦好、停用、刪除、復原了一次（由觸發器 principal_log_change 寫）；suspend＝停用一個人員、角色或組織；delete＝刪除一個人員、角色或組織。人員被停用、刪除：他的裝置、登入、權限同時失效；角色、組織被停用、刪除：它給的權限不再算。ready＝辦好一個人員（parent_nos 是他）：資料庫發一條設定連結、排歡迎信；join＝發設定連結：再發一條設定連結、排「新的設定連結」；password＝更換密碼：舊密碼馬上不能用，發一條設定連結、排「登入密碼已換新」；本人用設定連結自己設密碼；建好的人員還沒有 ready 列、也沒有密碼，就是「建立」，還不能登入。</summary>
     [StringLength(50)]
     public string? type { get; set; }
 
@@ -53,7 +53,7 @@ public partial class principal
     [StringLength(255)]
     public string? email { get; set; }
 
-    /// <summary>[user] 密碼的印鑑樣本：bcrypt（pgcrypto 的 crypt、gen_salt(&apos;bf&apos;)）；密碼不存。由 issue_password 寫。</summary>
+    /// <summary>[user] 密碼的印鑑樣本：bcrypt（pgcrypto 的 crypt、gen_salt(&apos;bf&apos;)）；密碼不存。本人用設定連結設密碼時由 set_password 寫，更換密碼時由 issue_setup 清空。</summary>
     [StringLength(255)]
     public string? password_hash { get; set; }
 
@@ -75,7 +75,7 @@ public partial class principal
     [StringLength(255)]
     public string? forward_to { get; set; }
 
-    /// <summary>[ready][password] 這次排的信；[suspend][delete] 寄給本人的結束通知；都是 mail 庫 mail.mail 的 id，寫了就不再寄。</summary>
+    /// <summary>[ready][join][password] 這次排的信；[suspend][delete] 寄給本人的結束通知；都是 mail 庫 mail.mail 的 id，寫了就不再寄。</summary>
     public Guid? mail_id { get; set; }
 
     /// <summary>[change] 做這件事的人的 AD；直接在資料庫寫的是空的。</summary>

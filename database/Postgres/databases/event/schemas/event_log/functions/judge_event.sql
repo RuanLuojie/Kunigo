@@ -153,7 +153,7 @@ BEGIN
                        'ip', detection_rule.html(COALESCE(host(NEW.ip_address), '—')),
                        'time', to_char(NEW.created_at AT TIME ZONE 'Asia/Taipei', 'YYYY-MM-DD HH24:MI'),
                        'count', one ->> 'count',
-                       'link', detection_rule.html(COALESCE(current_setting('app.not_me_url', true), '') || '?token=' || NEW.notice_token)))
+                       'token', NEW.notice_token))
               FROM principal.vw_principal AS p
              WHERE (p.type)::text = 'user' AND (p.employee_no)::text = (NEW.employee_no)::text AND p.email IS NOT NULL
              LIMIT 1;

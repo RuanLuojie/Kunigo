@@ -43,7 +43,7 @@ public class OrgController(OrgService sev) : BaseController
     public IActionResult Save([FromBody] OrgLogic.SaveInput input) =>
         Json(sev.LoadSaved(input));
 
-    /// <summary>對一筆做一件事：辦好、發加入碼、更換密碼、停用、刪除、復原</summary>
+    /// <summary>對一筆做一件事：辦好、發設定連結、更換密碼、停用、刪除、復原</summary>
     /// <param name="input">哪一頁、哪一筆、做什麼</param>
     [HttpPost]
     public IActionResult Act([FromBody] OrgLogic.ActInput input) =>

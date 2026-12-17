@@ -56,7 +56,7 @@ public partial class AccessDbContext : DbContext
         {
             entity.HasKey(e => e.id).HasName("access_key_pkey");
 
-            entity.ToTable("access_key", "access_key", tb => tb.HasComment("登入主題發生過的事：裝置金鑰、登入、核准、撤銷、簽過名的請求、登出所有裝置、加入碼、Claude 連線與換權杖、通行金鑰，只新增不改，一事一列，以 type 區分。驗密碼、外洩檢查的結果由站台照實寫入，放行與否、有效與否由 vw_access 計算。"));
+            entity.ToTable("access_key", "access_key", tb => tb.HasComment("登入主題發生過的事：裝置金鑰、登入、核准、撤銷、簽過名的請求、登出所有裝置、加入碼、設定連結、Claude 連線與換權杖、通行金鑰，只新增不改，一事一列，以 type 區分。驗密碼、外洩檢查的結果由站台照實寫入，放行與否、有效與否由 vw_access 計算。"));
 
             entity.HasIndex(e => e.public_key, "access_key_public_key").HasFilter("((type)::text = 'device'::text)");
 
@@ -65,13 +65,13 @@ public partial class AccessDbContext : DbContext
             entity.Property(e => e.id).HasComment("編號。");
             entity.Property(e => e.account_id).HasComment("看得到這一列的帳號編號（principal 的 id）；空的是每個人都看得到。");
             entity.Property(e => e.answer_number).HasComment("[approve] 用已核准的裝置核准時選的數字：核准裝置金鑰時等於那台的 match_number 才寫 approve、不等寫 revoke mismatch；核准站台寫入的登入時照選的寫入，等不等於那筆登入的 match_number 由 vw_access 判斷。");
-            entity.Property(e => e.approved_by).HasComment("[approve] 核准者：已核准的裝置金鑰編號、核准者那一筆登入的編號（login 的 code），或加入碼的雜湊（等於 join_code 的 code，該加入碼即用掉）；[connection] 同意授權時的裝置金鑰。");
+            entity.Property(e => e.approved_by).HasComment("[approve] 核准者：已核准的裝置金鑰編號、核准者那一筆登入的編號（login 的 code），加入碼的雜湊（等於 join_code 的 code），或設定連結的權杖（等於 setup 的 code）；加入碼、設定連結即用掉；[connection] 同意授權時的裝置金鑰。");
             entity.Property(e => e.arch).HasComment("[login] 站台寫入的登入：CPU 架構（Sec-CH-UA-Arch），原樣存。");
             entity.Property(e => e.bitness).HasComment("[login] 站台寫入的登入：32 或 64 位元（Sec-CH-UA-Bitness），原樣存。");
             entity.Property(e => e.city).HasComment("[login] 站台寫入的登入：城市（Cloudflare 的 cf-ipcity）。");
             entity.Property(e => e.code)
                 .HasDefaultValueSql("replace((gen_random_uuid())::text, '-'::text, ''::text)")
-                .HasComment("編號：隨機 32 位十六進位。[use] 請求的隨機編號，同一裝置金鑰內唯一；[join_code] 加入碼（去連字號、大寫）的 SHA-256 十六進位；[logout_all] 信上的權杖。");
+                .HasComment("編號：隨機 32 位十六進位。[use] 請求的隨機編號，同一裝置金鑰內唯一；[join_code] 加入碼（去連字號、大寫）的 SHA-256 十六進位；[setup] 設定連結上的權杖（隨機 32 位十六進位）；[logout_all] 信上的權杖。");
             entity.Property(e => e.continent).HasComment("[login] 站台寫入的登入：洲（cf-ipcontinent）。");
             entity.Property(e => e.country)
                 .IsFixedLength()
@@ -82,7 +82,7 @@ public partial class AccessDbContext : DbContext
             entity.Property(e => e.credential_id).HasComment("[passkey] 金鑰識別碼（Base64）；[login] 通行金鑰登入使用的識別碼。");
             entity.Property(e => e.device_code).HasComment("[login] 登入的裝置金鑰編號（device 的 code）：同一人同一公鑰沿用，沒有就是新的；[use] 簽名的裝置金鑰；[approve] 被核准的裝置金鑰；[revoke] 撤銷時用的裝置金鑰。");
             entity.Property(e => e.email).HasComment("[login] 密碼登入輸入的信箱（去頭尾空白、小寫）。");
-            entity.Property(e => e.expires_at).HasComment("[connection] 通行權杖到期時刻；[join_code] 加入碼到期時刻，空為不限。");
+            entity.Property(e => e.expires_at).HasComment("[connection] 通行權杖到期時刻；[join_code] 加入碼到期時刻，空為不限；[setup] 設定連結到期時刻；重發過的舊連結由 vw_access 算成不能用。");
             entity.Property(e => e.ip_address).HasComment("[login] 站台寫入的登入：這一次登入的 IP（Cloudflare 的 CF-Connecting-IP）；空為 n8n 寫入的舊登入。");
             entity.Property(e => e.lasts).HasComment("[login] 閒置多久後登入結束（n8n 的 AUTH_IDLE_MINUTES）；[connection] 通行權杖效期長度。");
             entity.Property(e => e.latitude).HasComment("[login] 站台寫入的登入：緯度（cf-iplatitude）。");
@@ -95,7 +95,7 @@ public partial class AccessDbContext : DbContext
             entity.Property(e => e.mobile).HasComment("[login] 站台寫入的登入：是不是手機（Sec-CH-UA-Mobile，?1＝是），原樣存。");
             entity.Property(e => e.model).HasComment("[login] 站台寫入的登入：手機型號（Sec-CH-UA-Model），原樣存。算裝置名稱用。");
             entity.Property(e => e.name).HasComment("[passkey] 名稱，顯示於我的裝置。");
-            entity.Property(e => e.owner_no).HasComment("人員 AD。[login] 信箱或通行金鑰的主人，找不到為空；[device]、[approve]、[revoke]、[logout_all]、[join_code]、[connection]、[renew]、[passkey] 那一位。");
+            entity.Property(e => e.owner_no).HasComment("人員 AD。[login] 信箱或通行金鑰的主人，找不到為空；[device]、[approve]、[revoke]、[logout_all]、[join_code]、[setup]、[connection]、[renew]、[passkey] 那一位。");
             entity.Property(e => e.platform).HasComment("[login] 站台寫入的登入：作業系統（Sec-CH-UA-Platform），原樣存。算裝置名稱用。");
             entity.Property(e => e.platform_version).HasComment("[login] 站台寫入的登入：作業系統版本（Sec-CH-UA-Platform-Version），原樣存。");
             entity.Property(e => e.postal_code).HasComment("[login] 站台寫入的登入：郵遞區號（cf-postal-code）。");
@@ -113,7 +113,7 @@ public partial class AccessDbContext : DbContext
             entity.Property(e => e.target_code).HasComment("[revoke] 撤銷的是哪一列（login、device、connection、passkey 的 code）；[renew] 換權杖的連線（connection 的 code）；[approve] 核准的是哪一筆站台寫入的登入（login 的 code），空為核准裝置金鑰。");
             entity.Property(e => e.timezone).HasComment("[login] 站台寫入的登入：時區（cf-timezone）。");
             entity.Property(e => e.transports).HasComment("[passkey] 驗證器傳輸方式（usb、nfc、ble、internal、hybrid）。");
-            entity.Property(e => e.type).HasComment("device＝裝置金鑰；login＝一次登入；approve＝核准裝置；revoke＝撤銷；use＝簽過名的請求；logout_all＝登出所有裝置；join_code＝加入碼；connection＝Claude 連線；renew＝Claude 連線換權杖；passkey＝通行金鑰。");
+            entity.Property(e => e.type).HasComment("device＝裝置金鑰；login＝一次登入；approve＝核准裝置；revoke＝撤銷；use＝簽過名的請求；logout_all＝登出所有裝置；join_code＝加入碼；setup＝設定連結；connection＝Claude 連線；renew＝Claude 連線換權杖；passkey＝通行金鑰。");
             entity.Property(e => e.ua_brands).HasComment("[login] 站台寫入的登入：瀏覽器（Sec-CH-UA），原樣存。算裝置名稱用。");
             entity.Property(e => e.ua_full_version).HasComment("[login] 站台寫入的登入：瀏覽器完整版本（Sec-CH-UA-Full-Version-List），原樣存。");
             entity.Property(e => e.updated_at)
@@ -222,9 +222,9 @@ public partial class AccessDbContext : DbContext
                 .HasAnnotation("Npgsql:StorageParameter:security_invoker", "true");
 
             entity.Property(e => e.account_id).HasComment("帳號編號（principal.id）。");
-            entity.Property(e => e.active).HasComment("[device] 登入有效：已核准、未登出、未閒置超過 lasts、不早於密碼變更；[ticket] 票算數：放行（done）、人員有效、沒登出、之後沒有登出所有裝置、不早於密碼變更；[connection] 通行權杖未過期；[join_code] 還沒用過、沒過期。");
+            entity.Property(e => e.active).HasComment("[device] 登入有效：已核准、未登出、未閒置超過 lasts、不早於密碼變更；[ticket] 票算數：放行（done）、人員有效、沒登出、之後沒有登出所有裝置、不早於密碼變更；[connection] 通行權杖未過期；[join_code][setup] 還沒用過、沒過期。");
             entity.Property(e => e.answer).HasComment("[login][ticket] 回覆種類：passed 或拒絕原因（wrong、wrong_known、locked、leaked、passkey、no_key、blocked＝登入那一刻帳號、信箱或信箱的網域在黑名單上；[ticket] 另有 mismatch＝核准時選錯數字、revoked＝被登出、撤銷或拒絕）。");
-            entity.Property(e => e.approved_by).HasComment("[device][pending][login] 核准者；[ticket] 算數的核准者（另一筆登入的編號或加入碼的雜湊）；空為待核准。");
+            entity.Property(e => e.approved_by).HasComment("[device][pending][login] 核准者；[ticket] 算數的核准者（另一筆登入的編號、加入碼的雜湊或設定連結的權杖）；空為待核准。");
             entity.Property(e => e.audit_type).HasComment("要記的登入事件種類（event_log.type）；不需記為空。");
             entity.Property(e => e.code).HasComment("編號（access_key.code）。");
             entity.Property(e => e.credential_id).HasComment("[passkey][login] 通行金鑰識別碼。");
@@ -233,7 +233,7 @@ public partial class AccessDbContext : DbContext
             entity.Property(e => e.email).HasComment("信箱；[login] 對不到人員時為輸入的信箱。");
             entity.Property(e => e.employee_no).HasComment("人員 AD；查詢依此限定本人。");
             entity.Property(e => e.enrolled).HasComment("[account] 申辦開的人員：申辦時填了英文全名，拿到公司信箱（也就是 email）。");
-            entity.Property(e => e.expires_at).HasComment("[connection] 通行權杖到期時刻；[join_code] 加入碼到期時刻，空為不限。");
+            entity.Property(e => e.expires_at).HasComment("[connection] 通行權杖到期時刻；[join_code] 加入碼到期時刻，空為不限；[setup] 設定連結到期時刻。");
             entity.Property(e => e.first_at).HasComment("加入或建立的時刻。");
             entity.Property(e => e.id).HasComment("access_key 編號。");
             entity.Property(e => e.ip).HasComment("IP 位址；[ticket] 這一次登入的 IP；無資料為「—」。");
@@ -257,7 +257,7 @@ public partial class AccessDbContext : DbContext
             entity.Property(e => e.step).HasComment("[login][ticket] 步驟：done 放行、pending 待核准、join 輸入加入碼、login 未通過；[device] done；[pending] pending；[logout_all] done。");
             entity.Property(e => e.title).HasComment("裝置名稱（瀏覽器、作業系統、型號；[ticket] 照這一次登入送來的裝置資訊）；[passkey] 通行金鑰名稱；無資料為「—」。");
             entity.Property(e => e.transports).HasComment("[passkey] 驗證器傳輸方式。");
-            entity.Property(e => e.type).HasComment("account＝人員；device＝已核准的裝置金鑰；pending＝待核准的裝置金鑰；login＝n8n 寫入的一次登入；ticket＝站台寫入的一次登入（票）；logout_all＝登出所有裝置；connection＝Claude 連線；passkey＝通行金鑰；join_code＝加入碼。");
+            entity.Property(e => e.type).HasComment("account＝人員；device＝已核准的裝置金鑰；pending＝待核准的裝置金鑰；login＝n8n 寫入的一次登入；ticket＝站台寫入的一次登入（票）；logout_all＝登出所有裝置；connection＝Claude 連線；passkey＝通行金鑰；join_code＝加入碼；setup＝設定連結。");
             entity.Property(e => e.user_handle).HasComment("[passkey] 使用者代碼。");
             entity.Property(e => e.welcomed).HasComment("[account] 已經設了密碼；申辦開的人員設密碼和排歡迎信是同一筆寫入，所以也代表歡迎信已經排進寄信佇列。");
         });

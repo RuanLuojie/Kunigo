@@ -22,6 +22,9 @@ var gate = $"/{segment.TransformOutbound("Saas")}/{segment.TransformOutbound("Au
 // 錯誤頁：畫面或請求出錯時轉到這裡（ErrorController），還沒登入也要看得到
 var error = "/error";
 
+// 信裡的連結：資料庫寫信時不知道各段轉換後的位址，信裡用固定的位址，打開時轉到那一頁（設定密碼、登出所有裝置），還沒登入也要看得到
+var letters = new Dictionary<string, string> { ["/setup"] = "Setup", ["/not-me"] = "NotMe" };
+
 // 慣例路由上 :segment 的各段經 Segment 轉換
 builder.Services.Configure<RouteOptions>(options => options.ConstraintMap["segment"] = typeof(Segment));
 
@@ -73,7 +76,7 @@ app.UseMiddleware<BlockMiddleware>();
 
 app.UseAuthentication();
 
-app.UseWhen(context => !new[] { gate, error }.Any(path => context.Request.Path.StartsWithSegments(path)), branch => branch.UseMiddleware<GrantMiddleware>(gate));
+app.UseWhen(context => !new[] { gate, error }.Concat(letters.Keys).Any(path => context.Request.Path.StartsWithSegments(path)), branch => branch.UseMiddleware<GrantMiddleware>(gate));
 
 // 靜態檔：不經授權
 app.MapStaticAssets();
@@ -96,6 +99,12 @@ app.MapGet("/", (HttpContext context, GrantService grant) =>
         .Select(row => $"/{segment.TransformOutbound("Saas")}/{segment.TransformOutbound(row.controller)}/{segment.TransformOutbound(row.action)}")
         .DefaultIfEmpty(new[] { home, gate }[context.User.AccountId() == 0 ? 1 : 0])
         .First()));
+
+// 信裡的固定位址：帶著原本的查詢字串轉到那一頁
+foreach (var (path, action) in letters)
+{
+    app.MapGet(path, (HttpContext context) => Results.Redirect($"{gate}/{segment.TransformOutbound(action)}{context.Request.QueryString}"));
+}
 
 app.Run();
 

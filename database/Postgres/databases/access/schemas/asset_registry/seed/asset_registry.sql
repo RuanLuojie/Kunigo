@@ -78,7 +78,7 @@ INSERT INTO asset_registry.asset_registry (type, title, url, sort_order) VALUES
 	('component', '新增', 'Org/People.add', 1),
 	('component', '修改', 'Org/People.edit', 2),
 	('component', '辦好', 'Org/People.ready', 3),
-	('component', '發加入碼', 'Org/People.join', 4),
+	('component', '發設定連結', 'Org/People.join', 4),
 	('component', '更換密碼', 'Org/People.password', 5),
 	('component', '停用', 'Org/People.suspend', 6),
 	('component', '刪除', 'Org/People.delete', 7),

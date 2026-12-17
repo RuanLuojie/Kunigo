@@ -8,7 +8,7 @@ INSERT INTO message_template.message_template (code, channel, title, sender, tem
 <title>登入密碼已換新</title>
 </head>
 <body bgcolor="#f6f6f4" style="margin:0;padding:0;background-color:#f6f6f4;">
-<div style="display:none;max-height:0;overflow:hidden;">{{{name}}}您好，您的 Kunigo 登入密碼換成信裡這一組。</div>
+<div style="display:none;max-height:0;overflow:hidden;">{{{name}}}您好，您的 Kunigo 舊密碼已經不能用，請用信裡的連結設一組新密碼。</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#1b1b1a" style="background-color:#1b1b1a;">
 <tr><td align="center" style="padding:21px 21px;">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;"><tr>
@@ -25,7 +25,7 @@ INSERT INTO message_template.message_template (code, channel, title, sender, tem
 <tr><td style="padding:34px 34px 21px;font-family:'IBM Plex Sans','Noto Sans TC',-apple-system,BlinkMacSystemFont,'Segoe UI','Microsoft JhengHei',Arial,sans-serif;">
   <div style="font-size:15px;line-height:24px;color:#1b1b1a;padding:0 0 13px;">{{{name}}} 您好：</div>
   <div style="font-size:15px;line-height:24px;color:#1b1b1a;padding:0 0 13px;">{{{reason}}}</div>
-  <div style="font-size:15px;line-height:24px;color:#1b1b1a;">這是 Kunigo 的新密碼。舊密碼從換新的那一刻起不能再用，已經登入 Kunigo 的裝置要用新密碼重新登入。</div>
+  <div style="font-size:15px;line-height:24px;color:#1b1b1a;">Kunigo 的舊密碼從換新的那一刻起不能再用，已經登入的裝置都登出了。請用要登入的裝置按下面的「設定新密碼」，自己設一組新密碼，這台裝置同時加入。</div>
 </td></tr>
 <tr><td style="padding:0 34px 21px;">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:1px solid #1b1b1a;">
@@ -42,18 +42,18 @@ INSERT INTO message_template.message_template (code, channel, title, sender, tem
   <td style="padding:9px 0;border-bottom:1px solid #e2e0d8;font-family:'IBM Plex Mono',Consolas,Menlo,monospace;font-size:13px;line-height:20px;color:#1b1b1a;word-break:break-all;"><a href="mailto:{{{account}}}" style="color:#1b1b1a;text-decoration:none;">{{{account}}}</a></td>
 </tr>
 <tr>
-  <td style="padding:9px 0;border-bottom:1px solid #1b1b1a;font-family:'IBM Plex Sans','Noto Sans TC',Arial,sans-serif;font-size:13px;line-height:20px;color:#6b6a63;">新密碼</td>
-  <td style="padding:9px 0;border-bottom:1px solid #1b1b1a;font-family:'IBM Plex Mono',Consolas,Menlo,monospace;font-size:15px;line-height:22px;color:#1b1b1a;font-weight:700;word-break:break-all;">{{{password}}}</td>
+  <td style="padding:9px 0;border-bottom:1px solid #1b1b1a;font-family:'IBM Plex Sans','Noto Sans TC',Arial,sans-serif;font-size:13px;line-height:20px;color:#6b6a63;">連結有效到</td>
+  <td style="padding:9px 0;border-bottom:1px solid #1b1b1a;font-family:'IBM Plex Mono',Consolas,Menlo,monospace;font-size:13px;line-height:20px;color:#1b1b1a;">{{{expires}}}（台北時間）</td>
 </tr>
   </table>
 </td></tr>
 <tr><td style="padding:0 34px 34px;font-family:'IBM Plex Sans','Noto Sans TC',-apple-system,BlinkMacSystemFont,'Segoe UI','Microsoft JhengHei',Arial,sans-serif;">
   <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
     <td bgcolor="#1b1b1a" style="background-color:#1b1b1a;">
-      <a href="{{{site}}}" style="display:inline-block;padding:9px 21px;font-size:14px;line-height:22px;font-weight:800;color:#f5f0db;text-decoration:none;font-family:'IBM Plex Sans','Noto Sans TC',Arial,sans-serif;">登入 Kunigo</a>
+      <a href="{{{site}}}/setup?code={{{setup_code}}}" style="display:inline-block;padding:9px 21px;font-size:14px;line-height:22px;font-weight:800;color:#f5f0db;text-decoration:none;font-family:'IBM Plex Sans','Noto Sans TC',Arial,sans-serif;">設定新密碼</a>
     </td>
   </tr></table>
-  <div style="font-size:13px;line-height:20px;color:#6b6a63;padding:13px 0 0;">新密碼只寄這一次，請妥善保存。</div>
+  <div style="font-size:13px;line-height:20px;color:#6b6a63;padding:13px 0 0;">連結只能用一次，{{{expires}}}（台北時間）前有效；過期了請找管理員重發。</div>
 </td></tr>
 </table>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;">
@@ -65,22 +65,22 @@ INSERT INTO message_template.message_template (code, channel, title, sender, tem
 </td></tr></table>
 </body></html>$html$, true) ON CONFLICT (code, channel) DO UPDATE SET html = EXCLUDED.html, template_id = EXCLUDED.template_id;
 
--- 加入碼已換新：系統管理員在人員面板按了「發加入碼」
-INSERT INTO message_template.message_template (code, channel, title, sender, html, is_active) VALUES ('join_code_renewed', 'email', '{{{company}}}：您的加入碼已換新', NULL, $html$<!DOCTYPE html>
+-- 新的設定連結：系統管理員在人員面板按了「發設定連結」
+INSERT INTO message_template.message_template (code, channel, title, sender, html, is_active) VALUES ('setup_renewed', 'email', '{{{company}}}：您的設定連結', NULL, $html$<!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
-<title>加入碼已換新</title>
+<title>新的設定連結</title>
 </head>
 <body bgcolor="#f6f6f4" style="margin:0;padding:0;background-color:#f6f6f4;">
-<div style="display:none;max-height:0;overflow:hidden;">{{{name}}}您好，您的 Kunigo 加入碼換成信裡這一組。</div>
+<div style="display:none;max-height:0;overflow:hidden;">{{{name}}}您好，這是您的 Kunigo 新設定連結。</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#1b1b1a" style="background-color:#1b1b1a;">
 <tr><td align="center" style="padding:21px 21px;">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;"><tr>
     <td width="40" valign="middle" style="width:40px;padding:0 13px 0 0;"><img src="cid:logo" width="40" height="40" alt="" border="0" style="display:block;width:40px;height:40px;border:0;"></td>
     <td valign="middle" style="font-family:'IBM Plex Sans','Noto Sans TC',-apple-system,BlinkMacSystemFont,'Segoe UI','Microsoft JhengHei',Arial,sans-serif;">
       <div style="font-size:13.75px;line-height:20px;color:#f5f0db;font-weight:800;">{{{company}}}</div>
-      <div style="font-size:17px;line-height:24px;color:#f5f0db;font-weight:800;">加入碼已換新</div>
+      <div style="font-size:17px;line-height:24px;color:#f5f0db;font-weight:800;">新的設定連結</div>
     </td>
   </tr></table>
 </td></tr></table>
@@ -89,8 +89,8 @@ INSERT INTO message_template.message_template (code, channel, title, sender, htm
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="max-width:600px;background-color:#ffffff;border:1px solid #e2e0d8;">
 <tr><td style="padding:34px 34px 21px;font-family:'IBM Plex Sans','Noto Sans TC',-apple-system,BlinkMacSystemFont,'Segoe UI','Microsoft JhengHei',Arial,sans-serif;">
   <div style="font-size:15px;line-height:24px;color:#1b1b1a;padding:0 0 13px;">{{{name}}} 您好：</div>
-  <div style="font-size:15px;line-height:24px;color:#1b1b1a;padding:0 0 13px;">系統管理員替您發了一組新的加入碼。</div>
-  <div style="font-size:15px;line-height:24px;color:#1b1b1a;">這是 Kunigo 的新加入碼。第一台裝置登入、畫面要加入碼時輸入這一組；舊的、還沒用過的加入碼從換新的那一刻起不能再用。</div>
+  <div style="font-size:15px;line-height:24px;color:#1b1b1a;padding:0 0 13px;">系統管理員替您發了一條新的設定連結。</div>
+  <div style="font-size:15px;line-height:24px;color:#1b1b1a;">請用要登入 Kunigo 的裝置按下面的「設定密碼並登入」，自己設一組密碼，這台裝置同時加入。舊的、還沒用過的設定連結從這一刻起不能再用。</div>
 </td></tr>
 <tr><td style="padding:0 34px 21px;">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:1px solid #1b1b1a;">
@@ -99,26 +99,22 @@ INSERT INTO message_template.message_template (code, channel, title, sender, htm
   <td style="padding:9px 0;border-bottom:1px solid #e2e0d8;font-family:'IBM Plex Mono',Consolas,Menlo,monospace;font-size:13px;line-height:20px;color:#1b1b1a;">{{{sent_at}}}（台北時間）</td>
 </tr>
 <tr>
-  <td style="padding:9px 0;border-bottom:1px solid #e2e0d8;font-family:'IBM Plex Sans','Noto Sans TC',Arial,sans-serif;font-size:13px;line-height:20px;color:#6b6a63;">到期時間</td>
-  <td style="padding:9px 0;border-bottom:1px solid #e2e0d8;font-family:'IBM Plex Mono',Consolas,Menlo,monospace;font-size:13px;line-height:20px;color:#1b1b1a;">{{{expires}}}</td>
-</tr>
-<tr>
   <td style="padding:9px 0;border-bottom:1px solid #e2e0d8;font-family:'IBM Plex Sans','Noto Sans TC',Arial,sans-serif;font-size:13px;line-height:20px;color:#6b6a63;">Kunigo 帳號</td>
   <td style="padding:9px 0;border-bottom:1px solid #e2e0d8;font-family:'IBM Plex Mono',Consolas,Menlo,monospace;font-size:13px;line-height:20px;color:#1b1b1a;word-break:break-all;"><a href="mailto:{{{account}}}" style="color:#1b1b1a;text-decoration:none;">{{{account}}}</a></td>
 </tr>
 <tr>
-  <td style="padding:9px 0;border-bottom:1px solid #1b1b1a;font-family:'IBM Plex Sans','Noto Sans TC',Arial,sans-serif;font-size:13px;line-height:20px;color:#6b6a63;">新加入碼</td>
-  <td style="padding:9px 0;border-bottom:1px solid #1b1b1a;font-family:'IBM Plex Mono',Consolas,Menlo,monospace;font-size:15px;line-height:22px;color:#1b1b1a;font-weight:700;word-break:break-all;">{{{join_code}}}</td>
+  <td style="padding:9px 0;border-bottom:1px solid #1b1b1a;font-family:'IBM Plex Sans','Noto Sans TC',Arial,sans-serif;font-size:13px;line-height:20px;color:#6b6a63;">連結有效到</td>
+  <td style="padding:9px 0;border-bottom:1px solid #1b1b1a;font-family:'IBM Plex Mono',Consolas,Menlo,monospace;font-size:13px;line-height:20px;color:#1b1b1a;">{{{expires}}}（台北時間）</td>
 </tr>
   </table>
 </td></tr>
 <tr><td style="padding:0 34px 34px;font-family:'IBM Plex Sans','Noto Sans TC',-apple-system,BlinkMacSystemFont,'Segoe UI','Microsoft JhengHei',Arial,sans-serif;">
   <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
     <td bgcolor="#1b1b1a" style="background-color:#1b1b1a;">
-      <a href="{{{site}}}" style="display:inline-block;padding:9px 21px;font-size:14px;line-height:22px;font-weight:800;color:#f5f0db;text-decoration:none;font-family:'IBM Plex Sans','Noto Sans TC',Arial,sans-serif;">登入 Kunigo</a>
+      <a href="{{{site}}}/setup?code={{{setup_code}}}" style="display:inline-block;padding:9px 21px;font-size:14px;line-height:22px;font-weight:800;color:#f5f0db;text-decoration:none;font-family:'IBM Plex Sans','Noto Sans TC',Arial,sans-serif;">設定密碼並登入</a>
     </td>
   </tr></table>
-  <div style="font-size:13px;line-height:20px;color:#6b6a63;padding:13px 0 0;">加入碼只寄這一次，一組只能用一次。</div>
+  <div style="font-size:13px;line-height:20px;color:#6b6a63;padding:13px 0 0;">連結只能用一次，{{{expires}}}（台北時間）前有效；過期了請找管理員重發。</div>
 </td></tr>
 </table>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;">
@@ -292,7 +288,7 @@ INSERT INTO message_template.message_template (code, channel, title, sender, tem
                                   style="padding:16px 21px 21px;border-top:1px solid #4a4840;font-family:'IBM Plex Sans','Noto Sans TC',-apple-system,BlinkMacSystemFont,'Segoe UI','Microsoft JhengHei',Arial,sans-serif;"
                                 >
                                   <div style="font-size:11px;line-height:17.6px;color:#b9b6a6;padding:0 0 5px;">
-                                    這組密碼用來登入 Kunigo。
+                                    這是您登入 Kunigo 的帳號。
                                   </div>
                                   <table
                                     role="presentation"
@@ -303,7 +299,7 @@ INSERT INTO message_template.message_template (code, channel, title, sender, tem
                                     style="border-top:1px solid #353532;border-bottom:1px solid #353532;"
                                   >
                                     <tr>
-                                      <td style="padding:8px 0;border-bottom:1px solid #353532;">
+                                      <td style="padding:8px 0;">
                                         <div
                                           style="font-family:'IBM Plex Mono',Consolas,Menlo,monospace;font-size:11px;line-height:17.6px;color:#8c8a7f;"
                                         >
@@ -318,52 +314,24 @@ INSERT INTO message_template.message_template (code, channel, title, sender, tem
                                         </div>
                                       </td>
                                     </tr>
-                                    <tr>
-                                      <td style="padding:8px 0;border-bottom:1px solid #353532;">
-                                        <div
-                                          style="font-family:'IBM Plex Mono',Consolas,Menlo,monospace;font-size:11px;line-height:17.6px;color:#8c8a7f;"
-                                        >
-                                          密碼
-                                        </div>
-                                        <div
-                                          style="font-size:13.75px;line-height:22px;color:#e6e2cf;font-family:'IBM Plex Mono',Consolas,Menlo,monospace;word-break:break-all;"
-                                        >
-                                          {{{password}}}
-                                        </div>
-                                      </td>
-                                    </tr>
-                                    <tr>
-                                      <td style="padding:8px 0;">
-                                        <div
-                                          style="font-family:'IBM Plex Mono',Consolas,Menlo,monospace;font-size:11px;line-height:17.6px;color:#8c8a7f;"
-                                        >
-                                          加入碼
-                                        </div>
-                                        <div
-                                          style="font-size:13.75px;line-height:22px;color:#e6e2cf;font-family:'IBM Plex Mono',Consolas,Menlo,monospace;word-break:break-all;"
-                                        >
-                                          {{{join_code}}}
-                                        </div>
-                                      </td>
-                                    </tr>
                                   </table>
                                   <div style="font-size:11px;line-height:17.6px;color:#b9b6a6;padding:8px 0 13px;">
                                     登入前，先按 Cloudflare
-                                    寄來的英文驗證信裡的連結（和這封信同時寄到）；畫面要加入碼時，輸入上面的加入碼。
+                                    寄來的英文驗證信裡的連結（和這封信同時寄到）；再用要登入的裝置按下面的按鈕，自己設一組密碼，這台裝置同時加入。
                                   </div>
                                   <table role="presentation" cellpadding="0" cellspacing="0" border="0">
                                     <tr>
                                       <td bgcolor="#f5f0db" style="border-radius:2px;background-color:#f5f0db;">
                                         <a
-                                          href="{{{site}}}"
+                                          href="{{{site}}}/setup?code={{{setup_code}}}"
                                           style="display:inline-block;padding:8px 21px;font-size:13.75px;line-height:22px;font-weight:800;color:#1b1b1a;text-decoration:none;font-family:'IBM Plex Sans','Noto Sans TC',-apple-system,BlinkMacSystemFont,'Segoe UI','Microsoft JhengHei',Arial,sans-serif;"
-                                          >登入 Kunigo</a
+                                          >設定密碼並登入</a
                                         >
                                       </td>
                                     </tr>
                                   </table>
                                   <div style="font-size:11px;line-height:17.6px;color:#8c8a7f;padding:13px 0 0;">
-                                    密碼和加入碼只寄這一次，請妥善保存。有問題請寫信到
+                                    連結只能用一次，{{{expires}}}（台北時間）前有效；過期了請找管理員重發。有問題請寫信到
                                     <a href="mailto:{{{support}}}" style="color:#8c8a7f;"
                                       >{{{support}}}</a
                                     >。
@@ -441,7 +409,7 @@ INSERT INTO message_template.message_template (code, channel, title, sender, htm
             <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 0;">
               <tr>
                 <td style="border-radius:6px;background-color:#b91c1c;">
-                  <a href="{{{link}}}" style="display:inline-block;padding:12px 24px;font-family:'Noto Sans TC',Arial,sans-serif;font-size:15px;font-weight:700;color:#ffffff;text-decoration:none;">不是我，登出所有裝置</a>
+                  <a href="{{{site}}}/not-me?token={{{token}}}" style="display:inline-block;padding:12px 24px;font-family:'Noto Sans TC',Arial,sans-serif;font-size:15px;font-weight:700;color:#ffffff;text-decoration:none;">不是我，登出所有裝置</a>
                 </td>
               </tr>
             </table>
@@ -514,7 +482,7 @@ INSERT INTO message_template.message_template (code, channel, title, sender, htm
             <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 0;">
               <tr>
                 <td style="border-radius:6px;background-color:#b91c1c;">
-                  <a href="{{{link}}}" style="display:inline-block;padding:12px 24px;font-family:'Noto Sans TC',Arial,sans-serif;font-size:15px;font-weight:700;color:#ffffff;text-decoration:none;">不是我，登出所有裝置</a>
+                  <a href="{{{site}}}/not-me?token={{{token}}}" style="display:inline-block;padding:12px 24px;font-family:'Noto Sans TC',Arial,sans-serif;font-size:15px;font-weight:700;color:#ffffff;text-decoration:none;">不是我，登出所有裝置</a>
                 </td>
               </tr>
             </table>
@@ -535,7 +503,7 @@ INSERT INTO message_template.message_template (code, channel, title, sender, htm
 </html>
 $html$, true) ON CONFLICT (code, channel) DO UPDATE SET html = EXCLUDED.html, title = EXCLUDED.title;
 
--- 安全信：新裝置已加入（偵測規則「新裝置用加入碼加入」「新裝置被核准加入」）
+-- 安全信：新裝置已加入（偵測規則「新裝置用加入碼或設定連結加入」「新裝置被核准加入」）
 INSERT INTO message_template.message_template (code, channel, title, sender, html, is_active) VALUES ('account_device_added', 'email', 'Kunigo：新裝置已加入', NULL, $html$<!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
@@ -587,7 +555,7 @@ INSERT INTO message_template.message_template (code, channel, title, sender, htm
             <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 0;">
               <tr>
                 <td style="border-radius:6px;background-color:#b91c1c;">
-                  <a href="{{{link}}}" style="display:inline-block;padding:12px 24px;font-family:'Noto Sans TC',Arial,sans-serif;font-size:15px;font-weight:700;color:#ffffff;text-decoration:none;">不是我，登出所有裝置</a>
+                  <a href="{{{site}}}/not-me?token={{{token}}}" style="display:inline-block;padding:12px 24px;font-family:'Noto Sans TC',Arial,sans-serif;font-size:15px;font-weight:700;color:#ffffff;text-decoration:none;">不是我，登出所有裝置</a>
                 </td>
               </tr>
             </table>
@@ -660,7 +628,7 @@ INSERT INTO message_template.message_template (code, channel, title, sender, htm
             <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 0;">
               <tr>
                 <td style="border-radius:6px;background-color:#b91c1c;">
-                  <a href="{{{link}}}" style="display:inline-block;padding:12px 24px;font-family:'Noto Sans TC',Arial,sans-serif;font-size:15px;font-weight:700;color:#ffffff;text-decoration:none;">不是我，登出所有裝置</a>
+                  <a href="{{{site}}}/not-me?token={{{token}}}" style="display:inline-block;padding:12px 24px;font-family:'Noto Sans TC',Arial,sans-serif;font-size:15px;font-weight:700;color:#ffffff;text-decoration:none;">不是我，登出所有裝置</a>
                 </td>
               </tr>
             </table>

@@ -13,7 +13,7 @@ INSERT INTO detection_rule.detection_rule (id, type, title, event_type, field, p
 	(11, 'count', '同一信箱被猜', 'login_failed', NULL, NULL, 'target', NULL, NULL, 1800, 9, NULL, NULL, true, 1800, NULL),
 	(12, 'count', '陌生裝置連續打錯密碼', 'login_failed', NULL, NULL, 'account', NULL, NULL, 900, 4, 3600, NULL, false, NULL, 'account_login_warning'),
 	(13, 'count', '新裝置要求加入', 'device_request', NULL, NULL, 'account', NULL, NULL, 60, 0, NULL, NULL, false, NULL, 'account_device_request'),
-	(14, 'count', '新裝置用加入碼加入', 'device_join', NULL, NULL, 'account', NULL, NULL, 60, 0, NULL, NULL, false, NULL, 'account_device_added'),
+	(14, 'count', '新裝置用加入碼或設定連結加入', 'device_join', NULL, NULL, 'account', NULL, NULL, 60, 0, NULL, NULL, false, NULL, 'account_device_added'),
 	(15, 'count', '新裝置被核准加入', 'device_add', NULL, NULL, 'account', NULL, NULL, 60, 0, NULL, NULL, false, NULL, 'account_device_added'),
 	(16, 'count', '登出所有裝置', 'logout_all', NULL, NULL, 'account', NULL, NULL, 60, 0, NULL, NULL, false, NULL, 'account_logout_all'),
 	(17, 'count', '新國家登入', 'login', NULL, NULL, 'account', NULL, NULL, 60, 0, NULL, 86400, false, NULL, 'account_new_country');

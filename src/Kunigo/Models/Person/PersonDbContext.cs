@@ -70,7 +70,7 @@ public partial class PersonDbContext : DbContext
             entity.Property(e => e.employee_no).HasComment("AD，這一列唯一的識別，別列指向它都存這個值：一律八碼：組織＝99＋兩碼＋0000（例 99180000），角色＝所屬組織的前四碼＋兩碼＋00（例 99184200），人員＝所持第一個角色的前六碼＋兩碼（例 99184288）。新增時由觸發器 issue_employee_no 接成，不由人填。");
             entity.Property(e => e.english_name).HasComment("[user] 英文全名，申辦時填：英文字母，用一個點分成兩段（例 Xiaoming.Wang：點前是名、點後是姓）；拿掉點、轉小寫就是公司信箱 @ 前面那一段。");
             entity.Property(e => e.forward_to).HasComment("[user] 本人信箱，申辦時填：帳號與密碼寄到這裡，公司信箱轉寄到這裡。");
-            entity.Property(e => e.mail_id).HasComment("[ready][password] 這次排的信；[suspend][delete] 寄給本人的結束通知；都是 mail 庫 mail.mail 的 id，寫了就不再寄。");
+            entity.Property(e => e.mail_id).HasComment("[ready][join][password] 這次排的信；[suspend][delete] 寄給本人的結束通知；都是 mail 庫 mail.mail 的 id，寫了就不再寄。");
             entity.Property(e => e.manager_nos)
                 .HasDefaultValueSql("'{}'::text[]")
                 .HasComment("[organization] 這個部門的負責人，存人員的 AD，可以不只一位；職位與人員是空的。職位的管理者＝它所屬部門的負責人；人員的上級＝從他第一個職位的部門往上找，第一個負責人不只他自己的部門的負責人；兩者都由 view 推出，不存。");
@@ -81,8 +81,8 @@ public partial class PersonDbContext : DbContext
             entity.Property(e => e.password_changed_at)
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
                 .HasComment("[user] 密碼最後更換時刻；由觸發器 principal_password_changed 寫入；登入票簽發早於此時刻即失效。");
-            entity.Property(e => e.password_hash).HasComment("[user] 密碼的印鑑樣本：bcrypt（pgcrypto 的 crypt、gen_salt('bf')）；密碼不存。由 issue_password 寫。");
-            entity.Property(e => e.type).HasComment("organization＝組織；role＝角色；user＝人員；change＝紀錄：一個人員、角色或組織被新增、修改、辦好、停用、刪除、復原了一次（由觸發器 principal_log_change 寫）；suspend＝停用一個人員、角色或組織；delete＝刪除一個人員、角色或組織。人員被停用、刪除：他的裝置、登入、權限同時失效；角色、組織被停用、刪除：它給的權限不再算。ready＝辦好一個人員（parent_nos 是他）：資料庫產生密碼和加入碼、排歡迎信；password＝替一個人員換新密碼、排「登入密碼已換新」；建好的人員還沒有 ready 列、也沒有密碼，就是「建立」，還不能登入。");
+            entity.Property(e => e.password_hash).HasComment("[user] 密碼的印鑑樣本：bcrypt（pgcrypto 的 crypt、gen_salt('bf')）；密碼不存。本人用設定連結設密碼時由 set_password 寫，更換密碼時由 issue_setup 清空。");
+            entity.Property(e => e.type).HasComment("organization＝組織；role＝角色；user＝人員；change＝紀錄：一個人員、角色或組織被新增、修改、辦好、停用、刪除、復原了一次（由觸發器 principal_log_change 寫）；suspend＝停用一個人員、角色或組織；delete＝刪除一個人員、角色或組織。人員被停用、刪除：他的裝置、登入、權限同時失效；角色、組織被停用、刪除：它給的權限不再算。ready＝辦好一個人員（parent_nos 是他）：資料庫發一條設定連結、排歡迎信；join＝發設定連結：再發一條設定連結、排「新的設定連結」；password＝更換密碼：舊密碼馬上不能用，發一條設定連結、排「登入密碼已換新」；本人用設定連結自己設密碼；建好的人員還沒有 ready 列、也沒有密碼，就是「建立」，還不能登入。");
             entity.Property(e => e.updated_at)
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
                 .HasComment("最後更新時間");
@@ -108,7 +108,7 @@ public partial class PersonDbContext : DbContext
                 .ToView("vw_principal", "principal")
                 .HasAnnotation("Npgsql:StorageParameter:security_invoker", "true");
 
-            entity.Property(e => e.action).HasComment("[change] create、update、ready、password、suspend、delete、restore。");
+            entity.Property(e => e.action).HasComment("[change] create、update、ready、join、password、suspend、delete、restore。");
             entity.Property(e => e.action_name).HasComment("[change] 新增、修改、辦好、停用、刪除、復原。");
             entity.Property(e => e.actor_name).HasComment("[change] 做這件事的人的名稱；直接在資料庫寫的是空的。");
             entity.Property(e => e.asset_names).HasComment("[user][role][organization] 直接給它的功能的名稱，用「、」接起來。");
@@ -120,7 +120,7 @@ public partial class PersonDbContext : DbContext
             entity.Property(e => e.deleted_at).HasComment("[user][role][organization] 刪除的時間。");
             entity.Property(e => e.device_count).HasComment("[user] 現在登入著的裝置有幾台。");
             entity.Property(e => e.level).HasComment("[organization] 在第幾層，最上層是 0。");
-            entity.Property(e => e.mail_id).HasComment("[ready][password] 這次排的信；[suspend][delete] 寄給本人的停用、刪除通知（mail 庫 mail.mail 的 id）。");
+            entity.Property(e => e.mail_id).HasComment("[ready][join][password] 這次排的信；[suspend][delete] 寄給本人的停用、刪除通知（mail 庫 mail.mail 的 id）。");
             entity.Property(e => e.manager_names).HasComment("[organization] 負責人的名稱，用「、」接起來。");
             entity.Property(e => e.org_name).HasComment("[user][role][organization] org_no 那個組織的名稱。");
             entity.Property(e => e.org_no).HasComment("[user] 主要角色所屬組織的 AD，就是他的部門；[role] 所屬組織；[organization] 上層組織，最上層是空的。");
@@ -131,12 +131,14 @@ public partial class PersonDbContext : DbContext
             entity.Property(e => e.role_count).HasComment("[organization] 直接屬於它、沒刪除的角色有幾個。");
             entity.Property(e => e.role_name).HasComment("[user] 主要角色的名稱。");
             entity.Property(e => e.role_no).HasComment("[user] 主要角色（拿的第一個角色）的 AD。");
-            entity.Property(e => e.state).HasComment("[user] created＝建立（還沒辦好，不能登入）；ready＝辦好（密碼、加入碼產生了，歡迎信排了；上線前就有密碼的人也算）；suspended＝停用；deleted＝刪除。[role][organization] suspended＝停用、deleted＝刪除，它給的功能不算；沒停用是空的。");
+            entity.Property(e => e.setup_code).HasComment("[user] 現在能用的設定連結上的權杖（還沒用過、沒過期）；沒有是空的。");
+            entity.Property(e => e.setup_expires_at).HasComment("[user] 那條設定連結的到期時刻。");
+            entity.Property(e => e.state).HasComment("[user] created＝建立（還沒辦好，不能登入）；ready＝辦好（設定連結發了，歡迎信排了；上線前就有密碼的人也算）；suspended＝停用；deleted＝刪除。[role][organization] suspended＝停用、deleted＝刪除，它給的功能不算；沒停用是空的。");
             entity.Property(e => e.state_name).HasComment("[user] 建立、辦好、停用、刪除；[role][organization] 啟用中、停用、刪除。");
             entity.Property(e => e.suspended_at).HasComment("[user][role][organization] 停用的時間。");
-            entity.Property(e => e.target_name).HasComment("[change][ready][password][suspend][delete] 那一筆的名稱。");
-            entity.Property(e => e.target_no).HasComment("[change][ready][password][suspend][delete] 被做了事的那一筆的 AD。");
-            entity.Property(e => e.target_type).HasComment("[change][ready][password][suspend][delete] 那一筆是 user、role 還是 organization。");
+            entity.Property(e => e.target_name).HasComment("[change][ready][join][password][suspend][delete] 那一筆的名稱。");
+            entity.Property(e => e.target_no).HasComment("[change][ready][join][password][suspend][delete] 被做了事的那一筆的 AD。");
+            entity.Property(e => e.target_type).HasComment("[change][ready][join][password][suspend][delete] 那一筆是 user、role 還是 organization。");
             entity.Property(e => e.user_count).HasComment("[role] 拿這個角色、沒刪除的人員有幾位；[organization] 主要角色在這個組織、沒刪除的人員有幾位。");
         });
 

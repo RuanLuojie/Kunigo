@@ -20,9 +20,8 @@ public class AuthorizeLogic(AuthorizeStore store, BrandStore brands)
     /// <summary>打開登入頁：這台瀏覽器拿著的票走到哪一步；沒有票或票沒放行就是登入那一段</summary>
     /// <param name="secret">票根 Cookie 的值</param>
     /// <param name="address">這一次請求的 IP</param>
-    /// <param name="join">要不要直接打開輸入加入碼那一段（等核准時按了「第一台裝置：輸入加入碼」）</param>
-    public GatePage Gate(string? secret, string address, bool join) =>
-        PageOf(store.QueryItem(TicketLogic.Hash(secret), address), join);
+    public GatePage Gate(string? secret, string address) =>
+        PageOf(store.QueryItem(TicketLogic.Hash(secret), address), false);
 
     /// <summary>登入：密碼、外洩檢查的結果照實寫成一筆登入；發一張票，票只在這一次的網段算數</summary>
     /// <remarks>密碼不對也照樣寫一筆（鎖住要算次數）；只有密碼對了才去問外洩次數。票根交給瀏覽器，站台只存它的雜湊。</remarks>
@@ -101,7 +100,7 @@ public class AuthorizeLogic(AuthorizeStore store, BrandStore brands)
         };
     }
 
-    /// <summary>第一台裝置輸入加入碼：照實寫一筆核准；加入碼對不對、有沒有用過由 vw_access 算</summary>
+    /// <summary>第一次使用時用加入碼核准第一台裝置：照實寫一筆核准；加入碼對不對、有沒有用過由 vw_access 算</summary>
     /// <param name="secret">票根 Cookie 的值</param>
     /// <param name="address">這一次請求的 IP</param>
     /// <param name="joinCode">輸入的加入碼</param>
@@ -134,6 +133,71 @@ public class AuthorizeLogic(AuthorizeStore store, BrandStore brands)
     public void Logout(string? secret, string address) =>
         store.InsertAccessKeyList([.. store.QueryItem(TicketLogic.Hash(secret), address)
             .Select(row => new access_key { type = "revoke", owner_no = row.employee_no, target_code = row.code, revoked_by = "logout" })]);
+
+    #endregion
+
+    #region 設定密碼
+
+    /// <summary>打開設定密碼頁：連結還能用就寫他的公司信箱；用過、過期、重發過、人員停用刪除了就只寫原因</summary>
+    /// <param name="code">連結上的權杖</param>
+    public SetupPage Setup(string? code)
+    {
+        var clean = new string([.. string.Concat(code).Where(char.IsAsciiHexDigit).Take(64)]);
+        var rows = store.QuerySetup(clean);
+
+        return new SetupPage
+        {
+            code = clean,
+            email = string.Concat(rows.Select(row => row.email).FirstOrDefault()),
+            gone = rows.Count == 0,
+        };
+    }
+
+    /// <summary>設定密碼：兩格密碼對了、沒外洩，就交給資料庫換成這一組（連結不能用時資料庫擋下），再用這組信箱密碼登入、用連結核准這台裝置，直接放行</summary>
+    /// <param name="data">表單上的權杖、密碼、再輸入一次</param>
+    /// <param name="arrival">這一次請求從哪裡來</param>
+    /// <param name="cancellationToken">取消</param>
+    public async Task<SetupResult> SetUp(SetupInput data, Arrival arrival, CancellationToken cancellationToken)
+    {
+        // 連結現在能不能用；能用的話是誰
+        var code = new string([.. string.Concat(data.code).Where(char.IsAsciiHexDigit).Take(64)]);
+        var rows = store.QuerySetup(code);
+        var page = new SetupPage { code = code, email = string.Concat(rows.Select(row => row.email).FirstOrDefault()), gone = rows.Count == 0 };
+        var password = string.Concat(data.password);
+
+        // 收齊填錯的原因；欄位都對了再問外洩次數（Have I Been Pwned，只送雜湊的前 5 碼）
+        page.faults = new[]
+        {
+            (key: "password", when: password.Length < 6, text: "密碼至少 6 碼"),
+            (key: "again", when: password != string.Concat(data.again), text: "兩次密碼不一樣"),
+        }.Where(one => one.when && !page.gone).GroupBy(one => one.key).ToDictionary(one => one.Key, one => one.First().text);
+        var leaked = page.faults.Count == 0 && !page.gone ? await store.QueryLeaked(password, cancellationToken) : 0;
+        new[] { $"這組密碼曾在外洩資料中出現 {leaked} 次，換一組" }.Where(_ => leaked > 0).ToList().ForEach(text => page.faults["password"] = text);
+
+        if (page.gone || page.faults.Count > 0)
+        {
+            return new SetupResult { page = page };
+        }
+
+        // 換密碼：連結這時才不能用（被別人搶先用掉、剛好過期、剛被重發）的，資料庫擋下
+        string account;
+        try
+        {
+            account = store.InsertPassword(code, password);
+        }
+        catch (Npgsql.PostgresException error) when (error.SqlState == Npgsql.PostgresErrorCodes.RaiseException)
+        {
+            page.gone = true;
+            return new SetupResult { page = page };
+        }
+
+        // 用這組信箱密碼登入，再用連結核准這台裝置；之前核准過的裝置也照寫一筆，連結從這一筆起算用掉
+        var issued = await Login(new LoginInput { account = account, password = password }, arrival, cancellationToken);
+        store.InsertAccessKeyList([.. store.QueryItem(TicketLogic.Hash(issued.secret), arrival.address)
+            .Select(row => new access_key { type = "approve", owner_no = row.employee_no, target_code = row.code, approved_by = code })]);
+
+        return new SetupResult { page = page, secret = issued.secret, gate = PageOf(store.QueryItem(TicketLogic.Hash(issued.secret), arrival.address), false) };
+    }
 
     #endregion
 
@@ -223,9 +287,9 @@ public class AuthorizeLogic(AuthorizeStore store, BrandStore brands)
 
     #region 運算
 
-    /// <summary>這一張票的那一列換成登入頁的哪一段：放行了是 Done，待核准是 Pending，第一台裝置或按了輸入加入碼是 Join，被撤銷或拒絕是 Revoked，其他都是 Login</summary>
+    /// <summary>這一張票的那一列換成登入頁的哪一段：放行了是 Done，待核准是 Pending，第一台裝置是 Join，被撤銷或拒絕是 Revoked，其他都是 Login</summary>
     /// <param name="rows">vw_access 的那一張票；沒有是零筆</param>
-    /// <param name="join">要不要打開輸入加入碼那一段</param>
+    /// <param name="join">還在等核准的也畫 Join（第一次使用用加入碼核准時）</param>
     private static GatePage PageOf(IReadOnlyList<vw_access> rows, bool join) =>
         rows.Take(1)
             .Select(row => new GatePage
@@ -311,6 +375,51 @@ public class AuthorizeLogic(AuthorizeStore store, BrandStore brands)
 
     }
 
+
+    /// <summary>設定密碼頁送上來的那一份；留白的格子是 null</summary>
+    public class SetupInput
+    {
+        /// <summary>連結上的權杖</summary>
+        [StringLength(64)]
+        public string? code { get; set; }
+
+        /// <summary>密碼</summary>
+        [StringLength(200)]
+        public string? password { get; set; }
+
+        /// <summary>再輸入一次密碼</summary>
+        [StringLength(200)]
+        public string? again { get; set; }
+    }
+
+    /// <summary>設定密碼頁要畫的：連結能不能用、他的公司信箱、每一個欄位的錯</summary>
+    public class SetupPage
+    {
+        /// <summary>連結上的權杖</summary>
+        public string code { get; set; } = string.Empty;
+
+        /// <summary>他的公司信箱</summary>
+        public string email { get; set; } = string.Empty;
+
+        /// <summary>連結不能用了（用過、過期、重發過、人員停用刪除了）</summary>
+        public bool gone { get; set; }
+
+        /// <summary>每一個欄位的錯：鍵是欄位名稱；沒有錯是空的</summary>
+        public Dictionary<string, string> faults { get; set; } = [];
+    }
+
+    /// <summary>設定密碼的結果</summary>
+    public class SetupResult
+    {
+        /// <summary>沒設成時再畫一次的那一頁</summary>
+        public SetupPage page { get; set; } = new();
+
+        /// <summary>交給瀏覽器的票根；沒設成是空的</summary>
+        public string secret { get; set; } = string.Empty;
+
+        /// <summary>登入、核准之後走到哪一段</summary>
+        public GatePage gate { get; set; } = new();
+    }
 
     /// <summary>第一次使用頁送上來的那一份；留白的格子是 null</summary>
     public class StartInput

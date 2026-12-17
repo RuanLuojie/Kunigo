@@ -59,8 +59,8 @@
             acts: (row) => [
                 ...(row.state === 'created' ? [{ key: 'ready', name: '辦好', icon: 'check', type: 'go', look: 'btn-outline-secondary' }] : []),
                 ...(row.state === 'ready' ? [
-                    { key: 'join', name: '發加入碼', icon: 'key', type: 'code', look: 'btn-outline-secondary' },
-                    { key: 'password', name: '更換密碼', icon: 'lock', type: 'sure', look: 'btn-outline-secondary', warn: '新密碼寄到本人信箱，畫面上不顯示；舊密碼馬上不能用，每一台裝置要用新密碼重新登入' }
+                    { key: 'join', name: '發設定連結', icon: 'link', type: 'go', look: 'btn-outline-secondary' },
+                    { key: 'password', name: '更換密碼', icon: 'lock', type: 'sure', look: 'btn-outline-secondary', warn: '舊密碼馬上不能用，每一台裝置都登出；發一條設定連結，本人用它自己設新密碼' }
                 ] : []),
                 ...(stopped(row) ? [] : [suspend('每一台裝置馬上登出、不能再登入，會寄一封停用通知信到本人信箱；不能恢復')]),
                 { key: 'delete', name: '刪除', icon: 'trash', type: 'ask', gone: true, warn: '每一台裝置馬上登出、不能再登入，會寄一封刪除通知信到本人信箱；不能恢復' }

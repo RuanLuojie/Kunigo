@@ -7,21 +7,20 @@ using Kunigo.Security.Ticket;
 
 namespace Kunigo.Areas.Saas.Controllers;
 
-/// <summary>登入這個主題的每一個請求：登入頁、登入、加入碼、登出、「登出所有裝置」頁</summary>
+/// <summary>登入這個主題的每一個請求：登入頁、登入、登出、設定密碼、第一次使用、「登出所有裝置」頁</summary>
 /// <remarks>
 /// 區域在 BaseController 身上；位址由慣例路由決定，Program.cs 讓這個主題誰都進得來（不經授權）。
-/// 打開頁面用 GET；登入、加入碼、登出都是表單 POST，驗防偽權杖。密碼經 HTTPS 送到站台，瀏覽器不算任何東西。
+/// 打開頁面用 GET；登入、登出、設定密碼都是表單 POST，驗防偽權杖。密碼經 HTTPS 送到站台，瀏覽器不算任何東西。
 /// 票根放在只給站台讀的 Cookie（HttpOnly、Secure、SameSite=Strict），關掉瀏覽器就沒了；票只在登入那一次的網段算數。
 /// </remarks>
 public class AuthorizeController(AuthorizeService sev) : BaseController
 {
     #region 登入頁
 
-    /// <summary>打開登入頁：已經放行就轉去原本要去的頁；還在等核准就畫等核准或輸入加入碼</summary>
+    /// <summary>打開登入頁：已經放行就轉去原本要去的頁；還在等核准就畫等核准或第一台裝置</summary>
     /// <param name="returnUrl">登入之後要去的頁（只收站內位址）</param>
-    /// <param name="join">要不要直接打開輸入加入碼那一段</param>
     [HttpGet]
-    public IActionResult Index(string? returnUrl, bool join)
+    public IActionResult Index(string? returnUrl)
     {
         // 還沒有任何人員：先到第一次使用
         if (!sev.LoadStarted())
@@ -29,7 +28,7 @@ public class AuthorizeController(AuthorizeService sev) : BaseController
             return RedirectToAction(nameof(Start));
         }
 
-        var model = sev.LoadGate(Request.Cookies[TicketLogic.CookieName], Address, join);
+        var model = sev.LoadGate(Request.Cookies[TicketLogic.CookieName], Address);
 
         return new[] { model }
             .Where(one => one.screen == "Done")
@@ -61,21 +60,6 @@ public class AuthorizeController(AuthorizeService sev) : BaseController
             .Where(one => one.screen != "Login")
             .Select(_ => (IActionResult)RedirectToAction(nameof(Index), new { returnUrl }))
             .DefaultIfEmpty(View(nameof(Index), issued.page))
-            .First();
-    }
-
-    /// <summary>第一台裝置輸入加入碼：對了就放行，不對就留在這一段寫原因</summary>
-    /// <param name="join_code">輸入的加入碼</param>
-    /// <param name="returnUrl">登入之後要去的頁</param>
-    [HttpPost]
-    public IActionResult Join(string? join_code, string? returnUrl)
-    {
-        var model = sev.LoadJoined(Request.Cookies[TicketLogic.CookieName], Address, join_code);
-
-        return new[] { model }
-            .Where(one => one.screen == "Done")
-            .Select(_ => (IActionResult)LocalRedirect(Home(returnUrl)))
-            .DefaultIfEmpty(View(nameof(Index), model))
             .First();
     }
 
@@ -118,6 +102,41 @@ public class AuthorizeController(AuthorizeService sev) : BaseController
             {
                 (On: started.page.faults.Count > 0, Go: (Func<IActionResult>)(() => View(nameof(Start), started.page))),
                 (On: started.gate.screen == "Done", Go: () => LocalRedirect("/")),
+                (On: true, Go: () => RedirectToAction(nameof(Index))),
+            }
+            .First(one => one.On).Go();
+    }
+
+    #endregion
+
+    #region 設定密碼
+
+    /// <summary>打開設定密碼頁（管理員給的設定連結）：連結還能用就畫兩格密碼，不能用只寫原因</summary>
+    /// <param name="code">連結上的權杖</param>
+    [HttpGet]
+    public IActionResult Setup(string? code) =>
+        View(sev.LoadSetup(code));
+
+    /// <summary>設定密碼：填錯留在這一頁寫每一格的錯，設好就發票、這台裝置加入、直接進站台</summary>
+    [HttpPost]
+    [ActionName(nameof(Setup))]
+    public async Task<IActionResult> SetupPost([Bind(Prefix = "")] AuthorizeLogic.SetupInput data)
+    {
+        var done = await sev.LoadSetUpAsync(data, new AuthorizeLogic.Arrival
+        {
+            address = Address,
+            visit = HttpContext.Visit(),
+        }, HttpContext.RequestAborted);
+
+        new[] { done.secret }
+            .Where(one => one.Length > 0)
+            .ToList()
+            .ForEach(one => Response.Cookies.Append(TicketLogic.CookieName, one, new CookieOptions { HttpOnly = true, Secure = true, SameSite = SameSiteMode.Strict, Path = "/" }));
+
+        return new[]
+            {
+                (On: done.page.gone || done.page.faults.Count > 0, Go: (Func<IActionResult>)(() => View(nameof(Setup), done.page))),
+                (On: done.gate.screen == "Done", Go: () => LocalRedirect("~/")),
                 (On: true, Go: () => RedirectToAction(nameof(Index))),
             }
             .First(one => one.On).Go();

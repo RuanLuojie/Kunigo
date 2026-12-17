@@ -30,7 +30,7 @@ COMMENT ON TABLE principal.principal IS '主體：組織（organization）、角
 
 COMMENT ON COLUMN principal.principal.id IS '唯一識別碼 (Primary Key)';
 
-COMMENT ON COLUMN principal.principal.type IS 'organization＝組織；role＝角色；user＝人員；change＝紀錄：一個人員、角色或組織被新增、修改、辦好、停用、刪除、復原了一次（由觸發器 principal_log_change 寫）；suspend＝停用一個人員、角色或組織；delete＝刪除一個人員、角色或組織。人員被停用、刪除：他的裝置、登入、權限同時失效；角色、組織被停用、刪除：它給的權限不再算。ready＝辦好一個人員（parent_nos 是他）：資料庫產生密碼和加入碼、排歡迎信；password＝替一個人員換新密碼、排「登入密碼已換新」；建好的人員還沒有 ready 列、也沒有密碼，就是「建立」，還不能登入。';
+COMMENT ON COLUMN principal.principal.type IS 'organization＝組織；role＝角色；user＝人員；change＝紀錄：一個人員、角色或組織被新增、修改、辦好、停用、刪除、復原了一次（由觸發器 principal_log_change 寫）；suspend＝停用一個人員、角色或組織；delete＝刪除一個人員、角色或組織。人員被停用、刪除：他的裝置、登入、權限同時失效；角色、組織被停用、刪除：它給的權限不再算。ready＝辦好一個人員（parent_nos 是他）：資料庫發一條設定連結、排歡迎信；join＝發設定連結：再發一條設定連結、排「新的設定連結」；password＝更換密碼：舊密碼馬上不能用，發一條設定連結、排「登入密碼已換新」；本人用設定連結自己設密碼；建好的人員還沒有 ready 列、也沒有密碼，就是「建立」，還不能登入。';
 
 COMMENT ON COLUMN principal.principal.employee_no IS 'AD，這一列唯一的識別，別列指向它都存這個值：一律八碼：組織＝99＋兩碼＋0000（例 99180000），角色＝所屬組織的前四碼＋兩碼＋00（例 99184200），人員＝所持第一個角色的前六碼＋兩碼（例 99184288）。新增時由觸發器 issue_employee_no 接成，不由人填。';
 
@@ -44,7 +44,7 @@ COMMENT ON COLUMN principal.principal.manager_nos IS '[organization] 這個部�
 
 COMMENT ON COLUMN principal.principal.email IS '[user] 登入帳號（小寫）。申辦的人員（有英文全名）新增時由觸發器 issue_email 接成公司信箱：英文全名拿掉點、轉小寫＋@＋最上層組織的網域。';
 
-COMMENT ON COLUMN principal.principal.password_hash IS '[user] 密碼的印鑑樣本：bcrypt（pgcrypto 的 crypt、gen_salt(''bf'')）；密碼不存。由 issue_password 寫。';
+COMMENT ON COLUMN principal.principal.password_hash IS '[user] 密碼的印鑑樣本：bcrypt（pgcrypto 的 crypt、gen_salt(''bf'')）；密碼不存。本人用設定連結設密碼時由 set_password 寫，更換密碼時由 issue_setup 清空。';
 
 
 
@@ -59,7 +59,7 @@ COMMENT ON COLUMN principal.principal.english_name IS '[user] 英文全名，申
 
 COMMENT ON COLUMN principal.principal.forward_to IS '[user] 本人信箱，申辦時填：帳號與密碼寄到這裡，公司信箱轉寄到這裡。';
 
-COMMENT ON COLUMN principal.principal.mail_id IS '[ready][password] 這次排的信；[suspend][delete] 寄給本人的結束通知；都是 mail 庫 mail.mail 的 id，寫了就不再寄。';
+COMMENT ON COLUMN principal.principal.mail_id IS '[ready][join][password] 這次排的信；[suspend][delete] 寄給本人的結束通知；都是 mail 庫 mail.mail 的 id，寫了就不再寄。';
 
 COMMENT ON COLUMN principal.principal.actor_no IS '[change] 做這件事的人的 AD；直接在資料庫寫的是空的。';
 
@@ -105,7 +105,7 @@ CREATE TRIGGER issue_employee_no BEFORE INSERT ON principal.principal FOR EACH R
 
 CREATE TRIGGER principal_email_unused BEFORE INSERT ON principal.principal FOR EACH ROW WHEN (((new.type)::text = 'user' AND new.email IS NOT NULL)) EXECUTE FUNCTION principal.check_email_unused();
 
-CREATE TRIGGER principal_account_queued AFTER INSERT ON principal.principal FOR EACH ROW WHEN (((new.type)::text = ANY ((ARRAY['user'::character varying, 'suspend'::character varying, 'delete'::character varying, 'ready'::character varying, 'password'::character varying])::text[]))) EXECUTE FUNCTION principal.notify_account_queued();
+CREATE TRIGGER principal_account_queued AFTER INSERT ON principal.principal FOR EACH ROW WHEN (((new.type)::text = ANY ((ARRAY['user'::character varying, 'suspend'::character varying, 'delete'::character varying, 'ready'::character varying, 'join'::character varying, 'password'::character varying])::text[]))) EXECUTE FUNCTION principal.notify_account_queued();
 
 -- 第一次設密碼（同一筆寫入也排了歡迎信）時也通知
 CREATE TRIGGER principal_welcome_queued AFTER UPDATE OF password_hash ON principal.principal FOR EACH ROW WHEN ((old.password_hash IS NULL AND new.password_hash IS NOT NULL)) EXECUTE FUNCTION principal.notify_account_queued();
@@ -114,10 +114,10 @@ CREATE TRIGGER principal_welcome_queued AFTER UPDATE OF password_hash ON princip
 CREATE TRIGGER principal_queue_notice AFTER INSERT ON principal.principal FOR EACH ROW WHEN (((new.type)::text = ANY (ARRAY['suspend', 'delete']))) EXECUTE FUNCTION principal.queue_notice();
 
 -- 辦好、換新密碼：產生密碼、排信
-CREATE TRIGGER principal_issue_password AFTER INSERT ON principal.principal FOR EACH ROW WHEN (((new.type)::text = ANY (ARRAY['ready', 'password']))) EXECUTE FUNCTION principal.issue_password();
+CREATE TRIGGER principal_issue_setup AFTER INSERT ON principal.principal FOR EACH ROW WHEN (((new.type)::text = ANY (ARRAY['ready', 'join', 'password']))) EXECUTE FUNCTION principal.issue_setup();
 
 -- 紀錄：人員、角色、組織被新增、修改；辦好、更換密碼、停用、刪除寫進來；停用、刪除那一列被拿掉（復原）
-CREATE TRIGGER principal_log_change AFTER INSERT OR UPDATE ON principal.principal FOR EACH ROW WHEN (((new.type)::text = ANY (ARRAY['user', 'role', 'organization', 'ready', 'password', 'suspend', 'delete']))) EXECUTE FUNCTION principal.log_change();
+CREATE TRIGGER principal_log_change AFTER INSERT OR UPDATE ON principal.principal FOR EACH ROW WHEN (((new.type)::text = ANY (ARRAY['user', 'role', 'organization', 'ready', 'join', 'password', 'suspend', 'delete']))) EXECUTE FUNCTION principal.log_change();
 
 CREATE TRIGGER principal_log_restore AFTER DELETE ON principal.principal FOR EACH ROW WHEN (((old.type)::text = ANY (ARRAY['suspend', 'delete']))) EXECUTE FUNCTION principal.log_change();
 

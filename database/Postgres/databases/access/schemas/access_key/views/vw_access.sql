@@ -63,11 +63,11 @@ CREATE VIEW access_key.vw_access WITH (security_invoker = true) AS
            FROM access_key.access_key l
           WHERE (l.type)::text = 'login'::text AND l.ip_address IS NOT NULL
         ), approval AS (
-         -- 核准站台寫入的登入；算數的是：同一人的另一筆登入選對數字，或用了這個人沒用過、沒過期的加入碼
+         -- 核准站台寫入的登入；算數的是：同一人的另一筆登入選對數字，或用了這個人沒用過、沒過期的加入碼或設定連結
          SELECT a.id, a.target_code, a.approved_by, a.answer_number, a.created_at,
             ((a.answer_number = t.match_number AND EXISTS ( SELECT 1 FROM tk x WHERE (x.code)::text = (a.approved_by)::text AND (x.owner_no)::text = (t.owner_no)::text))
              OR EXISTS ( SELECT 1 FROM access_key.access_key j
-                  WHERE (j.type)::text = 'join_code'::text AND (j.code)::text = (a.approved_by)::text AND (j.owner_no)::text = (t.owner_no)::text
+                  WHERE (j.type)::text = ANY (ARRAY['join_code'::text, 'setup'::text]) AND (j.code)::text = (a.approved_by)::text AND (j.owner_no)::text = (t.owner_no)::text
                     AND COALESCE(j.expires_at, 'infinity'::timestamp with time zone) > a.created_at
                     AND NOT EXISTS ( SELECT 1 FROM access_key.access_key u WHERE (u.type)::text = 'approve'::text AND (u.approved_by)::text = (j.code)::text AND u.id < a.id))) AS counts
            FROM access_key.access_key a
@@ -253,8 +253,8 @@ UNION ALL
      JOIN person p ON (p.employee_no)::text = (k.owner_no)::text
   WHERE (k.type)::text = 'passkey'::text AND NOT EXISTS ( SELECT 1 FROM revoked v WHERE (v.code)::text = (k.code)::text)
 UNION ALL
- -- 加入碼：還沒用過、沒過期才有效（用過＝有一筆 approve 的核准者是它）
- SELECT 'join_code'::character varying(20),
+ -- 加入碼、設定連結：還沒用過、沒過期才有效（用過＝有一筆 approve 的核准者是它）；設定連結另外要是這個人最新的一條（重發過的舊連結不能用）；人員停用、刪除了就沒有這一列
+ SELECT j.type,
     p.account_id, p.employee_no, p.email, p.name,
     j.code, NULL,
     NULL,
@@ -262,7 +262,8 @@ UNION ALL
     NULL, NULL, NULL, NULL,
     NULL, NULL,
     (NOT EXISTS ( SELECT 1 FROM access_key.access_key a WHERE (a.type)::text = 'approve'::text AND (a.approved_by)::text = (j.code)::text)
-      AND COALESCE(j.expires_at, 'infinity'::timestamp with time zone) > now()), NULL,
+      AND COALESCE(j.expires_at, 'infinity'::timestamp with time zone) > now()
+      AND NOT ((j.type)::text = 'setup'::text AND EXISTS ( SELECT 1 FROM access_key.access_key n WHERE (n.type)::text = 'setup'::text AND (n.owner_no)::text = (j.owner_no)::text AND n.id > j.id))), NULL,
     NULL, NULL, NULL, j.created_at, NULL,
     NULL, NULL, NULL,
     j.expires_at, NULL, NULL,
@@ -273,7 +274,7 @@ UNION ALL
     NULL::boolean, NULL::boolean, NULL::cidr
    FROM access_key.access_key j
      JOIN person p ON (p.employee_no)::text = (j.owner_no)::text
-  WHERE (j.type)::text = 'join_code'::text
+  WHERE (j.type)::text = ANY (ARRAY['join_code'::text, 'setup'::text])
 UNION ALL
  -- 站台寫入的登入（票）：步驟（done 放行、pending 待核准、join 輸入加入碼、login 未通過）、回覆種類、票算不算數
  SELECT 'ticket'::character varying(20),
@@ -330,7 +331,7 @@ UNION ALL
 
 COMMENT ON VIEW access_key.vw_access IS '登入主題：人員、裝置金鑰、登入、站台寫入的登入（票）、登出所有裝置、Claude 連線、通行金鑰、加入碼，以 type 區分；核准、撤銷、換權杖從 access_key 的事件列算。';
 
-COMMENT ON COLUMN access_key.vw_access.type IS 'account＝人員；device＝已核准的裝置金鑰；pending＝待核准的裝置金鑰；login＝n8n 寫入的一次登入；ticket＝站台寫入的一次登入（票）；logout_all＝登出所有裝置；connection＝Claude 連線；passkey＝通行金鑰；join_code＝加入碼。';
+COMMENT ON COLUMN access_key.vw_access.type IS 'account＝人員；device＝已核准的裝置金鑰；pending＝待核准的裝置金鑰；login＝n8n 寫入的一次登入；ticket＝站台寫入的一次登入（票）；logout_all＝登出所有裝置；connection＝Claude 連線；passkey＝通行金鑰；join_code＝加入碼；setup＝設定連結。';
 COMMENT ON COLUMN access_key.vw_access.account_id IS '帳號編號（principal.id）。';
 COMMENT ON COLUMN access_key.vw_access.employee_no IS '人員 AD；查詢依此限定本人。';
 COMMENT ON COLUMN access_key.vw_access.email IS '信箱；[login] 對不到人員時為輸入的信箱。';
@@ -349,7 +350,7 @@ COMMENT ON COLUMN access_key.vw_access.remaining IS '[account] 現在還能試�
 COMMENT ON COLUMN access_key.vw_access.leaked IS '[login][ticket] 密碼在外洩資料中出現的次數。';
 COMMENT ON COLUMN access_key.vw_access.match_number IS '[pending][login][ticket] 核准時須選出的數字。';
 COMMENT ON COLUMN access_key.vw_access.options IS '[pending][ticket] 核准時的三個選項數字（含正確者）。';
-COMMENT ON COLUMN access_key.vw_access.active IS '[device] 登入有效：已核准、未登出、未閒置超過 lasts、不早於密碼變更；[ticket] 票算數：放行（done）、人員有效、沒登出、之後沒有登出所有裝置、不早於密碼變更；[connection] 通行權杖未過期；[join_code] 還沒用過、沒過期。';
+COMMENT ON COLUMN access_key.vw_access.active IS '[device] 登入有效：已核准、未登出、未閒置超過 lasts、不早於密碼變更；[ticket] 票算數：放行（done）、人員有效、沒登出、之後沒有登出所有裝置、不早於密碼變更；[connection] 通行權杖未過期；[join_code][setup] 還沒用過、沒過期。';
 COMMENT ON COLUMN access_key.vw_access.session_code IS '[device][pending] 目前登入的編號（最新一筆通過的 login）。';
 COMMENT ON COLUMN access_key.vw_access.title IS '裝置名稱（瀏覽器、作業系統、型號；[ticket] 照這一次登入送來的裝置資訊）；[passkey] 通行金鑰名稱；無資料為「—」。';
 COMMENT ON COLUMN access_key.vw_access.place IS '地點（城市、區域、國家）；無資料為「—」。';
@@ -358,8 +359,8 @@ COMMENT ON COLUMN access_key.vw_access.first_at IS '加入或建立的時刻。'
 COMMENT ON COLUMN access_key.vw_access.last_at IS '最後使用的時刻。';
 COMMENT ON COLUMN access_key.vw_access.secret_hash IS '[connection] 通行權杖的 SHA-256；[ticket] 票根的 SHA-256。';
 COMMENT ON COLUMN access_key.vw_access.refresh_hash IS '[connection] 更新權杖的 SHA-256。';
-COMMENT ON COLUMN access_key.vw_access.approved_by IS '[device][pending][login] 核准者；[ticket] 算數的核准者（另一筆登入的編號或加入碼的雜湊）；空為待核准。';
-COMMENT ON COLUMN access_key.vw_access.expires_at IS '[connection] 通行權杖到期時刻；[join_code] 加入碼到期時刻，空為不限。';
+COMMENT ON COLUMN access_key.vw_access.approved_by IS '[device][pending][login] 核准者；[ticket] 算數的核准者（另一筆登入的編號、加入碼的雜湊或設定連結的權杖）；空為待核准。';
+COMMENT ON COLUMN access_key.vw_access.expires_at IS '[connection] 通行權杖到期時刻；[join_code] 加入碼到期時刻，空為不限；[setup] 設定連結到期時刻。';
 COMMENT ON COLUMN access_key.vw_access.refresh_expires_at IS '[connection] 更新權杖到期時刻。';
 COMMENT ON COLUMN access_key.vw_access.lasts IS '[device][login] 閒置多久後登入結束；[connection] 通行權杖效期長度。';
 COMMENT ON COLUMN access_key.vw_access.id IS 'access_key 編號。';

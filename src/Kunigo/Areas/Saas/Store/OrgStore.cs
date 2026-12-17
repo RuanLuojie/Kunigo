@@ -1,16 +1,15 @@
 using System.Linq.Expressions;
 using System.Reflection;
 using Microsoft.EntityFrameworkCore;
-using Models.Access;
 using Models.Person;
 using principal = Models.Person.principal;
 
 namespace Kunigo.Areas.Saas.Store;
 
-/// <summary>組織與人員唯一碰資料庫的型別：讀 person 庫的 vw_principal，寫 principal；加入碼叫 access 庫的函式發</summary>
+/// <summary>組織與人員唯一碰資料庫的型別：讀 person 庫的 vw_principal，寫 principal</summary>
 /// <remarks>條件、排序、換頁、數筆數都交給資料庫算，這裡只把條件接成查詢；一次只拿要的那一頁。
 /// 看得到哪幾列由資料庫的 Row-Level Security 決定。</remarks>
-public class OrgStore(PersonDbContext person, AccessDbContext access)
+public class OrgStore(PersonDbContext person)
 {
     #region 專用查詢方法
 
@@ -79,12 +78,6 @@ public class OrgStore(PersonDbContext person, AccessDbContext access)
     /// <param name="ids">要刪的編號</param>
     public void DeletePrincipalList(IReadOnlyList<int> ids) =>
         person.principals.Where(row => ids.Contains(row.id)).ExecuteDelete();
-
-    /// <summary>加入碼的寫入：叫 access 庫的函式發一組新的給這個人，舊的、還沒用過的一起失效；回傳加入碼本身，只有這一次拿得到</summary>
-    /// <param name="ownerNo">那個人的 AD</param>
-    /// <param name="expires">到期時間；空的是不會過期</param>
-    public string InsertJoinCode(string ownerNo, DateTime? expires) =>
-        access.Database.SqlQuery<string>($"SELECT access_key.issue_join_code({ownerNo}, {expires}::timestamptz) AS \"Value\"").AsEnumerable().First();
 
     #endregion
 

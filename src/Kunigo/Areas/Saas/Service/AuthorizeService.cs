@@ -11,9 +11,8 @@ public class AuthorizeService(AuthorizeLogic logic)
     /// <summary>打開登入頁：這台瀏覽器拿著的票走到哪一步</summary>
     /// <param name="secret">票根 Cookie 的值</param>
     /// <param name="address">這一次請求的 IP</param>
-    /// <param name="join">要不要直接打開輸入加入碼那一段</param>
-    public AuthorizeLogic.GatePage LoadGate(string? secret, string address, bool join) =>
-        logic.Gate(secret, address, join);
+    public AuthorizeLogic.GatePage LoadGate(string? secret, string address) =>
+        logic.Gate(secret, address);
 
     /// <summary>登入：寫一筆登入、發票</summary>
     /// <param name="data">表單上的信箱、密碼</param>
@@ -21,13 +20,6 @@ public class AuthorizeService(AuthorizeLogic logic)
     /// <param name="cancellationToken">取消</param>
     public Task<AuthorizeLogic.Issued> LoadLoggedInAsync(AuthorizeLogic.LoginInput data, AuthorizeLogic.Arrival arrival, CancellationToken cancellationToken) =>
         logic.Login(data, arrival, cancellationToken);
-
-    /// <summary>第一台裝置輸入加入碼</summary>
-    /// <param name="secret">票根 Cookie 的值</param>
-    /// <param name="address">這一次請求的 IP</param>
-    /// <param name="joinCode">輸入的加入碼</param>
-    public AuthorizeLogic.GatePage LoadJoined(string? secret, string address, string? joinCode) =>
-        logic.Join(secret, address, joinCode);
 
     /// <summary>登出這台瀏覽器拿著的票</summary>
     /// <param name="secret">票根 Cookie 的值</param>
@@ -43,6 +35,19 @@ public class AuthorizeService(AuthorizeLogic logic)
     /// <param name="token">信上的權杖</param>
     public AuthorizeLogic.NotMePage LoadLoggedOutAll(string? token) =>
         logic.LogoutAll(token);
+
+    #endregion
+
+    #region 設定密碼
+
+    /// <summary>設定密碼頁：連結還能不能用</summary>
+    /// <param name="code">連結上的權杖</param>
+    public AuthorizeLogic.SetupPage LoadSetup(string? code) =>
+        logic.Setup(code);
+
+    /// <summary>設定密碼：換密碼、登入、這台裝置加入</summary>
+    public Task<AuthorizeLogic.SetupResult> LoadSetUpAsync(AuthorizeLogic.SetupInput data, AuthorizeLogic.Arrival arrival, CancellationToken cancellationToken) =>
+        logic.SetUp(data, arrival, cancellationToken);
 
     #endregion
 

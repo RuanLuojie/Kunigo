@@ -53,10 +53,10 @@ public partial class vw_principal
 
     public List<string>? asset_codes { get; set; }
 
-    /// <summary>[ready][password] 這次排的信；[suspend][delete] 寄給本人的停用、刪除通知（mail 庫 mail.mail 的 id）。</summary>
+    /// <summary>[ready][join][password] 這次排的信；[suspend][delete] 寄給本人的停用、刪除通知（mail 庫 mail.mail 的 id）。</summary>
     public Guid? mail_id { get; set; }
 
-    /// <summary>[user] created＝建立（還沒辦好，不能登入）；ready＝辦好（密碼、加入碼產生了，歡迎信排了；上線前就有密碼的人也算）；suspended＝停用；deleted＝刪除。[role][organization] suspended＝停用、deleted＝刪除，它給的功能不算；沒停用是空的。</summary>
+    /// <summary>[user] created＝建立（還沒辦好，不能登入）；ready＝辦好（設定連結發了，歡迎信排了；上線前就有密碼的人也算）；suspended＝停用；deleted＝刪除。[role][organization] suspended＝停用、deleted＝刪除，它給的功能不算；沒停用是空的。</summary>
     public string? state { get; set; }
 
     /// <summary>[user] 辦好的時間。</summary>
@@ -109,6 +109,12 @@ public partial class vw_principal
     /// <summary>[user] 現在登入著的裝置有幾台。</summary>
     public int? device_count { get; set; }
 
+    /// <summary>[user] 現在能用的設定連結上的權杖（還沒用過、沒過期）；沒有是空的。</summary>
+    public string? setup_code { get; set; }
+
+    /// <summary>[user] 那條設定連結的到期時刻。</summary>
+    public DateTime? setup_expires_at { get; set; }
+
     /// <summary>[organization] 在第幾層，最上層是 0。</summary>
     public int? level { get; set; }
 
@@ -124,13 +130,13 @@ public partial class vw_principal
     /// <summary>建立時間，台北時間，2026-12-14 14:30 的格式。</summary>
     public string? created_text { get; set; }
 
-    /// <summary>[change][ready][password][suspend][delete] 被做了事的那一筆的 AD。</summary>
+    /// <summary>[change][ready][join][password][suspend][delete] 被做了事的那一筆的 AD。</summary>
     public string? target_no { get; set; }
 
-    /// <summary>[change][ready][password][suspend][delete] 那一筆是 user、role 還是 organization。</summary>
+    /// <summary>[change][ready][join][password][suspend][delete] 那一筆是 user、role 還是 organization。</summary>
     public string? target_type { get; set; }
 
-    /// <summary>[change][ready][password][suspend][delete] 那一筆的名稱。</summary>
+    /// <summary>[change][ready][join][password][suspend][delete] 那一筆的名稱。</summary>
     public string? target_name { get; set; }
 
     [StringLength(40)]
@@ -139,7 +145,7 @@ public partial class vw_principal
     /// <summary>[change] 做這件事的人的名稱；直接在資料庫寫的是空的。</summary>
     public string? actor_name { get; set; }
 
-    /// <summary>[change] create、update、ready、password、suspend、delete、restore。</summary>
+    /// <summary>[change] create、update、ready、join、password、suspend、delete、restore。</summary>
     public string? action { get; set; }
 
     /// <summary>[change] 新增、修改、辦好、停用、刪除、復原。</summary>

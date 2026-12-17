@@ -2,7 +2,7 @@
 -- 不靠站台，直接寫 SQL 也一樣：
 --   login：照 vw_access 算好的那一張票記（login、login_failed、login_leaked、login_blocked、device_request、join_request）；
 --          IP、國家、地點、瀏覽器識別字照這一筆登入的
---   approve：核准成了（那一張票放行）才記；核准者是加入碼記 device_join，是另一台裝置記 device_add；
+--   approve：核准成了（那一張票放行）才記；核准者是加入碼或設定連結記 device_join，是另一台裝置記 device_add；
 --            device 是被核准的那一張票，IP、國家、地點、瀏覽器識別字照那一張票登入時的
 --   logout_all：記 logout_all，device 是這一筆的編號
 -- 登入、核准的事件帶上那一張票的裝置名稱和「不是我」連結的權杖：event 庫排安全信時這一筆還沒寫定，從那一頭查不到。
@@ -20,7 +20,7 @@ BEGIN
          LIMIT 1;
     ELSIF (NEW.type)::text = 'approve' THEN
         INSERT INTO event_log.event_log (type, employee_no, device, ip_address, country, user_agent, ua_brands, ua_full_version, platform, platform_version, mobile, model, arch, bitness, city, region, region_code, postal_code, metro_code, continent, latitude, longitude, timezone, device_name, notice_token)
-        SELECT CASE WHEN EXISTS (SELECT 1 FROM access_key.access_key j WHERE (j.type)::text = 'join_code' AND (j.code)::text = (NEW.approved_by)::text)
+        SELECT CASE WHEN EXISTS (SELECT 1 FROM access_key.access_key j WHERE (j.type)::text IN ('join_code', 'setup') AND (j.code)::text = (NEW.approved_by)::text)
                     THEN 'device_join' ELSE 'device_add' END,
                v.employee_no, v.code, l.ip_address, l.country, l.user_agent, l.ua_brands, l.ua_full_version, l.platform, l.platform_version, l.mobile, l.model, l.arch, l.bitness, l.city, l.region, l.region_code, l.postal_code, l.metro_code, l.continent, l.latitude, l.longitude, l.timezone, v.title, v.notice_token
           FROM access_key.vw_access v

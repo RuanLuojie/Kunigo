@@ -71,6 +71,14 @@ window.StandardPage = (function () {
     // 主要動作的按鈕：圖示加文字
     const button = (look, pic, text, attrs) => '<button type="button" class="btn ' + look + ' d-inline-flex align-items-center gap-1 text-nowrap" ' + (attrs || '') + '>' + icon(pic) + '<span>' + text + '</span></button>';
     const esc = (text) => String(text).replace(/[&<>"]/g, (one) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[one]);
+    // 複製：把一格的字放進剪貼簿，按鈕上的字換成「已複製」；瀏覽器不給寫剪貼簿時選起那一格的字再複製，還是不行就換成「已選起來」，選起來的字由使用者自己複製
+    const copyText = (node, label) => {
+        const range = document.createRange();
+        const older = () => { range.selectNodeContents(node); getSelection().removeAllRanges(); getSelection().addRange(range); return document.execCommand('copy'); };
+        return (navigator.clipboard ? navigator.clipboard.writeText(node.textContent) : Promise.reject(new Error('no clipboard')))
+            .then(() => true, older)
+            .then((done) => { label.textContent = done ? '已複製' : '已選起來'; });
+    };
     const flip = (set, key) => { if (set.has(key)) set.delete(key); else set.add(key); };
     // 一個值是不是空的：沒填的字、一個都沒選
     const none = (value) => value === '' || value == null || (Array.isArray(value) && value.length === 0);
@@ -1301,8 +1309,20 @@ window.StandardPage = (function () {
                     await Done(row.id, back.message);
                 } : null);
             };
+            // 做成了、發了一條連結的（例：設定連結）：連結寫在這一列，旁邊「複製」和到期時間，按「關閉」才收起面板；沒有連結的照常收起
+            const done = async (act, answer) => {
+                if (!answer.link) { await finish(act, answer); return; }
+                const ask = atFoot(act) ? askLow : askTop;
+                ask.innerHTML = '<span class="text-nowrap">' + esc(answer.label) + '</span><code class="fs-body user-select-all text-break">' + esc(answer.link) + '</code>' +
+                    button('btn-outline-secondary', 'copy', '複製', 'data-ask="copy"') + '<span class="sp-cap me-auto">' + esc(answer.until + ' 前有效，只能用一次') + '</span>' +
+                    '<button type="button" class="btn btn-outline-secondary" data-ask="no">關閉</button>';
+                turn(true, atFoot(act));
+                ask.querySelector('[data-ask="copy"]').addEventListener('click', (click) => copyText(ask.querySelector('code'), click.currentTarget.lastElementChild));
+                ask.querySelector('[data-ask="no"]').addEventListener('click', () => finish(act, answer));
+                ask.querySelector('[data-ask="copy"]').focus();
+            };
             const ways = {
-                go: async (act) => { const answer = await run(act, {}); if (answer) await finish(act, answer); },
+                go: async (act) => { const answer = await run(act, {}); if (answer) await done(act, answer); },
                 undo: async (act) => { const answer = await run(act, {}); if (answer) await finish(act, answer); },
                 // 再確認一次就做：左邊寫會發生什麼，右邊「取消」和動作，放得下就排同一行、這一列不變高，放不下時兩顆按鈕一起換到下一行靠右；不用打名稱；打開時游標在「取消」上，連按兩下 Enter 不會就做下去
                 sure: (act) => {
@@ -1312,7 +1332,7 @@ window.StandardPage = (function () {
                         '<span class="d-flex gap-2 ms-auto"><button type="button" class="btn btn-outline-secondary" data-ask="no">取消</button>' + button('btn-primary', act.icon, act.name, 'data-ask="yes"') + '</span>';
                     swap(true);
                     ask.querySelector('[data-ask="no"]').addEventListener('click', () => swap(false));
-                    ask.querySelector('[data-ask="yes"]').addEventListener('click', async () => { const answer = await run(act, {}); if (answer) await finish(act, answer); });
+                    ask.querySelector('[data-ask="yes"]').addEventListener('click', async () => { const answer = await run(act, {}); if (answer) await done(act, answer); });
                     ask.querySelector('[data-ask="no"]').focus();
                 },
                 // 要確認的：寫會發生什麼，打出它的名稱才能按
@@ -1330,32 +1350,13 @@ window.StandardPage = (function () {
                     ask.querySelector('[data-ask="no"]').addEventListener('click', () => swap(false));
                     ask.querySelector('[data-ask="yes"]').addEventListener('click', async () => { const answer = await run(act, { name: typed.value.trim() }); if (answer) await finish(act, answer); });
                     typed.focus();
-                },
-                // 發一組只顯示一次的碼：先選到期時間（不選就不會過期），發了之後寫在這一列，旁邊「複製」
-                code: (act) => {
-                    const ask = atFoot(act) ? askLow : askTop;
-                    const swap = (on) => turn(on, atFoot(act));
-                    ask.innerHTML = '<span class="text-nowrap">到期時間</span><date-time-field name="expires"></date-time-field><span class="sp-cap me-auto">不選就不會過期</span>' +
-                        '<span class="d-flex gap-2 ms-auto"><button type="button" class="btn btn-outline-secondary" data-ask="no">取消</button>' + button('btn-primary', act.icon, act.name, 'data-ask="yes"') + '</span>';
-                    swap(true);
-                    ask.querySelector('[data-ask="no"]').addEventListener('click', () => swap(false));
-                    ask.querySelector('[data-ask="yes"]').addEventListener('click', async () => {
-                        const due = ask.querySelector('date-time-field').value;
-                        const answer = await run(act, { expires: due ? new Date(due).toISOString() : null });
-                        if (!answer) return;
-                        ask.innerHTML = '<span class="text-nowrap">' + esc(answer.message) + '</span><code class="fs-body user-select-all">' + esc(answer.secret) + '</code>' +
-                            button('btn-outline-secondary', 'copy', '複製', 'data-ask="copy"') + '<span class="sp-cap me-auto">只顯示這一次</span>' +
-                            '<button type="button" class="btn btn-outline-secondary" data-ask="no">關閉</button>';
-                        ask.querySelector('[data-ask="copy"]').addEventListener('click', (click) => { const label = click.currentTarget.lastElementChild; navigator.clipboard.writeText(answer.secret).then(() => { label.textContent = '已複製'; }); });
-                        ask.querySelector('[data-ask="no"]').addEventListener('click', () => swap(false));
-                    });
                 }
             };
 
             form.addEventListener('click', (event) => {
-                // 只顯示的值旁邊的「複製」：複製好，按鈕上的字換成「已複製」
+                // 只顯示的值旁邊的「複製」
                 const copy = event.target.closest('[data-copy]');
-                if (copy) navigator.clipboard.writeText(form.querySelector('#' + copy.dataset.copy).textContent).then(() => { copy.lastElementChild.textContent = '已複製'; });
+                if (copy) copyText(form.querySelector('#' + copy.dataset.copy), copy.lastElementChild);
                 const act = (event.target.closest('[data-act]') || { dataset: {} }).dataset;
                 ({
                     cancel: () => Shut(),

@@ -20,14 +20,7 @@
         <p class="mb-0 text-body-secondary d-flex align-items-center gap-2"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span>等你核准</p>
     </div>
 
-    <div class="d-flex align-items-center gap-2 small text-body-tertiary mt-3">
-        <hr class="flex-fill my-0" />或<hr class="flex-fill my-0" />
-    </div>
-
-    <a class="btn btn-outline-secondary w-100 mt-3" asp-action="Index" asp-route-join="true" asp-route-returnUrl="@Context.Request.Query["returnUrl"]">
-        <i data-lucide="ticket"></i>
-        <span>第一台裝置：輸入加入碼</span>
-    </a>
+    <p class="small text-body-secondary text-center border-top pt-3 mt-3 mb-0">手邊沒有登入著的裝置：請管理員發一條設定連結，用這台裝置打開</p>
 
     <form class="mt-2" method="post" asp-action="Logout">
         <button type="submit" class="btn btn-link w-100">

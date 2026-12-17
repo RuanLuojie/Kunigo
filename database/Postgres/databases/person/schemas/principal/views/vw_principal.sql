@@ -1,4 +1,4 @@
--- 每一個主體一列（組織、角色、人員，和辦好、換新密碼、停用、刪除這些事件列、紀錄列），算出目前的狀態，和畫面上要列的字
+-- 每一個主體一列（組織、角色、人員，和辦好、發設定連結、換新密碼、停用、刪除這些事件列、紀錄列），算出目前的狀態，和畫面上要列的字
 -- 狀態只從事件列算，不另存：刪除 > 停用 > 辦好 > 建立；信寄得怎樣不算人員的狀態
 -- 組織的上下層（tree）：每一個組織在第幾層、從最上層一路到它的 AD（照它排就是一層一層往下排）
 CREATE VIEW principal.vw_principal WITH (security_invoker = true) AS
@@ -46,6 +46,8 @@ SELECT p.id, p.type, p.employee_no, p.name, p.english_name, p.description, p.par
             (SELECT count(*) FROM access_key.vw_access AS a
               WHERE (a.type)::text = 'ticket' AND a.active AND (a.employee_no)::text = (p.employee_no)::text)::integer
        END AS device_count,
+       u.setup_code,
+       u.setup_expires_at,
        t.level,
        t.path,
        CASE WHEN k.listed THEN
@@ -66,7 +68,7 @@ SELECT p.id, p.type, p.employee_no, p.name, p.english_name, p.description, p.par
        p.actor_no,
        (a.name)::text AS actor_name,
        p.detail ->> 'action' AS action,
-       CASE p.detail ->> 'action' WHEN 'create' THEN '新增' WHEN 'update' THEN '修改' WHEN 'ready' THEN '辦好' WHEN 'password' THEN '更換密碼' WHEN 'suspend' THEN '停用' WHEN 'delete' THEN '刪除' WHEN 'restore' THEN '復原' END AS action_name,
+       CASE p.detail ->> 'action' WHEN 'create' THEN '新增' WHEN 'update' THEN '修改' WHEN 'ready' THEN '辦好' WHEN 'join' THEN '發設定連結' WHEN 'password' THEN '更換密碼' WHEN 'suspend' THEN '停用' WHEN 'delete' THEN '刪除' WHEN 'restore' THEN '復原' END AS action_name,
        CASE WHEN (p.type)::text = 'change' THEN principal.describe_change(p.detail, (w.type)::text) END AS changes,
        p.account_id, p.created_at, p.updated_at
   FROM principal.principal AS p
@@ -101,16 +103,24 @@ SELECT p.id, p.type, p.employee_no, p.name, p.english_name, p.description, p.par
                    WHEN 'organization' THEN p.parent_nos[1]
                END AS org_no
        ) AS g
+  LEFT JOIN LATERAL (
+        SELECT (a.code)::text AS setup_code, a.expires_at AS setup_expires_at
+          FROM access_key.vw_access AS a
+         WHERE (p.type)::text = 'user' AND (a.type)::text = 'setup' AND a.active AND (a.employee_no)::text = (p.employee_no)::text
+         ORDER BY a.expires_at DESC LIMIT 1
+       ) AS u ON true
   LEFT JOIN tree AS t ON (p.type)::text = 'organization' AND (t.employee_no)::text = (p.employee_no)::text
   LEFT JOIN principal.principal AS w ON (w.employee_no)::text = k.target_no
   LEFT JOIN principal.principal AS a ON (p.type)::text = 'change' AND (a.employee_no)::text = (p.actor_no)::text;
 
 COMMENT ON VIEW principal.vw_principal IS '每一個主體一列；人員、角色、組織多算出目前的狀態（state，只從辦好、停用、刪除這些事件列算出來）和畫面上要列的字；紀錄列（change）多算出誰做的、哪一筆、做了什麼。';
-COMMENT ON COLUMN principal.vw_principal.state IS '[user] created＝建立（還沒辦好，不能登入）；ready＝辦好（密碼、加入碼產生了，歡迎信排了；上線前就有密碼的人也算）；suspended＝停用；deleted＝刪除。[role][organization] suspended＝停用、deleted＝刪除，它給的功能不算；沒停用是空的。';
+COMMENT ON COLUMN principal.vw_principal.state IS '[user] created＝建立（還沒辦好，不能登入）；ready＝辦好（設定連結發了，歡迎信排了；上線前就有密碼的人也算）；suspended＝停用；deleted＝刪除。[role][organization] suspended＝停用、deleted＝刪除，它給的功能不算；沒停用是空的。';
+COMMENT ON COLUMN principal.vw_principal.setup_code IS '[user] 現在能用的設定連結上的權杖（還沒用過、沒過期）；沒有是空的。';
+COMMENT ON COLUMN principal.vw_principal.setup_expires_at IS '[user] 那條設定連結的到期時刻。';
 COMMENT ON COLUMN principal.vw_principal.ready_at IS '[user] 辦好的時間。';
 COMMENT ON COLUMN principal.vw_principal.suspended_at IS '[user][role][organization] 停用的時間。';
 COMMENT ON COLUMN principal.vw_principal.deleted_at IS '[user][role][organization] 刪除的時間。';
-COMMENT ON COLUMN principal.vw_principal.mail_id IS '[ready][password] 這次排的信；[suspend][delete] 寄給本人的停用、刪除通知（mail 庫 mail.mail 的 id）。';
+COMMENT ON COLUMN principal.vw_principal.mail_id IS '[ready][join][password] 這次排的信；[suspend][delete] 寄給本人的停用、刪除通知（mail 庫 mail.mail 的 id）。';
 COMMENT ON COLUMN principal.vw_principal.state_name IS '[user] 建立、辦好、停用、刪除；[role][organization] 啟用中、停用、刪除。';
 COMMENT ON COLUMN principal.vw_principal.role_no IS '[user] 主要角色（拿的第一個角色）的 AD。';
 COMMENT ON COLUMN principal.vw_principal.role_name IS '[user] 主要角色的名稱。';
@@ -129,11 +139,11 @@ COMMENT ON COLUMN principal.vw_principal.path IS '[organization] 從最上層一
 COMMENT ON COLUMN principal.vw_principal.changed_by IS '[user][role][organization] 最後一筆紀錄是誰做的（名稱）；直接在資料庫寫的是空的。';
 COMMENT ON COLUMN principal.vw_principal.changed_text IS '[user][role][organization] 最後一筆紀錄的時間，台北時間，2026-12-14 14:30 的格式。';
 COMMENT ON COLUMN principal.vw_principal.created_text IS '建立時間，台北時間，2026-12-14 14:30 的格式。';
-COMMENT ON COLUMN principal.vw_principal.target_no IS '[change][ready][password][suspend][delete] 被做了事的那一筆的 AD。';
-COMMENT ON COLUMN principal.vw_principal.target_type IS '[change][ready][password][suspend][delete] 那一筆是 user、role 還是 organization。';
-COMMENT ON COLUMN principal.vw_principal.target_name IS '[change][ready][password][suspend][delete] 那一筆的名稱。';
+COMMENT ON COLUMN principal.vw_principal.target_no IS '[change][ready][join][password][suspend][delete] 被做了事的那一筆的 AD。';
+COMMENT ON COLUMN principal.vw_principal.target_type IS '[change][ready][join][password][suspend][delete] 那一筆是 user、role 還是 organization。';
+COMMENT ON COLUMN principal.vw_principal.target_name IS '[change][ready][join][password][suspend][delete] 那一筆的名稱。';
 COMMENT ON COLUMN principal.vw_principal.actor_name IS '[change] 做這件事的人的名稱；直接在資料庫寫的是空的。';
-COMMENT ON COLUMN principal.vw_principal.action IS '[change] create、update、ready、password、suspend、delete、restore。';
+COMMENT ON COLUMN principal.vw_principal.action IS '[change] create、update、ready、join、password、suspend、delete、restore。';
 COMMENT ON COLUMN principal.vw_principal.action_name IS '[change] 新增、修改、辦好、停用、刪除、復原。';
 COMMENT ON COLUMN principal.vw_principal.changes IS '[change] 改了哪些欄位（JSON 陣列）：一個欄位一項，name 是欄位的名稱、from 是舊值、to 是新值；不是修改的是空陣列。';
 

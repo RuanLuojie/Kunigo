@@ -9,10 +9,10 @@ using Kunigo.Security.Grant;
 
 namespace Kunigo.Areas.Saas.Logic;
 
-/// <summary>組織與人員：人員、角色、部門三頁的查、存、辦好、發加入碼、更換密碼、停用、刪除、復原</summary>
+/// <summary>組織與人員：人員、角色、部門三頁的查、存、辦好、發設定連結、更換密碼、停用、刪除、復原</summary>
 /// <remarks>三頁讀同一支 vw_principal，只差 type（kind：people 是 user、roles 是 role、depts 是 organization）。
 /// 狀態、名稱、筆數都是資料庫算好的；紀錄由資料庫在寫入時自己記。</remarks>
-public partial class OrgLogic(OrgStore store, GrantStore grants, MailStore letters)
+public partial class OrgLogic(OrgStore store, GrantStore grants, BrandStore brands)
 {
     /// <summary>每一頁讀的是哪一種主體</summary>
     private static readonly Dictionary<string, string> Types = new() { ["people"] = "user", ["roles"] = "role", ["depts"] = "organization" };
@@ -214,8 +214,8 @@ public partial class OrgLogic(OrgStore store, GrantStore grants, MailStore lette
         return answers[blocked]();
     }
 
-    /// <summary>對一筆做一件事：辦好（ready）、發加入碼（join）、更換密碼（password）、停用（suspend）、刪除（delete）、復原剛才的刪除（restore）</summary>
-    /// <param name="input">哪一頁、哪一筆、做什麼；停用和刪除人員要帶打出來的名稱，發加入碼可以帶到期時間</param>
+    /// <summary>對一筆做一件事：辦好（ready）、發設定連結（join）、更換密碼（password）、停用（suspend）、刪除（delete）、復原剛才的刪除（restore）</summary>
+    /// <param name="input">哪一頁、哪一筆、做什麼；停用和刪除人員要帶打出來的名稱</param>
     public Answer Act(ActInput input)
     {
         var type = Types.GetValueOrDefault(input.kind, "");
@@ -240,11 +240,8 @@ public partial class OrgLogic(OrgStore store, GrantStore grants, MailStore lette
             (held.Count > 0 && input.action != "restore" && one.state == "deleted", "這一筆已經刪除了"),
             (held.Count > 0 && !new[] { "ready", "join", "password", "suspend", "delete", "restore" }.Contains(input.action), "沒有這個動作"),
             (input.action == "ready" && (type != "user" || one.state != "created"), "只有狀態是「建立」的人員可以辦好"),
-            (input.action == "join" && (type != "user" || one.state != "ready"), "只有狀態是「辦好」的人員可以發加入碼"),
-            (input.action == "join" && input.expires <= DateTimeOffset.UtcNow, "到期時間要比現在晚"),
+            (input.action == "join" && (type != "user" || one.state != "ready"), "只有狀態是「辦好」的人員可以發設定連結"),
             (input.action == "password" && (type != "user" || one.state != "ready"), "只有狀態是「辦好」的人員可以更換密碼"),
-            (new[] { "ready", "password" }.Contains(input.action) && type == "user" && held.Count > 0 && string.IsNullOrWhiteSpace(one.forward_to ?? one.email), "這個人沒有本人信箱，密碼寄不到；先填本人信箱"),
-            (input.action == "join" && type == "user" && held.Count > 0 && string.IsNullOrWhiteSpace(one.forward_to ?? one.email), "這個人沒有本人信箱，加入碼寄不到；先填本人信箱"),
             (input.action == "suspend" && one.state == "suspended", "這一筆已經停用了"),
             (input.action == "suspend" && held.Count > 0 && !typed, "名稱打得不一樣"),
             (input.action == "delete" && type == "user" && held.Count > 0 && !typed, "名稱打得不一樣"),
@@ -254,39 +251,37 @@ public partial class OrgLogic(OrgStore store, GrantStore grants, MailStore lette
             (input.action == "restore" && removed.Any(row => row.created_at < DateTime.UtcNow - Grace), "超過 10 秒，不能復原了"),
         }.Where(each => each.When).Select(each => each.Text).ToList();
 
-        // 做：辦好、更換密碼、停用、刪除各寫一列事件；復原是把刪除那一列拿掉；加入碼由資料庫發，發了排一封「加入碼已換新」寄到本人信箱（加入碼鎖在信裡）。
-        // 密碼由資料庫在寫入時自己產生；信（歡迎信、登入密碼已換新、停用和刪除的通知）也由資料庫在寫入時自己排
+        // 做：辦好、發設定連結、更換密碼、停用、刪除各寫一列事件；復原是把刪除那一列拿掉。
+        // 設定連結、信（歡迎信、新的設定連結、登入密碼已換新、停用和刪除的通知）都由資料庫在寫入時自己發、自己排；發了設定連結的，讀回這條連結交給畫面
         var acts = new Dictionary<string, Func<Answer>>
         {
-            ["ready"] = () => { store.InsertPrincipalList([Event("ready", no)]); return Answer.Success($"已辦好 {one.name}"); },
-            ["password"] = () => { store.InsertPrincipalList([Event("password", no, RenewedBy)]); return Answer.Success($"已更換 {one.name} 的密碼，新密碼寄到本人信箱"); },
+            ["ready"] = () => { store.InsertPrincipalList([Event("ready", no)]); return Linked(Answer.Success($"已辦好 {one.name}"), input.id, one.name); },
+            ["join"] = () => { store.InsertPrincipalList([Event("join", no)]); return Linked(Answer.Success($"已發 {one.name} 的設定連結"), input.id, one.name); },
+            ["password"] = () => { store.InsertPrincipalList([Event("password", no, RenewedBy)]); return Linked(Answer.Success($"已更換 {one.name} 的密碼"), input.id, one.name); },
             ["suspend"] = () => { store.InsertPrincipalList([Event("suspend", no)]); return Answer.Success($"已停用 {one.name}"); },
             ["delete"] = () => { store.InsertPrincipalList([Event("delete", no)]); return Answer.Success($"已刪除 {one.name}"); },
             ["restore"] = () => { store.DeletePrincipalList([.. removed.Select(row => row.id ?? 0)]); return Answer.Success($"已復原 {one.name}"); },
-            ["join"] = () =>
-            {
-                var done = Answer.Success($"{one.name} 的加入碼");
-                done.secret = store.InsertJoinCode(no, input.expires?.UtcDateTime);
-                letters.InsertMailList([new Models.Mail.mail
-                {
-                    type = "mail",
-                    recipients = [one.forward_to ?? one.email ?? ""],
-                    template_id = "join_code_renewed",
-                    template_variables = JsonSerializer.Serialize(new Dictionary<string, string>
-                    {
-                        ["name"] = one.name ?? "",
-                        ["account"] = one.email ?? "",
-                        ["sent_at"] = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, Taipei).ToString("yyyy-MM-dd HH:mm"),
-                        ["expires"] = input.expires is { } until ? TimeZoneInfo.ConvertTime(until, Taipei).ToString("yyyy-MM-dd HH:mm") + "（台北時間）" : "不會過期",
-                    }),
-                    secret_plain = JsonSerializer.Serialize(new Dictionary<string, string> { ["join_code"] = done.secret }),
-                }]);
-                return done;
-            },
         };
 
         var answer = reasons.Count > 0 ? Answer.Error(string.Join("；", reasons)) : acts[input.action]();
         answer.id = input.id;
+        return answer;
+    }
+
+    /// <summary>剛發的設定連結：讀回這個人現在能用的那一條，接成跟信裡一樣的連結（站台網址＋/setup），和到期時間一起交給畫面</summary>
+    /// <param name="answer">做成的那一行字</param>
+    /// <param name="id">那個人那一列的編號</param>
+    /// <param name="name">那個人的名稱</param>
+    private Answer Linked(Answer answer, int id, string? name)
+    {
+        var now = store.QueryPrincipalItem(id);
+        var site = string.Concat(brands.QueryBrand()?.site).TrimEnd('/');
+        new[] { now }.OfType<vw_principal>().Where(row => !string.IsNullOrEmpty(row.setup_code)).ToList().ForEach(row =>
+        {
+            answer.link = $"{site}/setup?code={row.setup_code}";
+            answer.label = $"{name} 的設定連結";
+            answer.until = row.setup_expires_at is { } until ? TimeZoneInfo.ConvertTime(new DateTimeOffset(until, TimeSpan.Zero), Taipei).ToString("yyyy-MM-dd HH:mm") : "";
+        });
         return answer;
     }
 
@@ -583,16 +578,13 @@ public partial class OrgLogic(OrgStore store, GrantStore grants, MailStore lette
         /// <summary>哪一筆的編號</summary>
         public int id { get; set; }
 
-        /// <summary>做什麼：ready、join、suspend、delete、restore</summary>
+        /// <summary>做什麼：ready、join、password、suspend、delete、restore</summary>
         [StringLength(20)]
         public string action { get; set; } = string.Empty;
 
         /// <summary>打出來的名稱：停用、刪除人員時要和那一筆的名稱一樣</summary>
         [StringLength(100)]
         public string? name { get; set; }
-
-        /// <summary>加入碼的到期時間；空的是不會過期</summary>
-        public DateTimeOffset? expires { get; set; }
 
         string IPressed.Page => PageName(kind);
 
@@ -611,8 +603,14 @@ public partial class OrgLogic(OrgStore store, GrantStore grants, MailStore lette
         /// <summary>寫的是哪一筆的編號</summary>
         public int id { get; set; }
 
-        /// <summary>只顯示這一次的字：剛發的加入碼</summary>
-        public string? secret { get; set; }
+        /// <summary>剛發的設定連結；沒發的是空的</summary>
+        public string? link { get; set; }
+
+        /// <summary>設定連結那一列的標題：「<姓名> 的設定連結」</summary>
+        public string? label { get; set; }
+
+        /// <summary>設定連結的到期時間，台北時間，2026-12-14 14:30 的格式</summary>
+        public string? until { get; set; }
 
         /// <summary>成功</summary>
         /// <param name="message">要顯示的字</param>
