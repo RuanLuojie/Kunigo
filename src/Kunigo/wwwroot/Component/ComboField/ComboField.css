@@ -1,0 +1,142 @@
+/* ComboField.css｜<combo-field> 的樣子
+   觸發鈕就是 Bootstrap 的 form-select，和旁邊的欄位同高同框；彈出的清單一列一項，列與列之間細線，
+   亮著的那一列是淺強調色底；用得到時最上面一格打字格，每一項後面的小字靠右。顏色、尺寸取 Layout.css 的代幣。 */
+
+combo-field {
+    display: block;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.cbf {
+    position: relative;
+}
+
+.cbf-trigger {
+    text-align: start;
+}
+
+/* 選的那一項太長就截斷，不把觸發鈕撐高 */
+.cbf-text {
+    display: block;
+}
+
+/* 還沒選：觸發鈕淡淡寫著 empty 給的字 */
+.cbf-text:empty::before {
+    content: attr(data-empty);
+    color: var(--fg-subtle);
+}
+
+/* 放在 input-group 裡：左邊接著前面的圖示，不圓角 */
+.input-group > combo-field:not(:first-child) .cbf-trigger {
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+}
+
+/* 清單是 popover，畫在瀏覽器最上層；位置由 Place() 照觸發鈕算，外層的 transform、捲動、裁切都管不到
+   inset、margin、padding、color 蓋掉瀏覽器給 popover 的預設（滿版置中、內距、系統字色） */
+.cbf-pop {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    padding: 0;
+    color: inherit;
+    max-width: calc(100vw - 16px);
+    border: var(--line) solid var(--line-color);
+    border-radius: var(--radius-md);
+    background: var(--bg-panel);
+    box-shadow: var(--shadow-float);
+    overflow: hidden;
+}
+
+/* 項目多的時候在清單裡捲；最後一列底下那條線收在框外，不和外框疊成兩條 */
+.cbf-list {
+    max-height: 16.5rem;
+    margin: 0 0 calc(var(--line) * -1);
+    padding: 0;
+    overflow-y: auto;
+    /* 捲軸：細長一條，軌道不畫底色 */
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-strong) transparent;
+    list-style: none;
+}
+
+.cbf-item,
+.cbf-make,
+.cbf-new {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: var(--row);
+    padding: 5px 16px;
+    border: 0;
+    border-bottom: var(--line) solid var(--line-color);
+    background: transparent;
+    color: var(--fg);
+    text-align: start;
+    cursor: pointer;
+}
+
+/* 滑鼠移上去疊一層淡黑；亮著的那一列（Enter 會選的）是淺強調色底 */
+.cbf-item:hover,
+.cbf-make:hover {
+    background: var(--hover);
+}
+
+.cbf-item.active,
+.cbf-make.active {
+    background: var(--accent-bg);
+}
+
+/* 每一項後面的小字：靠右、淡色，長的截斷 */
+.cbf-hint {
+    min-width: 0;
+    margin-left: auto;
+    overflow: hidden;
+    color: var(--fg-subtle);
+    font-variant-numeric: tabular-nums;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* 打字格：最上面一格，前面一個放大鏡 */
+.cbf-new {
+    padding-block: 0;
+    color: var(--fg-subtle);
+    cursor: text;
+}
+
+.cbf-type {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: var(--row);
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--fg);
+}
+
+.cbf-type::placeholder {
+    color: var(--fg-subtle);
+}
+
+/* 一列都沒有時的那一行 */
+.cbf-none {
+    display: block;
+    padding: 8px 16px;
+    color: var(--fg-subtle);
+}
+
+/* 觸控：每一列、打字格都至少 44 高 */
+@media (pointer: coarse) {
+    .cbf-item,
+    .cbf-make,
+    .cbf-new {
+        min-height: var(--touch);
+    }
+
+    .cbf-type {
+        height: var(--touch);
+    }
+}

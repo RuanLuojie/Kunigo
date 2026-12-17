@@ -1,0 +1,15 @@
+@model Kunigo.Areas.Saas.Logic.SettingsLogic.Picks
+@* 功能：Mail、Cloudflare、公司三塊一個一列，寫它現在的狀態；按一列，工作區換成它的設定。工作區開著的那一列是 active；表單改了還沒存的那一列寫「尚未儲存」。 *@
+@foreach (var one in Model.services)
+{
+    <button type="button" class="cp-part w-100 text-start @(new[] { "", "active" }[Convert.ToInt32(one.key == Model.at)])" id="cp-pick-@one.key" role="tab"
+            data-bs-toggle="tab" data-bs-target="#cp-@one.key" aria-controls="cp-@one.key" aria-selected="@(new[] { "false", "true" }[Convert.ToInt32(one.key == Model.at)])">
+        <span class="d-flex align-items-baseline gap-2">
+            <span class="me-auto">@one.name</span>
+            <span class="sp-cap text-nowrap cp-unsaved">尚未儲存</span>
+        </span>
+        <span class="sp-cap d-flex align-items-center gap-2">
+            <i class="cp-dot @(new[] { "", "cp-on" }[Convert.ToInt32(one.live)])" aria-hidden="true"></i>@one.state
+        </span>
+    </button>
+}

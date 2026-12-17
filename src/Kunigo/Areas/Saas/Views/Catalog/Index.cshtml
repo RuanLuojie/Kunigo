@@ -1,0 +1,53 @@
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "目錄管理";
+    ViewData["ContentClass"] = "d-flex flex-column cat-fill";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/Component/StatusBar/StatusBar.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/Saas/css/Catalog.css" asp-append-version="true" />
+}
+
+@section Beside {
+    <span id="catCount" class="cat-count text-truncate text-body-secondary"></span>
+}
+
+@* 目錄管理：左邊目錄樹（搜尋、每個目錄和畫面、新增），右邊選到的那一項的設定，改了一格就存；最下面一行寫剛才做了什麼。
+   目錄樹和設定各是 Partials/Index 底下的一支部分視圖，打開時和之後換內容都跟站台要同一支。
+   電腦上兩欄各自捲；手機上設定在上、目錄樹在下，一起捲，中間一條細線。 *@
+<div id="catalog" class="d-flex flex-column cat-fill bg-body" data-tree-url="@Url.Action("Tree")" data-item-url="@Url.Action("Item")"
+     data-save-url="@Url.Action("Save")" data-act-url="@Url.Action("Act")" data-plain="改了就存起來" data-lost="連不上站台，等一下再試一次">
+    @Html.AntiForgeryToken()
+
+    <div class="cat-fill overflow-auto d-lg-flex">
+        <section id="catItem" class="col-lg overflow-auto order-lg-2" aria-label="設定"></section>
+
+        <div class="border-top d-lg-none"></div>
+        <div class="border-start d-none d-lg-block order-lg-1"></div>
+
+        <nav class="col-lg-3 overflow-auto order-lg-first p-2" aria-label="目錄">
+            <partial name="_Search" view-data='@(new ViewDataDictionary(ViewData) { ["SearchId"] = "catFind", ["Placeholder"] = "搜尋目錄或畫面", ["Label"] = "搜尋目錄或畫面", ["Place"] = "mb-2" })' />
+            <div id="catTree"></div>
+            <p id="catNone" class="m-0 px-2 py-1 text-body-secondary" hidden></p>
+            <button type="button" id="catAdd" class="btn btn-link text-start px-2">＋ 新增目錄</button>
+        </nav>
+    </div>
+
+    <partial name="_Status" view-data='@(new ViewDataDictionary(ViewData) { ["Text"] = "改了就存起來" })' />
+</div>
+
+@* 原地新增的那一列：加在新的目錄、畫面會出現的位置 *@
+<template id="catNew">
+    <div class="cat-new py-1 pe-1">
+        <input type="text" class="form-control" maxlength="100" autocomplete="off" />
+    </div>
+</template>
+
+<partial name="_Confirm" />
+
+@section Scripts {
+    <script src="~/Component/StatusBar/StatusBar.js" asp-append-version="true"></script>
+    <script src="~/Component/ConfirmDialog/ConfirmDialog.js" asp-append-version="true"></script>
+    <script src="~/Saas/js/Catalog.js" asp-append-version="true"></script>
+}

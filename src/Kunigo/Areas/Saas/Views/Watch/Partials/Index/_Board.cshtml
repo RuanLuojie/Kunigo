@@ -1,0 +1,162 @@
+@model Kunigo.Areas.Saas.Logic.WatchLogic.Board
+@* 監控台的內容。右邊三塊：功能、要注意的、處理的地方；左邊工作區：一種功能的每一件事，或一筆要注意的現況、走勢、最近的事件。
+   手機上右邊那三塊排在工作區上面。data-load 是按了要換成的內容的網址；data-set 是這一種在設定裡的代號；data-after 是換好後原來那一顆不在了，焦點要到的地方。 *@
+<div class="row g-3">
+    <div class="col-12 col-lg-4 order-lg-2 d-flex flex-column gap-3">
+        <section class="card overflow-hidden" aria-label="功能">
+            <div class="card-header d-flex flex-wrap align-items-center gap-3 sp-head">
+                <h2 class="fs-body fw-semibold m-0 text-nowrap">功能</h2>
+                <span class="sp-cap">@Model.range.range_text</span>
+            </div>
+            @foreach (var one in Model.parts)
+            {
+                <button type="button" class="cp-part w-100 text-start @(new[] { "", "active" }[Convert.ToInt32(one.part == Model.part.part)])" id="mp-part-@one.part" data-set="@one.set"
+                        aria-pressed="@(new[] { "false", "true" }[Convert.ToInt32(one.part == Model.part.part)])" data-load="@Url.Action("Board", new { range = one.range, part = one.part })">
+                    <span class="d-block">@one.name</span>
+                    <span class="sp-cap d-flex align-items-center gap-2"><i class="mp-level mp-@one.level" aria-hidden="true"></i>@one.state_text</span>
+                </button>
+            }
+        </section>
+
+        <section class="card overflow-hidden" aria-label="要注意的">
+            <div class="card-header d-flex flex-wrap align-items-center gap-3 sp-head">
+                <h2 class="fs-body fw-semibold m-0 text-nowrap">要注意的</h2>
+                <span class="sp-cap">@Model.part.name，共 @Model.part.total 筆</span>
+            </div>
+            @foreach (var one in Model.events)
+            {
+                <button type="button" class="cp-part w-100 text-start @(new[] { "", "active" }[Convert.ToInt32(one.id == Model.item)])" id="mp-event-@one.id"
+                        aria-pressed="@(new[] { "false", "true" }[Convert.ToInt32(one.id == Model.item)])"
+                        data-load="@Url.Action("Board", new { range = one.range, part = one.part, item = one.id, page = Model.page })" data-reveal>
+                    <span class="d-flex align-items-center gap-2"><i class="mp-level mp-@one.level" aria-hidden="true"></i><span class="me-auto text-break">@one.name</span><span class="sp-cap text-nowrap">@one.at_text</span></span>
+                    <span class="sp-cap d-block text-break">@one.state_text：@one.what，@one.result</span>
+                </button>
+            }
+            <div class="card-body sp-cap" hidden="@(Model.events.Count > 0)">@(Model.range.range_text)沒有要注意的</div>
+            <div class="card-body py-2 border-top" hidden="@(Model.pages.Count < 2)">
+                <ul class="pagination m-0 justify-content-end">
+                    <li class="page-item">
+                        <button type="button" class="page-link" id="mp-page-up" aria-label="上一頁" disabled="@(Model.page == 1)"
+                                data-load="@Url.Action("Board", new { range = Model.range.range, part = Model.part.part, page = Model.page - 1 })"><i data-lucide="chevron-left" aria-hidden="true"></i></button>
+                    </li>
+                    @foreach (var no in Model.pages)
+                    {
+                        <li class="page-item @(new[] { "", "active" }[Convert.ToInt32(no == Model.page)])">
+                            <button type="button" class="page-link" id="mp-page-@no" aria-current="@(new[] { "false", "page" }[Convert.ToInt32(no == Model.page)])"
+                                    data-load="@Url.Action("Board", new { range = Model.range.range, part = Model.part.part, page = no })">@no</button>
+                        </li>
+                    }
+                    <li class="page-item">
+                        <button type="button" class="page-link" id="mp-page-down" aria-label="下一頁" disabled="@(Model.page == Model.pages.Count)"
+                                data-load="@Url.Action("Board", new { range = Model.range.range, part = Model.part.part, page = Model.page + 1 })"><i data-lucide="chevron-right" aria-hidden="true"></i></button>
+                    </li>
+                </ul>
+            </div>
+        </section>
+
+        <section class="card overflow-hidden" aria-label="處理的地方" hidden="@(Model.places.Count == 0)">
+            <div class="card-header d-flex flex-wrap align-items-center gap-3 sp-head">
+                <h2 class="fs-body fw-semibold m-0 text-nowrap">處理的地方</h2>
+            </div>
+            @foreach (var one in Model.places)
+            {
+                <a class="cp-part text-decoration-none" id="mp-place-@one.code" href="@Url.Action(one.action, one.controller)">
+                    <span class="d-flex align-items-center gap-2"><span class="me-auto">@one.title</span><i data-lucide="chevron-right" class="sp-icon" aria-hidden="true"></i></span>
+                </a>
+            }
+        </section>
+    </div>
+
+    <div class="col-12 col-lg-8 order-lg-1" id="mpWork">
+        <div class="d-flex flex-wrap flex-lg-nowrap align-items-center column-gap-3 row-gap-2 mb-3 mp-head">
+            @foreach (var one in Model.details)
+            {
+                <button type="button" class="btn btn-outline-secondary d-inline-flex align-items-center gap-1 text-nowrap" id="mp-back" data-after="#mp-event-@one.row.id"
+                        data-load="@Url.Action("Board", new { range = Model.range.range, part = Model.part.part, page = Model.page })">
+                    <i data-lucide="chevron-left" aria-hidden="true"></i><span>返回@(Model.part.name)</span>
+                </button>
+                <h2 class="fs-body fw-semibold m-0 text-truncate" title="@one.row.name">@one.row.name</h2>
+            }
+            <h2 class="fs-body fw-semibold m-0" hidden="@(Model.details.Count > 0)">@Model.part.name</h2>
+            <span class="sp-cap me-auto text-nowrap">@Model.clock 更新，每 15 秒更新一次</span>
+            <span class="d-flex align-items-center gap-2">
+                <label class="sp-cap text-nowrap" for="mpRange">看多久</label>
+                <combo-field class="mp-range" name="range" fid="mpRange" label="看多久" value="@Model.range.range">
+                    @foreach (var one in Model.ranges)
+                    {
+                        <option value="@one.range">@one.range_text</option>
+                    }
+                </combo-field>
+            </span>
+        </div>
+
+        @foreach (var one in Model.tiles)
+        {
+            <section class="card mb-2" aria-label="@one.row.name">
+                <div class="card-body">
+                    <div class="row g-3 align-items-center">
+                        <div class="col-12 col-md-4">
+                            <h3 class="fs-body fw-normal m-0">@one.row.name</h3>
+                            <div class="d-flex align-items-baseline gap-2"><span class="fs-display fw-semibold mp-now">@one.row.now_text</span><span class="sp-cap">@one.row.unit</span></div>
+                            <div class="sp-cap"><span class="mp-@one.row.tone">@one.row.delta_text</span></div>
+                            <div class="sp-cap sp-warn d-flex align-items-center gap-1" hidden="@(one.row.alert == null)"><i data-lucide="triangle-alert" class="sp-icon" aria-hidden="true"></i><span>@one.row.alert</span></div>
+                        </div>
+                        <div class="col-12 col-md-8">
+                            <div class="mp-chart" id="mp-chart-@one.row.id" tabindex="0" role="group" data-unit="@one.row.unit" aria-label="@one.row.name，@one.row.range_text，一根是 @one.row.step_text；用左右鍵一根一根看">
+                                @await Html.PartialAsync("Partials/Index/_Chart", one.chart)
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        }
+
+        @foreach (var one in Model.details)
+        {
+            <section class="card mb-2" aria-label="現況">
+                <div class="card-header d-flex flex-wrap align-items-center gap-3 sp-head">
+                    <h3 class="fs-body fw-semibold m-0 text-nowrap me-auto">現況</h3>
+                    @foreach (var place in one.places)
+                    {
+                        <a class="btn btn-primary d-inline-flex align-items-center gap-1 text-nowrap" id="mp-go" data-@place.mark="@place.set" href="@Url.Action(place.action, place.controller)"><i data-lucide="arrow-right" aria-hidden="true"></i><span>到@(place.title)處理</span></a>
+                    }
+                </div>
+                <div class="card-body">
+                    <dl class="row gx-0 gy-1 m-0">
+                        <dt class="col-4 col-md-3 fw-normal sp-cap">程度</dt><dd class="col-8 col-md-9 m-0">@one.row.state_text</dd>
+                        <dt class="col-4 col-md-3 fw-normal sp-cap">發生什麼事</dt><dd class="col-8 col-md-9 m-0 text-break">@one.row.what</dd>
+                        <dt class="col-4 col-md-3 fw-normal sp-cap">處理結果</dt><dd class="col-8 col-md-9 m-0 text-break">@one.row.result</dd>
+                        <dt class="col-4 col-md-3 fw-normal sp-cap">時間</dt><dd class="col-8 col-md-9 m-0">@one.row.at_text</dd>
+                        @foreach (var fact in one.facts)
+                        {
+                            <dt class="col-4 col-md-3 fw-normal sp-cap">@fact[0]</dt><dd class="col-8 col-md-9 m-0 text-break">@fact[1]</dd>
+                        }
+                    </dl>
+                </div>
+            </section>
+            <section class="card mb-2" aria-label="走勢">
+                <div class="card-header d-flex flex-wrap align-items-center gap-3 sp-head">
+                    <h3 class="fs-body fw-semibold m-0 text-nowrap">走勢</h3>
+                    <span class="sp-cap">@one.row.trend_name，@one.row.range_text</span>
+                </div>
+                <div class="card-body">
+                    <div class="mp-chart" id="mp-chart-detail" tabindex="0" role="group" data-unit="@one.row.unit" aria-label="@one.row.trend_name，@one.row.range_text，一根是 @one.row.step_text；用左右鍵一根一根看">
+                        @await Html.PartialAsync("Partials/Index/_Chart", one.chart)
+                    </div>
+                </div>
+            </section>
+            <section class="card mb-2" aria-label="最近的事件">
+                <div class="card-header d-flex flex-wrap align-items-center gap-3 sp-head">
+                    <h3 class="fs-body fw-semibold m-0 text-nowrap">最近的事件</h3>
+                </div>
+                <ul class="list-unstyled m-0">
+                    @foreach (var line in one.recent)
+                    {
+                        <li class="cp-line px-3 py-2 d-flex flex-wrap column-gap-3"><span class="sp-cap text-nowrap">@line[0]</span><span class="text-break">@line[1]</span></li>
+                    }
+                </ul>
+                <div class="card-body sp-cap" hidden="@(one.recent.Count > 0)">沒有紀錄</div>
+            </section>
+        }
+    </div>
+</div>

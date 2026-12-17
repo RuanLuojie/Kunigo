@@ -1,0 +1,27 @@
+@model Kunigo.Areas.Saas.Logic.CatalogLogic.Tree
+@{
+    Layout = null;
+}
+
+@* 目錄樹：一個目錄或畫面一列，照功能選單的順序，深一層縮排一階；拖著一列可以換位置。
+   隱藏中的（和它底下的）字變淡，自己被隱藏的右邊有一個圖示。 *@
+<div data-count="@Model.folders 個目錄、@Model.pages 個畫面">
+    @foreach (var row in Model.rows)
+    {
+        var folder = row.asset_type != "page";
+        <div class="cat-row d-flex align-items-center" data-id="@row.asset_id" data-type="@row.asset_type" data-depth="@row.depth" data-name="@row.title" data-shown="@(row.is_shown == true ? "yes" : "no")" style="--depth: @row.depth">
+            <button type="button" class="cat-node btn text-start border-0 flex-grow-1 gap-2 overflow-hidden" draggable="true" title="@row.title">
+                <i data-lucide="@(row.icon ?? "file-text")" aria-hidden="true"></i>
+                <span class="text-truncate flex-grow-1">@row.title</span>
+                @foreach (var _ in new[] { row }.Where(one => one.is_active != true))
+                {
+                    <span class="d-flex flex-shrink-0" title="隱藏中"><i data-lucide="eye-off" aria-label="隱藏中"></i></span>
+                }
+            </button>
+            @foreach (var _ in new[] { row }.Where(one => folder))
+            {
+                <button type="button" class="btn btn-link flex-shrink-0 text-nowrap px-2" data-add="@row.asset_id" aria-label="在「@row.title」加畫面">＋ 畫面</button>
+            }
+        </div>
+    }
+</div>

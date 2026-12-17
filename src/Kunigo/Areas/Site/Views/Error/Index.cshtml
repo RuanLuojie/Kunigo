@@ -1,0 +1,31 @@
+@* 站台的錯誤頁：不論出了什麼錯（例：網址不存在、頁面出例外），一律看起來是 404，不透露是哪一種錯 *@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>404 - Kunigo</title>
+
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/Saas/css/Layout.css" asp-append-version="true" />
+</head>
+<body>
+    <main class="min-vh-100 d-flex flex-column align-items-center justify-content-center gap-3 px-3 text-center">
+        <span class="fs-display fw-semibold font-monospace">404</span>
+
+        <div>
+            <h1 class="fs-display mb-1">找不到這一頁</h1>
+            <p class="text-body-secondary mb-0">網址不存在，或這一頁已經用過、過期了</p>
+        </div>
+
+        <a class="btn btn-primary" href="/">
+            <i data-lucide="house"></i>
+            <span>回首頁</span>
+        </a>
+    </main>
+
+    <script src="~/lib/lucide/lucide.min.js"></script>
+    <script>lucide.createIcons();</script>
+</body>
+</html>

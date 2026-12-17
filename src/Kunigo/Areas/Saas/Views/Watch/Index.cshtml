@@ -1,0 +1,68 @@
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "監控台";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/Component/StandardPage/StandardPage.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/Component/ControlPage/ControlPage.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/Component/MonitorPage/MonitorPage.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/Saas/css/Watch.css" asp-append-version="true" />
+}
+
+@* 監控台：一種功能的「現況」和「設定」在同一頁，最上面那一列切換；兩邊的右上角都是「功能」，按一個，現況和設定都換成它。
+   現況（watchNow）照監控台：內容是 Partials/Index/_Board，每 15 秒跟站台要一次。
+   設定（watchSet）照控制台：每一塊（data-swap 是它的網址）是 Settings 的部分視圖；沒有設定權限的人沒有切換、也沒有這一塊。 *@
+<div class="container py-3" id="watchNow">
+    <p class="alert alert-danger" id="mpLost" role="status" hidden>連不上站台，每 15 秒再試一次</p>
+    <div id="mpBoard" data-load="@Url.Action("Board")"></div>
+</div>
+
+<div data-may="Settings" class="container py-3" id="watchSet" hidden>
+    <div class="row gx-3 d-block clearfix">
+        <div class="col-12 col-lg-4 float-lg-end mb-3">
+            <section class="card overflow-hidden" aria-label="功能">
+                <div class="card-header d-flex flex-wrap align-items-center gap-3 sp-head">
+                    <h2 class="fs-body fw-semibold m-0 text-nowrap">功能</h2>
+                </div>
+                <div id="cpPicks" role="tablist" aria-orientation="vertical" data-swap="@Url.Action("Picks", "Settings")"></div>
+            </section>
+        </div>
+
+        <div class="col-12 col-lg-8 float-lg-start tab-content" id="cpBody">
+            <div class="tab-pane active show" id="cp-mail" role="tabpanel" aria-labelledby="cp-pick-mail" data-key="mail" data-swap="@Url.Action("Mail", "Settings")" data-log="@Url.Action("Log", "Settings", new { id = "mail" })"></div>
+            <div class="tab-pane" id="cp-cf" role="tabpanel" aria-labelledby="cp-pick-cf" data-key="cf" data-swap="@Url.Action("Cloudflare", "Settings")" data-log="@Url.Action("Log", "Settings", new { id = "cf" })"></div>
+            <div class="tab-pane" id="cp-company" role="tabpanel" aria-labelledby="cp-pick-company" data-key="company" data-swap="@Url.Action("Brand", "Settings")" data-log="@Url.Action("Log", "Settings", new { id = "company" })"></div>
+        </div>
+
+        <div class="col-12 col-lg-4 float-lg-end mb-3 cp-below">
+            <section class="card overflow-hidden" id="cpLog" aria-label="紀錄"></section>
+        </div>
+    </div>
+</div>
+
+@section Bar {
+    @* 最上面那一列，兩邊都在：左邊切換現況、設定（設定改了還沒存時寫「尚未儲存」）；設定那一邊多了改了哪幾項（或存好了、存不進去的原因）、「取消」「儲存」 *@
+    <div data-may="Settings" id="cpBar" class="border-bottom bg-body px-3 d-flex flex-wrap align-items-center column-gap-3 cp-bar">
+        <ul class="nav nav-underline flex-nowrap align-self-stretch" role="tablist" aria-label="監控台">
+            <li class="nav-item d-flex" role="presentation"><button type="button" class="nav-link text-nowrap active" role="tab" id="watchTabNow" aria-controls="watchNow" aria-selected="true">現況</button></li>
+            <li class="nav-item d-flex" role="presentation"><button type="button" class="nav-link text-nowrap" role="tab" id="watchTabSet" aria-controls="watchSet" aria-selected="false">設定<span class="sp-cap fw-normal ms-2 watch-unsaved">尚未儲存</span></button></li>
+        </ul>
+        <div class="flex-fill d-flex flex-wrap align-items-center gap-2 py-2" id="watchBar" hidden>
+            <span class="me-auto sp-cap" id="cpSays" role="status" data-none="沒有修改" data-some="已修改：" data-lost="連不上站台，等一下再試一次" data-copied="已複製 " data-uncopied="複製不了，請自己選取那一段字"></span>
+            <span class="d-flex gap-2 ms-auto" id="cpActs" hidden>
+                <button type="button" class="btn btn-outline-secondary" id="cpCancel" hidden>取消</button>
+                <button type="button" class="btn btn-primary d-inline-flex align-items-center gap-1 text-nowrap" id="cpSave" disabled>
+                    <i data-lucide="save" aria-hidden="true"></i><span>儲存</span>
+                </button>
+            </span>
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <script src="~/Component/MonitorPage/MonitorPage.js" asp-append-version="true"></script>
+    <script data-may="Settings" src="~/Component/ControlPage/ControlPage.js" asp-append-version="true"></script>
+    <script data-may="Settings" src="~/Saas/js/Settings.js" asp-append-version="true"></script>
+    <script data-may="Settings" src="~/Saas/js/Watch.js" asp-append-version="true"></script>
+}

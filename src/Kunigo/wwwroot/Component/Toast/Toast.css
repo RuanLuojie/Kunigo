@@ -1,0 +1,35 @@
+/* 通知：右下角，新的排最下面把舊的往上推；左邊色條與圖示同色：資訊強調色、警告紅、成功綠 */
+.toast-container {
+    z-index: var(--layer-toast);
+}
+
+.toast {
+    --toast-bar: var(--accent);
+    --bs-toast-bg: var(--bg-panel);
+    --bs-toast-color: var(--fg);
+    --bs-toast-border-color: var(--line-color);
+    --bs-toast-border-radius: var(--radius-md);
+    --bs-toast-font-size: var(--text-body);
+    --bs-toast-max-width: 22rem;
+    --bs-toast-box-shadow: var(--shadow-float);
+    border-left: 4px solid var(--toast-bar);
+}
+
+.toast[data-kind="success"] { --toast-bar: var(--ok); }
+.toast[data-kind="warning"], .toast[data-kind="error"] { --toast-bar: var(--danger); }
+
+.toast-body > svg.lucide:first-child {
+    width: 16px;
+    height: 16px;
+    color: var(--toast-bar);
+}
+
+.toast.fade {
+    transition: opacity var(--enter) ease-out, transform var(--enter) ease-out;
+}
+
+/* Bootstrap 收起時加上 showing，讀的是那一刻的 transition-duration，退場時間寫在這裡 */
+.toast.fade.showing {
+    transform: translateY(8px);
+    transition: opacity var(--exit) ease-in, transform var(--exit) ease-in;
+}

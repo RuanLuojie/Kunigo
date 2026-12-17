@@ -1,0 +1,57 @@
+@model Kunigo.Areas.Saas.Logic.AuthorizeLogic.GatePage
+@{
+    var notes = new Dictionary<string, (bool error, string text)>
+    {
+        [""] = (false, "加入碼用過一次就失效"),
+        ["join_wrong"] = (true, "加入碼不對、已經用過或過期了，請找規定人員重發一組"),
+    };
+    var note = notes.GetValueOrDefault(Model.answer, notes[""]);
+
+    ViewData["Title"] = "輸入加入碼 - Kunigo";
+    ViewData["Shake"] = new[] { note }.Where(one => one.error).Select(_ => string.Empty).FirstOrDefault();
+}
+
+<div data-screen="Join">
+    <div class="d-flex align-items-center gap-2 mb-4">
+        <img class="logo-pair flex-shrink-0 align-self-start" src="~/logo.svg" alt="" />
+        <div class="overflow-hidden">
+            <h1 class="fs-display mb-0">輸入加入碼</h1>
+            <p class="text-body-secondary mb-0">第一台裝置用規定人員給你的加入碼加入</p>
+        </div>
+    </div>
+
+    <div class="d-grid column-gap-3 row-gap-3 align-items-start" data-grid="label">
+        <form id="FormJoin" method="post" asp-action="Join" asp-route-returnUrl="@Context.Request.Query["returnUrl"]">
+            <label class="col-form-label py-0 h-control-lg d-flex align-items-center" for="li-join">加入碼</label>
+            <div>
+                <div class="input-group">
+                    <span class="input-group-text"><i data-lucide="ticket"></i></span>
+                    <input id="li-join" name="join_code" class="form-control font-monospace" type="text" autocomplete="one-time-code" placeholder="XXXX-XXXX-XXXX"
+                           maxlength="64" aria-invalid="@note.error.ToString().ToLowerInvariant()" required autofocus />
+                </div>
+                <p class="form-text mb-0">格式 XXXX-XXXX-XXXX</p>
+            </div>
+
+            <p class="d-flex align-items-center gap-2 small mb-0" data-role="fault" data-error="@note.error.ToString().ToLowerInvariant()" role="status">
+                <span class="rounded-circle bg-danger text-white flex-shrink-0" data-role="dot"><i data-lucide="triangle-alert"></i></span>
+                <span class="flex-fill">@note.text</span>
+            </p>
+
+            <button type="submit" class="btn btn-primary w-100">
+                <i data-lucide="monitor-smartphone"></i>
+                <span>加入這台裝置</span>
+            </button>
+
+            <div class="d-flex flex-column gap-3" hidden="@(!Model.waiting)">
+                <div class="d-flex align-items-center gap-2 small text-body-tertiary">
+                    <hr class="flex-fill my-0" />或<hr class="flex-fill my-0" />
+                </div>
+
+                <a class="btn btn-outline-secondary w-100" asp-action="Index" asp-route-returnUrl="@Context.Request.Query["returnUrl"]">
+                    <i data-lucide="check-check"></i>
+                    <span>改由已登入的裝置核准</span>
+                </a>
+            </div>
+        </form>
+    </div>
+</div>

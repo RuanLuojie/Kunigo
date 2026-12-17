@@ -1,0 +1,561 @@
+/* DateTimeField.css｜<date-time-field> 的樣子
+   尺寸照「datetime-local 套件設計」的 DateTimeField 原樣：觸發鈕 32／40／48、彈出面板 540、
+   左邊日曆 288、日格 34、月年格 48、時分輸入 46×40、快選格 30。顏色取 Layout.css 的代幣。 */
+
+date-time-field {
+    display: block;
+}
+
+.dtf {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 100%;
+}
+
+.dtf-label {
+    font-size: var(--text-body);
+    font-weight: 600;
+    color: var(--fg-muted);
+}
+
+.dtf-anchor {
+    position: relative;
+}
+
+/* 觸發鈕：左邊日曆圖示與目前的值，右邊清除與箭頭；和同一列的輸入框、按鈕一樣高 */
+.dtf-trigger {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    height: var(--control-lg);
+    padding: 0 .75rem;
+    border: 1px solid var(--line-strong);
+    border-radius: 4px;
+    background: var(--bg-panel);
+    font: inherit;
+    line-height: 1.5;
+    color: var(--fg);
+    cursor: pointer;
+    transition: border-color .15s ease-out, box-shadow .15s ease-out;
+}
+
+.dtf[data-size="sm"] .dtf-trigger { height: var(--control-md); padding: 0 .5rem; }
+.dtf[data-size="lg"] .dtf-trigger { height: auto; padding: .5rem 1rem; }
+
+.dtf-trigger:hover {
+    border-color: var(--fg-subtle);
+}
+
+.dtf-anchor:has(.dtf-pop:not([hidden])) .dtf-trigger {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-bg);
+}
+
+.dtf-face {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.dtf-face svg {
+    flex: 0 0 auto;
+    width: 16px;
+    height: 16px;
+    color: var(--fg-subtle);
+}
+
+.dtf-text {
+    overflow: hidden;
+    font-size: var(--text-body);
+    font-variant-numeric: tabular-nums;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--fg-subtle);
+}
+
+.dtf[data-size="sm"] .dtf-text { font-size: var(--text-body); }
+.dtf[data-size="lg"] .dtf-text { font-size: var(--text-body); }
+
+/* 沒選時寫的字本身就是一個值（例：一直擋）：跟選好的一樣深 */
+date-time-field[empty] .dtf-text,
+.dtf[data-filled="true"] .dtf-text {
+    color: var(--fg);
+}
+
+.dtf-tail {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 8px;
+}
+
+.dtf-tail svg {
+    width: 14px;
+    height: 14px;
+    color: var(--fg-subtle);
+    transition: transform .15s ease-out;
+}
+
+.dtf-anchor:has(.dtf-pop:not([hidden])) .dtf-chevron {
+    transform: rotate(180deg);
+}
+
+.dtf-wipe {
+    display: none;
+    color: var(--fg-subtle);
+    cursor: pointer;
+}
+
+.dtf[data-filled="true"] .dtf-wipe {
+    display: flex;
+}
+
+.dtf-wipe:hover {
+    color: var(--fg);
+}
+
+/* 彈出面板：左邊日曆、右邊時間，底下一條動作列 */
+/* 面板是 popover，畫在瀏覽器最上層；位置由 JS 量出來，放在下拉面板、會捲動的表格裡都不會偏掉或被裁掉
+   inset、margin、padding、color 蓋掉瀏覽器給 popover 的預設（滿版置中、內距、系統字色） */
+.dtf-pop {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    padding: 0;
+    color: inherit;
+    display: flex;
+    flex-direction: column;
+    width: 492px;
+    max-width: 92vw;
+    border: 1px solid var(--line-color);
+    border-radius: 8px;
+    background: var(--bg-panel);
+    box-shadow: 0 16px 40px rgba(20, 22, 25, .14), 0 2px 8px rgba(20, 22, 25, .06);
+    overflow: hidden;
+}
+
+/* 比畫面高時收在畫面裡，日曆和時間那一段上下捲，動作列一直看得到 */
+.dtf-pop { max-height: calc(100dvh - 16px); }
+.dtf-body { min-height: 0; overflow-y: auto; }
+.dtf-foot { flex: none; }
+
+.dtf-pop[hidden] {
+    display: none;
+}
+
+.dtf-body {
+    display: flex;
+}
+
+.dtf-cal {
+    display: flex;
+    flex: 0 0 276px;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+}
+
+.dtf-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.dtf-step {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--fg-subtle);
+    cursor: pointer;
+}
+
+.dtf-step:hover {
+    background: var(--bg-overlay);
+    color: var(--fg);
+}
+
+.dtf-heads {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+}
+
+.dtf-head {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    height: 28px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    font: inherit;
+    font-size: var(--text-body);
+    font-weight: 600;
+    color: var(--fg);
+    cursor: pointer;
+}
+
+.dtf-head:hover {
+    background: var(--bg-overlay);
+}
+
+.dtf-head svg {
+    width: 10px;
+    height: 10px;
+    color: var(--fg-subtle);
+}
+
+.dtf-view {
+    height: 192px;
+}
+
+.dtf-week {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+}
+
+.dtf-week span {
+    padding: 2px 0;
+    font-size: var(--text-desc);
+    font-weight: 600;
+    color: var(--fg-subtle);
+    text-align: center;
+}
+
+.dtf-days {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+}
+
+.dtf-day {
+    width: 100%;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    font: inherit;
+    font-size: var(--text-body);
+    font-variant-numeric: tabular-nums;
+    color: var(--fg);
+    cursor: pointer;
+}
+
+.dtf-day[data-out="true"] {
+    color: var(--idle);
+}
+
+.dtf-day:hover {
+    background: var(--bg-overlay);
+}
+
+/* 今天：一圈細框 */
+.dtf-day[data-today="true"] {
+    color: var(--accent-text);
+    font-weight: 600;
+    box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+/* 區間中間的那幾天 */
+.dtf-day[data-span="true"] {
+    border-radius: 0;
+    background: var(--accent-bg);
+    color: var(--accent-text);
+    box-shadow: none;
+}
+
+/* 選到的那一天、或區間的兩端（begin、end） */
+.dtf-day[data-pick] {
+    background: var(--accent);
+    color: var(--fg-on-accent);
+    font-weight: 600;
+    box-shadow: none;
+}
+
+.dtf-day[data-pick="begin"] { border-radius: 4px 0 0 4px; }
+.dtf-day[data-pick="end"] { border-radius: 0 4px 4px 0; }
+
+.dtf-day[data-pick]:hover {
+    filter: brightness(.92);
+}
+
+.dtf-cells {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    height: 100%;
+    align-content: center;
+}
+
+.dtf-cell {
+    height: 40px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    font: inherit;
+    font-size: var(--text-body);
+    font-variant-numeric: tabular-nums;
+    color: var(--fg);
+    cursor: pointer;
+}
+
+.dtf-cell:hover {
+    background: var(--bg-overlay);
+}
+
+.dtf-cell[data-today="true"] {
+    color: var(--accent-text);
+    font-weight: 600;
+    box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.dtf-cell[data-pick="true"] {
+    background: var(--accent);
+    color: var(--fg-on-accent);
+    font-weight: 600;
+    box-shadow: none;
+}
+
+/* 右邊：時間 */
+.dtf[data-time="off"] .dtf-side {
+    display: none;
+}
+
+.dtf[data-time="off"] .dtf-pop {
+    width: 276px;
+}
+
+.dtf-side {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+    padding: 12px;
+    background: var(--bg-overlay);
+    border-left: 1px solid var(--line-color);
+}
+
+.dtf-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.dtf-caption {
+    font-size: var(--text-desc);
+    font-weight: 600;
+    letter-spacing: .06em;
+    color: var(--fg-subtle);
+}
+
+.dtf-clock {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.dtf-clock input {
+    width: 46px;
+    height: 40px;
+    padding: 0;
+    border: 1px solid var(--line-color);
+    border-radius: 4px;
+    background: var(--bg-panel);
+    font: inherit;
+    font-size: var(--text-display);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--fg);
+    text-align: center;
+    outline: none;
+}
+
+.dtf-clock input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-bg);
+}
+
+.dtf-colon {
+    font-size: var(--text-display);
+    font-weight: 600;
+    color: var(--fg-subtle);
+}
+
+.dtf-hint {
+    font-size: var(--text-desc);
+    line-height: 1.5;
+    color: var(--fg-subtle);
+}
+
+.dtf-chips {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 4px;
+}
+
+.dtf-chip {
+    height: 30px;
+    padding: 0;
+    border: 1px solid var(--line-color);
+    border-radius: 4px;
+    background: var(--bg-panel);
+    font: inherit;
+    font-size: var(--text-body);
+    font-variant-numeric: tabular-nums;
+    color: var(--fg);
+    cursor: pointer;
+}
+
+.dtf-chip:hover {
+    border-color: var(--accent);
+    color: var(--accent-text);
+}
+
+.dtf-chip[data-pick="true"] {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--fg-on-accent);
+    font-weight: 600;
+}
+
+/* 區間：開始與結束各一張小卡 */
+.dtf-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 12px;
+    border: 1px solid var(--line-color);
+    border-radius: 6px;
+    background: var(--bg-panel);
+}
+
+.dtf-card-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.dtf-card-day {
+    font-size: var(--text-desc);
+    font-weight: 600;
+    color: var(--fg);
+}
+
+.dtf-span {
+    padding: 0 2px;
+    font-size: var(--text-desc);
+    font-weight: 600;
+    color: var(--fg);
+}
+
+.dtf-span[data-wrong="true"] {
+    color: var(--danger);
+}
+
+/* 底下一條：今天在左，清除與確定在右 */
+.dtf-foot {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-top: 1px solid var(--line-color);
+}
+
+.dtf-gap {
+    flex: 1 1 auto;
+}
+
+.dtf-today {
+    margin-left: -8px;
+    padding: 4px 8px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    font: inherit;
+    font-size: var(--text-body);
+    font-weight: 600;
+    color: var(--accent-text);
+    cursor: pointer;
+}
+
+.dtf-today:hover {
+    background: var(--accent-bg);
+}
+
+.dtf-cancel,
+.dtf-done {
+    padding: 4px 12px;
+    border: 1px solid var(--line-color);
+    border-radius: 4px;
+    background: var(--bg-panel);
+    font: inherit;
+    font-size: var(--text-body);
+    font-weight: 600;
+    color: var(--fg-muted);
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.dtf-cancel:hover {
+    background: var(--bg-overlay);
+}
+
+.dtf-done {
+    padding: 4px 16px;
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--fg-on-accent);
+}
+
+.dtf-done:hover {
+    filter: brightness(.92);
+}
+
+/* 停用：整顆灰掉、點不開 */
+.dtf[data-off="true"] .dtf-trigger {
+    background: var(--field-readonly);
+    color: var(--idle);
+    cursor: not-allowed;
+}
+
+.dtf[data-off="true"] .dtf-text {
+    color: var(--idle);
+}
+
+/* 手指：按鈕、日期、時分都夠大；清除在面板底下那一列，日期時間才寫得完整 */
+@media (pointer: coarse) {
+    .dtf-trigger { height: var(--touch); }
+    .dtf[data-filled="true"] .dtf-wipe { display: none; }
+    .dtf-pop :is(.dtf-step, .dtf-head, .dtf-day, .dtf-cell, .dtf-chip, .dtf-foot button, .dtf-clock input) { min-height: var(--touch); }
+    .dtf-pop .dtf-step { min-width: var(--touch); }
+    .dtf-pop .dtf-view { height: auto; }
+    .dtf-pop .dtf-hint { display: none; }
+}
+
+/* 窄畫面：日曆與時間上下排 */
+@media (max-width: 620px) {
+    .dtf-body {
+        flex-direction: column;
+    }
+
+    .dtf-cal {
+        flex: 0 0 auto;
+    }
+
+    .dtf-side {
+        border-left: 0;
+        border-top: 1px solid var(--line-color);
+    }
+}

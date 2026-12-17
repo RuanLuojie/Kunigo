@@ -1,0 +1,66 @@
+@model Kunigo.Areas.Saas.Logic.WebMailLogic.LetterForm
+@* WebMail 右邊寫信，排法照 Outlook：最上面一列左邊「寄出」「附加檔案」，旁邊寫存到草稿了沒，右邊「捨棄」；這一列下面寫寄不出去、加不上附件的原因；
+   底下收件者、副本、密件副本、主旨各一行（行和行之間一條橫線，名稱和輸入框之間一條直線），有附件時再一列附件（wmFiles，裡面是 _Files），再底下整塊是內文。
+   這一份表單就是一份草稿，id 是它的編號；data-kept 有值是離開表單時要留著（打開已經有的草稿、打過字、加過附件），沒有值的離開就不留。
+   回覆、全部回覆、轉寄的：收件者、副本、主旨帶好，原信（一條線、寄件者、寄件日期、收件者、主旨、內文）接在內文下面。
+   「返回」只在窄螢幕出現：右邊收起來，回到清單，草稿留在草稿匣。 *@
+<form id="FormDataLetter" method="post" asp-action="Send" autocomplete="off" class="wm-pane flex-fill d-flex flex-column" data-kept="@Model.kept">
+    <input type="hidden" name="id" value="@Model.id" />
+    <h1 class="visually-hidden">寫信</h1>
+
+    <div class="p-2 border-bottom">
+        <div class="d-flex align-items-center gap-2">
+            <div class="d-md-none">
+                <button type="button" class="btn btn-outline-secondary" data-back title="返回" aria-label="返回">
+                    <i data-lucide="chevron-left" aria-hidden="true"></i>
+                </button>
+            </div>
+            <button type="submit" class="btn btn-primary d-inline-flex align-items-center gap-1 text-nowrap" id="wmSend">
+                <i data-lucide="send" aria-hidden="true"></i><span>寄出</span>
+            </button>
+            <label class="btn btn-outline-secondary d-inline-flex align-items-center gap-1 text-nowrap m-0" for="wmPickFile" title="附加檔案">
+                <i data-lucide="paperclip" aria-hidden="true"></i><span class="d-none d-md-inline">附加檔案</span>
+            </label>
+            <input type="file" class="visually-hidden" id="wmPickFile" multiple aria-label="附加檔案" />
+            <span class="sp-cap text-truncate" id="wmSaved" role="status"></span>
+            <button type="button" class="btn btn-outline-secondary text-nowrap ms-auto" id="wmCancel">捨棄</button>
+        </div>
+        <div class="wm-says sp-warn" id="wmSays" role="status"></div>
+    </div>
+
+    <div class="overflow-auto flex-fill d-flex flex-column">
+        <div class="wm-line d-flex align-items-start gap-2 px-3 border-bottom">
+            <label class="wm-label align-self-stretch border-end" for="wm-to">收件者</label>
+            <div class="wm-pane flex-fill">
+                <input type="text" class="form-control wm-field" name="to" id="wm-to" value="@Model.to" maxlength="4000" spellcheck="false" />
+            </div>
+        </div>
+        <div class="wm-line d-flex align-items-start gap-2 px-3 border-bottom">
+            <label class="wm-label align-self-stretch border-end" for="wm-cc">副本</label>
+            <div class="wm-pane flex-fill">
+                <input type="text" class="form-control wm-field" name="cc" id="wm-cc" value="@Model.cc" maxlength="4000" spellcheck="false" />
+            </div>
+        </div>
+        <div class="wm-line d-flex align-items-start gap-2 px-3 border-bottom">
+            <label class="wm-label align-self-stretch border-end" for="wm-bcc">密件副本</label>
+            <div class="wm-pane flex-fill">
+                <input type="text" class="form-control wm-field" name="bcc" id="wm-bcc" value="@Model.bcc" maxlength="4000" spellcheck="false" />
+            </div>
+        </div>
+        <div class="wm-line d-flex align-items-start gap-2 px-3 border-bottom">
+            <label class="wm-label align-self-stretch border-end" for="wm-subject">主旨</label>
+            <div class="wm-pane flex-fill">
+                <input type="text" class="form-control wm-field" name="subject" id="wm-subject" value="@Model.subject" maxlength="255" />
+            </div>
+        </div>
+        <div class="px-3" id="wmFiles">
+            <partial name="Partials/Index/_Files" model="Model.files" />
+        </div>
+        <div class="flex-fill d-flex flex-column p-3 gap-3">
+            <textarea class="form-control wm-field wm-body @(new[] { "flex-fill", "" }[Convert.ToInt32(Model.quote_text != string.Empty)])" name="body" id="wm-body" rows="6" aria-label="內文">@Model.body</textarea>
+            <div hidden="@(Model.quote_text == string.Empty)">
+                <div class="wm-text" id="wmQuote">@Model.quote_text</div>
+            </div>
+        </div>
+    </div>
+</form>

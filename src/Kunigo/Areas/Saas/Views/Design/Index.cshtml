@@ -1,0 +1,156 @@
+@model Kunigo.Areas.Saas.Logic.DesignLogic.Page
+@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <meta name="referrer" content="no-referrer" />
+    <title>@Model.name</title>
+    <link rel="icon" href="~/favicon.ico" sizes="48x48" />
+    <link rel="icon" href="~/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500;700&display=swap" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/Saas/css/Layout.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/Component/StandardPage/StandardPage.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/Component/MessageField/MessageField.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/Saas/css/Design.css" asp-append-version="true" />
+</head>
+@* Design：客戶用網址打開（不用登入），或公司的人從案件面板打開，看同一頁。最上面是項目名稱、版本、確認（_Top）；
+   左邊是畫面的清單，中間是 Design 本身，右邊是留言（_Notes）和寫留言的地方。
+   Design 放在隔離的一格裡（sandbox），它自己的程式碰不到站台；那一格跟這一頁用訊息講話（DesignFrame.js）。
+   body 上的 data- 是跟站台要什麼、送什麼的網址，和這一頁是誰在看的：data-key 是客戶的網址代號，data-case 是公司的人看的那個案件，data-site 是樣品的檔從哪裡拿。
+   data-here 是現在這一張的名稱，short 那一個窄，只寫最後一段（「組織與人員 › 人員」寫「人員」）。
+   版本還沒到時寫「載入中」，要用到它的按鈕和搜尋先停用（Load、List 打開）。
+   窄螢幕時左右兩邊收起來，用中間上面那一列的畫面名稱和「留言」打開；手機上沒有上一張、下一張，寬度只有符合畫面、Full。
+   寬螢幕時左右兩邊用 data-fold 的按鈕收起、打開。有 data-around 的是 Design 四周的東西，Full 時都不出現。 *@
+<body class="d-flex flex-column" id="design" data-key="@Model.key" data-case="@Model.case_id" data-at="@Model.at" data-lost="連不上，等一下再試"
+      data-top="@Url.Action("Top")" data-notes="@Url.Action("Notes")" data-site="@Url.Action("Site")/@Model.pass" data-write="@Url.Action("Write")"
+      data-drop="@Url.Action("Drop")" data-back="@Url.Action("Back")" data-done="@Url.Action("Done")" data-agree="@Url.Action("Agree")">
+    @Html.AntiForgeryToken()
+    <header data-around class="flex-shrink-0 d-flex align-items-center gap-2 px-3 h-bar bg-body border-bottom">
+        <img class="logo-line flex-shrink-0" src="~/logo.svg" alt="" />
+        <h1 class="fs-body fw-semibold text-truncate mb-0">@Model.name</h1>
+        <div class="flex-fill flex-shrink-0 d-flex align-items-center gap-2" id="dsTop"></div>
+    </header>
+
+    <main class="ds-fill d-flex">
+        <aside class="ds-side offcanvas-lg offcanvas-start d-flex flex-column flex-shrink-0 bg-body border-end" id="dsSide" data-around tabindex="-1" aria-label="畫面">
+            <div class="d-flex d-lg-none align-items-center justify-content-between flex-shrink-0 h-bar px-3 border-bottom">
+                <h2 class="fs-body fw-semibold mb-0">畫面</h2>
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="offcanvas" data-bs-target="#dsSide">關閉</button>
+            </div>
+            <div class="flex-shrink-0 p-2">
+                <input type="search" class="form-control" id="dsFind" disabled placeholder="搜尋畫面" aria-label="搜尋畫面" autocomplete="off" />
+            </div>
+            <nav class="flex-fill overflow-auto d-flex flex-column px-2 pb-2" id="dsScreens" aria-label="畫面"></nav>
+            <p class="sp-cap px-3 mb-0" id="dsNone" hidden></p>
+        </aside>
+
+        <section class="ds-fill d-flex flex-column position-relative" aria-label="Design">
+            <div data-around class="flex-shrink-0 d-flex align-items-center gap-1 px-2 h-bar bg-body border-bottom">
+                <button type="button" class="btn btn-outline-secondary border-0 square-control-lg flex-shrink-0 d-none d-lg-inline-flex" data-fold="dsSide" aria-controls="dsSide" aria-expanded="true" aria-label="畫面清單" title="收起畫面清單"><i data-lucide="panel-left" aria-hidden="true"></i></button>
+                <button type="button" class="ds-name btn btn-outline-secondary d-lg-none d-inline-flex align-items-center gap-1" data-bs-toggle="offcanvas" data-bs-target="#dsSide" aria-label="畫面"><i class="flex-shrink-0" data-lucide="list" aria-hidden="true"></i><span class="text-truncate" data-here="short">載入中</span></button>
+                <button type="button" class="btn btn-outline-secondary border-0 square-control-lg flex-shrink-0 d-none d-md-inline-flex" id="dsPrev" disabled aria-label="上一張" title="上一張"><i data-lucide="chevron-left" aria-hidden="true"></i></button>
+                <span class="ds-name text-truncate d-none d-lg-block" id="dsName" data-here>載入中</span>
+                <button type="button" class="btn btn-outline-secondary border-0 square-control-lg flex-shrink-0 d-none d-md-inline-flex" id="dsNext" disabled aria-label="下一張" title="下一張"><i data-lucide="chevron-right" aria-hidden="true"></i></button>
+                <button type="button" class="btn btn-outline-secondary border-0 square-control-lg flex-shrink-0 ms-auto" id="dsAgain" disabled aria-label="從頭開始" title="從頭開始"><i data-lucide="rotate-ccw" aria-hidden="true"></i></button>
+                <div class="dropdown flex-shrink-0">
+                    <button type="button" class="btn btn-outline-secondary border-0 text-nowrap" id="dsWide" disabled data-bs-toggle="dropdown" aria-expanded="false" aria-label="寬度"><i data-lucide="monitor-smartphone" aria-hidden="true"></i><span class="d-none d-md-inline" id="dsWideName">符合畫面</span></button>
+                    <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="dsWide">
+                        <li><button type="button" class="dropdown-item active" data-wide="">符合畫面</button></li>
+                        <li class="d-none d-md-block"><button type="button" class="dropdown-item" data-wide="1280">電腦</button></li>
+                        <li class="d-none d-md-block"><button type="button" class="dropdown-item" data-wide="375">手機</button></li>
+                        <li><button type="button" class="dropdown-item" id="dsFull">Full</button></li>
+                    </ul>
+                </div>
+                <button type="button" class="btn btn-outline-secondary d-xl-none text-nowrap flex-shrink-0" data-bs-toggle="offcanvas" data-bs-target="#dsTalk"><i data-lucide="message-square" aria-hidden="true"></i><span>留言</span><span class="ds-num" data-num="open"></span></button>
+                <button type="button" class="btn btn-outline-secondary border-0 flex-shrink-0 d-none d-xl-inline-flex align-items-center text-nowrap" data-fold="dsTalk" aria-controls="dsTalk" aria-expanded="true" aria-label="留言" title="收起留言"><i data-lucide="panel-right" aria-hidden="true"></i><span class="ds-num" data-num="open"></span></button>
+            </div>
+            <div class="ds-fill overflow-auto d-flex" id="dsRoom">
+                <iframe class="ds-frame border-0" id="dsFrame" title="@Model.name" sandbox="allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox"></iframe>
+                <div class="m-auto p-3 text-center" id="dsCard" hidden>
+                    <p class="fw-semibold text-break mb-2" id="dsCardName"></p>
+                    <a class="btn btn-outline-secondary" id="dsCardOpen" target="_blank" rel="noopener noreferrer"><i data-lucide="external-link" aria-hidden="true"></i><span>打開</span></a>
+                    <a class="btn btn-outline-secondary" id="dsCardDown"><i data-lucide="download" aria-hidden="true"></i><span>下載</span></a>
+                </div>
+            </div>
+            <div class="position-absolute bottom-0 start-50 translate-middle-x mb-3 px-3 py-2 d-flex align-items-center gap-3 bg-body border rounded shadow-lg text-nowrap" id="dsPointing" role="status" hidden>
+                <span>點要改的地方</span><button type="button" class="btn btn-outline-secondary" id="dsPointStop">取消</button>
+            </div>
+            <div class="position-absolute bottom-0 start-50 translate-middle-x mb-3 bg-body rounded shadow-lg" id="dsLeave" hidden>
+                <button type="button" class="btn btn-outline-secondary text-nowrap" id="dsLeaveGo"><i data-lucide="minimize-2" aria-hidden="true"></i><span>離開 Full</span></button>
+            </div>
+        </section>
+
+        <aside class="ds-talk offcanvas-xl offcanvas-end d-flex flex-column flex-shrink-0 bg-body border-start" id="dsTalk" data-around tabindex="-1" aria-label="留言">
+            <div class="flex-shrink-0 d-flex align-items-center gap-2 px-3 h-bar border-bottom">
+                <input type="radio" class="btn-check" name="dsShow" id="dsOpen" value="open" checked />
+                <label class="btn ds-only text-nowrap" for="dsOpen">還沒改好<span data-num="open"></span></label>
+                <input type="radio" class="btn-check" name="dsShow" id="dsDone" value="done" />
+                <label class="btn ds-only text-nowrap" for="dsDone">改好了<span data-num="done"></span></label>
+                <button type="button" class="btn btn-outline-secondary d-xl-none ms-auto" data-bs-dismiss="offcanvas" data-bs-target="#dsTalk">關閉</button>
+            </div>
+            <div class="ds-fill position-relative d-flex flex-column">
+                <div class="ds-fill overflow-auto" id="dsNotes" data-show="open" tabindex="0" role="log" aria-label="留言"></div>
+                <div class="position-absolute bottom-0 start-50 translate-middle-x mb-2 px-3 py-2 d-flex align-items-center gap-3 bg-body border rounded shadow-lg text-nowrap" id="dsUndo" role="status" hidden>
+                    <span id="dsUndoText"></span><button type="button" class="btn btn-outline-secondary" id="dsUndoGo">復原</button>
+                </div>
+            </div>
+            <form class="flex-shrink-0 d-flex flex-column gap-2 px-3 py-2" id="FormDataNote" autocomplete="off" novalidate>
+                <div class="d-flex align-items-center gap-2" id="dsToRow" hidden>
+                    <span class="sp-cap text-truncate" id="dsTo"></span>
+                    <button type="button" class="btn btn-link btn-sm p-0 ms-auto text-nowrap flex-shrink-0" id="dsToClear">取消</button>
+                </div>
+                <div class="d-flex align-items-center gap-2" hidden="@Model.staff">
+                    <label class="text-nowrap" for="dsWho">名字</label>
+                    <input type="text" class="form-control" id="dsWho" maxlength="30" value="@Model.who" autocomplete="name" />
+                </div>
+                <div class="sp-cap sp-warn mf-warn ds-say" id="dsSay" role="alert"></div>
+                <message-field id="dsBox" fid="dsText" label="要改什麼" placeholder="例：這個按鈕要大一點" files>
+                    <button type="button" class="btn" id="dsPoint" disabled><i data-lucide="map-pin" aria-hidden="true"></i><span>指出位置</span></button>
+                </message-field>
+            </form>
+        </aside>
+    </main>
+
+    @* 確認這一版：先寫會發生什麼、還有幾則沒改好，填名字再確認 *@
+    <div class="modal fade" id="dsAgree" tabindex="-1" aria-labelledby="dsAgreeTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form class="modal-content" id="FormDataAgree" autocomplete="off" novalidate>
+                <div class="modal-body d-flex flex-column gap-3 p-3">
+                    <h2 class="mb-0" id="dsAgreeTitle"></h2>
+                    <p class="mb-0">確認後照這一版報價，報價之前都可以取消。<span class="sp-warn" id="dsAgreeLeft"></span></p>
+                    <p class="mb-0 text-break" id="dsAgreeUnseen" hidden></p>
+                    <div class="d-flex align-items-center gap-2">
+                        <label class="text-nowrap" for="dsAgreeWho">名字</label>
+                        <input type="text" class="form-control" id="dsAgreeWho" maxlength="30" autocomplete="name" />
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="sp-cap sp-warn flex-fill" id="dsAgreeSay" role="alert"></span>
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+                        <button type="submit" class="btn btn-primary">確認這一版</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    @* 畫面清單：一組的名稱（例：管理）；一項是名稱、跟上一版比（有改、新的）、幾則還沒改好 *@
+    <template id="dsGroup">
+        <div class="ds-group sp-cap text-truncate"></div>
+    </template>
+    <template id="dsScreen">
+        <button type="button" class="ds-pick"><span class="flex-fill text-truncate" data-role="name"></span><span class="sp-cap text-nowrap" data-role="mark"></span><span class="ds-num" data-role="num"></span></button>
+    </template>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/lib/lucide/lucide.min.js"></script>
+    <script src="~/Component/MessageField/MessageField.js" asp-append-version="true"></script>
+    <script src="~/Saas/js/Design.js" asp-append-version="true"></script>
+</body>
+</html>

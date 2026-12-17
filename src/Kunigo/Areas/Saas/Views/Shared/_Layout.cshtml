@@ -1,0 +1,413 @@
+@inject Kunigo.Areas.Saas.Core.Layout layout
+@inject Kunigo.Security.Grant.GrantService grant
+@{
+    Layout = null;
+    var shell = layout.LoadShell(User, Context.Request.Query["device"].ToString());
+    var account = shell.layout.First(row => row.type == "account");
+    var roles = shell.layout.Where(row => row.type == "role").ToList();
+    var navigation = shell.grants;
+    // 他在這一頁不能按的按鈕：公版的程式照 data-denied 不畫
+    var denied = string.Join(" ", grant.LoadDeniedList(Kunigo.Security.Ticket.ClaimsExtensions.AccountId(User), Convert.ToString(ViewContext.RouteData.Values["controller"]), Convert.ToString(ViewContext.RouteData.Values["action"])));
+    // 現在這一頁：控制器加動作；同一支控制器底下的子頁各是導覽的一項。
+    var here = string.Concat(ViewContext.RouteData.Values["controller"], "/", ViewContext.RouteData.Values["action"]);
+    var contentClass = string.Join(" ", new[] { ViewData["ContentClass"] }.OfType<string>());
+
+    // 頂列寫的這一頁的名字：頁標題「 - 」前面那一段。
+    var pageName = string.Concat(new[] { ViewData["Title"] }.OfType<string>().SelectMany(one => one.Split(" - ").Take(1)));
+
+    // 點進一筆的頁（例：客戶 › 王小姐）由那一頁交出這一筆的名稱（Item）和它那一頁的網址（PageUrl）；頂列寫「這一頁 › 這一筆」。
+    var item = ViewData["Item"] as string;
+    var pageUrl = ViewData["PageUrl"] as string;
+
+    // 功能選單：模組是區段（一行小標題），區段底下是頁和有下一層的群組，群組底下是頁
+    var sections = navigation.Where(row => row.parent_code == null).ToList();
+    Func<Models.Access.vw_grant, string?> link = row => new[] { row.controller }.OfType<string>().Select(controller => Url.Action(row.action, controller, new { area = "Saas" })).FirstOrDefault();
+
+    // 現在這一頁在選單裡的那一項：就是這一頁，或點進一筆時它那一頁
+    Func<Models.Access.vw_grant, bool> isHere = row => row.controller != null && (string.Concat(row.controller, "/", row.action) == here || link(row) == pageUrl);
+
+    // 這一頁在選單裡的上一層（有下一層的群組）：頂列寫「上一層 › 這一頁」
+    var upper = navigation.Where(row => row.asset_type == "group" && navigation.Any(sub => sub.parent_code == row.code && isHere(sub))).ToList();
+
+    // 頂列的圖示：選單裡那一項的，它沒有就用上一層的；不在選單裡的頁用它自己交出的（Icon）
+    var pageIcon = navigation.Where(isHere).Concat(upper).Select(row => row.icon).Concat(new[] { ViewData["Icon"] as string }).OfType<string>().DefaultIfEmpty("file").First();
+
+    // 頭像縮寫取兩個字：先取每個詞的第一個字，不夠再往第一個詞後面取；沒有名字就是空字串，由 Layout.css 換成通用圖示。
+    var words = new[] { account.name }.OfType<string>().SelectMany(one => one.Split(' ', StringSplitOptions.RemoveEmptyEntries)).ToList();
+    var initials = string.Concat(words.Select(one => one[0]).Concat(words.SelectMany(one => one.Skip(1))).Take(2)).ToUpperInvariant();
+
+    // 我的裝置：這一台的票、網址指到的那一台（正要核准、選錯數字的打開核准對話框，其他打開角色面板）
+    var ticket = Kunigo.Security.Ticket.ClaimsExtensions.Ticket(User);
+    var taipei = TimeZoneInfo.FindSystemTimeZoneById("Asia/Taipei");
+    var approving = shell.devices.focus.Where(row => row.step == "pending" || row.answer == "mismatch").ToList();
+    var opened = shell.devices.focus.Where(row => row.step != "pending" && row.answer != "mismatch").ToList();
+    var path = Context.Request.Path.Value;
+}
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"]</title>
+    <meta name="robots" content="noindex">
+
+    @* 網站圖示：分頁用 svg 與 ico，iOS 主畫面用 apple-touch-icon，Android 與安裝用 webmanifest；圖是 K 字標誌，分頁列淺色時黑 K、深色時白 K。 *@
+    <link rel="icon" href="~/favicon.ico" sizes="48x48" />
+    <link rel="icon" href="~/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="~/apple-touch-icon.png" />
+    <link rel="manifest" href="~/site.webmanifest" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500;700&display=swap" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/Saas/css/Layout.css" asp-append-version="true" />
+
+    @* 共用元件：一支 css 管樣子、一支 js 管行為，哪一頁要用就寫那個標籤 *@
+    <link rel="stylesheet" href="~/Component/DateTimeField/DateTimeField.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/Component/ComboField/ComboField.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/Component/Toast/Toast.css" asp-append-version="true" />
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/lib/lucide/lucide.min.js"></script>
+    <script src="~/Saas/js/Layout.js" asp-append-version="true"></script>
+    <script src="~/Component/DateTimeField/DateTimeField.js" asp-append-version="true"></script>
+    <script src="~/Component/ComboField/ComboField.js" asp-append-version="true"></script>
+    <script src="~/Component/Toast/Toast.js" asp-append-version="true"></script>
+
+    @* 這一頁自己的樣式由它的 _Styles 帶進來，版面不認得任何一頁的檔名。 *@
+    @await RenderSectionAsync("Styles", required: false)
+</head>
+@* 外殼的骨架與元件全是 Bootstrap（nav、list-group、dropdown、modal、toast）；值在 Layout.css。 *@
+<body>
+    <a class="visually-hidden-focusable skip-link position-fixed top-0 start-0 m-2 px-3 py-2 bg-white border rounded" href="#main">跳至主內容</a>
+
+    @await Html.PartialAsync("_Toast")
+
+    <div id="app" class="d-flex vh-100 overflow-hidden">
+        @* 功能選單：一欄；電腦可以收成只剩圖示的窄欄，手機從左邊拉出來蓋在畫面上。有下一層的群組用 details，開合記在瀏覽器的 open 屬性上。
+           一項右邊的數字（side-count，例：WebMail 收件匣幾封未讀、有新訊息的案件有幾個）：data-count 是那一項的控制器，那一頁自己可以照它更新數字。 *@
+        <nav id="side" class="d-flex flex-column flex-shrink-0 border-end" aria-label="功能選單">
+            <div class="side-top h-bar d-flex align-items-center gap-2 px-3 flex-shrink-0 border-bottom">
+                <img class="logo-line flex-shrink-0" src="~/logo.svg" alt="Kunigo" />
+                <span class="side-text flex-grow-1 fw-semibold text-truncate">Kunigo</span>
+                <button type="button" id="btnMenuClose" class="btn btn-sm square-control-md text-body-secondary" aria-label="關閉選單" onclick="ToggleMenu(false)">
+                    <i data-lucide="x"></i>
+                </button>
+            </div>
+
+            <div class="p-2 flex-shrink-0">
+                <button type="button" id="btnFind" title="快速搜尋（Ctrl K）" aria-label="快速搜尋" aria-keyshortcuts="Control+K" onclick="OpenFinder()">
+                    <i data-lucide="search"></i>
+                    <span class="side-text flex-grow-1 text-start text-truncate">快速搜尋…</span>
+                    <kbd class="side-text side-key">Ctrl K</kbd>
+                </button>
+            </div>
+
+            <div class="flex-grow-1 overflow-auto pb-2">
+                @foreach (var part in sections)
+                {
+                    <section data-asset="@part.code">
+                        <div class="side-head side-text">@part.title</div>
+                        <div class="side-line"></div>
+
+                        @foreach (var item in navigation.Where(row => row.parent_code == part.code && (row.asset_type == "page" || row.asset_type == "group")))
+                        {
+                            var subs = navigation.Where(row => row.parent_code == item.code && row.asset_type == "page").ToList();
+
+                            foreach (var one in new[] { item }.Where(row => row.asset_type == "page"))
+                            {
+                                <a data-asset="@one.code" class="side-item @(new[] { "", "active" }[Convert.ToInt32(isHere(one))])" href="@link(one)" data-label="@one.title" title="@one.title">
+                                    <i data-lucide="@one.icon"></i>
+                                    <span class="side-text flex-grow-1 text-truncate">@one.title</span>
+                                    @foreach (var count in shell.counts.Where(pair => pair.Key == one.controller))
+                                    {
+                                        <span class="side-count" data-count="@count.Key" title="還沒看過的">@count.Value</span>
+                                    }
+                                    <i class="side-text text-warning" data-lucide="star" aria-label="常用" hidden="@(one.is_pinned != true)"></i>
+                                </a>
+                            }
+
+                            foreach (var group in new[] { item }.Where(one => one.asset_type == "group"))
+                            {
+                                <details data-asset="@group.code" open="@subs.Any(isHere)">
+                                    <summary class="side-item" data-label="@group.title" title="@group.title">
+                                        <i data-lucide="@(group.icon ?? "folder")"></i>
+                                        <span class="side-text flex-grow-1 text-truncate">@group.title</span>
+                                        <i class="side-text side-chev" data-lucide="chevron-right"></i>
+                                    </summary>
+
+                                    <div class="side-sub side-text">
+                                        @foreach (var sub in subs)
+                                        {
+                                            <a data-asset="@sub.code" class="side-item @(new[] { "", "active" }[Convert.ToInt32(isHere(sub))])" href="@link(sub)" data-label="@sub.title">
+                                                <span class="flex-grow-1 text-truncate">@sub.title</span>
+                                                @foreach (var count in shell.counts.Where(pair => pair.Key == sub.controller))
+                                                {
+                                                    <span class="side-count" data-count="@count.Key" title="還沒看過的">@count.Value</span>
+                                                }
+                                                <i class="text-warning" data-lucide="star" aria-label="常用" hidden="@(sub.is_pinned != true)"></i>
+                                            </a>
+                                        }
+                                    </div>
+                                </details>
+                            }
+                        }
+                    </section>
+                }
+
+            </div>
+
+            <div class="side-fold px-2 py-1 flex-shrink-0 border-top">
+                <button type="button" id="btnFold" class="side-switch" title="收起選單（Ctrl B）" aria-label="收起選單" aria-keyshortcuts="Control+B" onclick="ToggleSide()">
+                    <i data-lucide="panel-left"></i>
+                    <i data-lucide="panel-right"></i>
+                </button>
+            </div>
+        </nav>
+        @* 畫出來之前就套上收起的狀態，換頁時不播收起的動畫。 *@
+        <script>FitSide();</script>
+
+        @* 手機拉出選單時，後面蓋一層暗的；點了關掉選單。 *@
+        <div id="sideDim" onclick="ToggleMenu(false)"></div>
+
+        <div class="d-flex flex-column flex-grow-1 overflow-hidden">
+            @* 頂列：左邊寫現在這一頁（選單裡有上一層時是「上一層 › 這一頁」；點進一筆時是「這一頁 › 這一筆」，點前面那一段回那一頁），右邊是個人鈕；手機最左邊多一顆選單鈕。 *@
+            <header id="shellBar" class="h-bar d-flex align-items-center flex-shrink-0 border-bottom bg-white">
+                <button type="button" id="btnMenuOpen" class="btn square-control-lg ms-2 text-body-secondary" aria-label="打開選單" onclick="ToggleMenu(true)">
+                    <i data-lucide="menu"></i>
+                </button>
+
+                <nav class="d-flex align-items-center gap-2 flex-grow-1 px-3 overflow-hidden" aria-label="現在的位置">
+                    <i class="flex-shrink-0 text-body-secondary" data-lucide="@pageIcon"></i>
+                    @foreach (var one in upper)
+                    {
+                        <span class="flex-shrink-0 text-body-secondary">@one.title</span>
+                        <span class="text-body-tertiary" aria-hidden="true">›</span>
+                    }
+                    @foreach (var one in new[] { item }.OfType<string>())
+                    {
+                        <a class="btn btn-link p-0 flex-shrink-0 text-body-secondary" href="@pageUrl">@pageName</a>
+                        <span class="text-body-tertiary" aria-hidden="true">›</span>
+                    }
+                    <span class="fw-semibold text-truncate" aria-current="page">@(item ?? pageName)</span>
+                    @* 頁名旁邊：有的頁才有（例：目錄管理的數量） *@
+                    @await RenderSectionAsync("Beside", required: false)
+                </nav>
+
+                <div class="d-flex align-items-center gap-2 px-3 flex-shrink-0">
+                    @* 個人面板（Bootstrap dropdown）：頭像、姓名、角色，我的裝置，支援、使用說明，登出；點外面或 Esc 收起。角色由系統管理員指派，這裡只看得到。 *@
+                    <div class="dropdown">
+                        <button type="button" id="btnRole" class="btn btn-outline-secondary" title="個人面板" data-bs-toggle="dropdown" aria-expanded="false">
+                            <span class="avatar" data-name="@account.name">@initials<i data-lucide="user" hidden="@(initials != string.Empty)"></i></span>
+                            <span class="me-name fw-semibold">@account.name</span>
+                            <i class="flex-shrink-0" data-lucide="chevron-down"></i>
+                        </button>
+
+                        <div id="rolePanel" class="dropdown-menu dropdown-menu-end p-0 overflow-hidden" aria-labelledby="rolePanelTitle">
+                            <div class="me-head d-flex align-items-center border-bottom">
+                                <span class="avatar avatar-lg" data-name="@account.name">@initials<i data-lucide="user" hidden="@(initials != string.Empty)"></i></span>
+                                <div class="overflow-hidden lh-sm">
+                                    <div id="rolePanelTitle" class="fw-semibold text-truncate">@account.name</div>
+                                    <div class="fs-desc text-body-secondary text-truncate">@string.Join("、", roles.Select(one => one.name).DefaultIfEmpty("未指派角色"))</div>
+                                </div>
+                            </div>
+
+                            @* 中間一組：等核准的裝置在最上面（裝置、地點各一行）；我的裝置一列，按了打開我的裝置對話框 *@
+                            <div class="flex-grow-1 overflow-auto p-1">
+                                @foreach (var one in shell.devices.rows.Where(row => row.step == "pending"))
+                                {
+                                    <div class="d-flex align-items-center gap-2 p-2 mb-1 border rounded bg-body-secondary">
+                                        <div class="flex-grow-1 overflow-hidden">
+                                            <div class="fw-semibold">有一台裝置等你核准</div>
+                                            <div class="text-body-secondary text-truncate" title="@one.title">@one.title</div>
+                                            <div class="text-body-secondary text-truncate" title="@one.place">@one.place</div>
+                                        </div>
+                                        <a class="btn btn-sm btn-primary flex-shrink-0" href="@Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString(path ?? "/", "device", one.code ?? string.Empty)">核准</a>
+                                    </div>
+                                }
+
+                                <button type="button" class="me-item" data-bs-toggle="modal" data-bs-target="#myDevices">
+                                    <i data-lucide="monitor-smartphone"></i>
+                                    <span class="flex-grow-1">我的裝置</span>
+                                    <span class="text-body-secondary">@shell.devices.rows.Count(row => row.step != "pending") 台</span>
+                                </button>
+                            </div>
+
+                            @* 第三組：支援、使用說明 *@
+                            <div class="p-1 border-top">
+                                <a class="me-item text-decoration-none" href="@Url.Action("Index", "Support", new { area = "Saas" })">
+                                    <i data-lucide="life-buoy"></i>
+                                    <span>支援</span>
+                                </a>
+                                <a class="me-item text-decoration-none" href="@Url.Action("Index", "Help", new { area = "Saas" })">
+                                    <i data-lucide="book-open"></i>
+                                    <span>使用說明</span>
+                                </a>
+                            </div>
+
+                            @* 最下面一組：登出 *@
+                            <form id="FormLogout" class="p-1 border-top" method="post" action="@Url.Action("Logout", "Authorize", new { area = "Saas" })">
+                                @Html.AntiForgeryToken()
+
+                                <button type="submit" class="me-item me-out">
+                                    <i data-lucide="log-out"></i>
+                                    <span>登出</span>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            @* 內容區上面固定的一列：有的頁才有（例：控制台的「取消」「儲存」） *@
+            @await RenderSectionAsync("Bar", required: false)
+
+            @* 內容區：頂列（和它下面固定的那一列）以下整塊，不另外包框；太長時只有這一塊捲 *@
+            <main id="main" data-denied="@denied" class="d-flex flex-column flex-grow-1 overflow-auto" tabindex="-1">
+                <div class="flex-fill @contentClass">
+                    @RenderBody()
+                </div>
+            </main>
+        </div>
+    </div>
+
+    @* 我的裝置（Bootstrap modal）：個人面板的「我的裝置」打開；剛加入裝置時打開頁面就是開著的，那台標「剛加入」 *@
+    <div id="myDevices" class="modal fade" tabindex="-1" aria-labelledby="myDevicesTitle" aria-hidden="true" data-open="@opened.Select(_ => "modal").FirstOrDefault()">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 id="myDevicesTitle" class="modal-title">我的裝置</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="關閉"></button>
+                </div>
+
+                <div class="modal-body p-2">
+                    <div id="deviceList" class="d-flex flex-column gap-1">
+                @foreach (var one in shell.devices.rows)
+                {
+                    var time = TimeZoneInfo.ConvertTime(one.first_at.GetValueOrDefault(), taipei).ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+
+                    <div hidden="@(one.step == "pending")">
+                        <div class="me-device d-flex align-items-center gap-2">
+                            <i class="flex-shrink-0" data-lucide="monitor-smartphone"></i>
+                            <div class="flex-grow-1 overflow-hidden">
+                                <div class="d-flex align-items-center gap-1">
+                                    <span class="text-truncate" title="@one.title">@one.title</span>
+                                    <span class="badge bg-primary-subtle text-primary-emphasis flex-shrink-0" hidden="@(one.code != ticket)">此裝置</span>
+                                    <span class="badge bg-primary-subtle text-primary-emphasis flex-shrink-0" hidden="@(!opened.Any(row => row.code == one.code))">剛加入</span>
+                                </div>
+                                <div class="text-body-secondary text-truncate font-monospace">@time @one.ip @one.place</div>
+                            </div>
+                            <form method="post" action="@Url.Action("Revoke", "Devices", new { area = "Saas" })">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="code" value="@one.code" />
+                                <input type="hidden" name="returnUrl" value="@path" />
+                                <button type="submit" class="btn btn-sm square-control-md text-danger flex-shrink-0" title="撤銷" aria-label="撤銷">
+                                    <i data-lucide="ban"></i>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                }
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @* 快速搜尋（Bootstrap modal）：搜尋鈕或 Ctrl K 打開；沒打字列最近造訪，打字列名稱有那個字的功能。每一列由 Layout.js 照功能選單裡的頁畫，只會有他能用的。 *@
+    <div id="finder" class="modal" tabindex="-1" aria-label="快速搜尋">
+        <div class="modal-dialog modal-dialog-scrollable modal-lg">
+            <div class="modal-content overflow-hidden">
+                <div class="h-row d-flex align-items-center gap-2 px-3 border-bottom flex-shrink-0">
+                    <i class="text-body-tertiary" data-lucide="search"></i>
+                    <input id="findQuery" type="search" class="form-control border-0 px-0 shadow-none" placeholder="搜尋功能" aria-label="搜尋功能" aria-controls="findList" />
+                    <kbd>Esc</kbd>
+                </div>
+
+                <div class="modal-body p-2">
+                    <div id="findRecent" class="small text-body-secondary px-2 py-1">最近造訪</div>
+                    <div id="findList" class="d-flex flex-column" role="listbox" aria-label="功能"></div>
+                    <div id="findEmpty" class="text-center py-4 fw-semibold" hidden>找不到「<span id="findEmptyQuery"></span>」</div>
+                </div>
+
+                <div class="find-foot d-flex align-items-center gap-2 px-3 py-2 border-top small text-body-secondary">
+                    <kbd>↑</kbd><kbd>↓</kbd><span>移動</span>
+                    <kbd class="ms-2">↵</kbd><span>打開</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @foreach (var one in approving)
+    {
+        var missed = one.answer == "mismatch";
+
+        <div id="deviceApprove" class="modal fade" tabindex="-1" aria-labelledby="deviceApproveTitle" aria-hidden="true" data-open="modal">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h2 id="deviceApproveTitle" class="modal-title">核准這台裝置？</h2>
+                    </div>
+
+                    <div class="modal-body">
+                        <p class="mb-3 text-body-secondary">核准後，這台裝置就能用你的帳號登入。</p>
+
+                        <dl class="d-flex flex-column row-gap-1 mb-3">
+                            <div class="d-flex column-gap-3"><dt class="fw-normal text-body-secondary">裝置</dt><dd class="mb-0 text-truncate">@one.title</dd></div>
+                            <div class="d-flex column-gap-3"><dt class="fw-normal text-body-secondary">地點</dt><dd class="mb-0 text-truncate">@one.place</dd></div>
+                            <div class="d-flex column-gap-3"><dt class="fw-normal text-body-secondary">時間</dt><dd class="mb-0 font-monospace">@TimeZoneInfo.ConvertTime(one.first_at.GetValueOrDefault(), taipei).ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture)</dd></div>
+                            <div class="d-flex column-gap-3"><dt class="fw-normal text-body-secondary">位址</dt><dd class="mb-0 font-monospace">@one.ip</dd></div>
+                        </dl>
+
+                        <div class="mb-2">選出新裝置畫面上的數字</div>
+                        <form id="devicePick" class="row row-cols-3 g-2 @(new[] { "pe-none" }.Where(_ => missed).FirstOrDefault())" role="group" aria-label="選出新裝置畫面上的數字"
+                              method="post" action="@Url.Action("Approve", "Devices", new { area = "Saas" })">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="code" value="@one.code" />
+                            <input type="hidden" name="returnUrl" value="@path" />
+                            @foreach (var number in one.options ?? [])
+                            {
+                                <div class="col">
+                                    <button type="submit" name="number" value="@number" class="btn btn-outline-secondary w-100 fs-display font-monospace"
+                                            tabindex="@(new[] { "-1" }.Where(_ => missed).FirstOrDefault())" aria-disabled="@(new[] { "true" }.Where(_ => missed).FirstOrDefault())">@number</button>
+                                </div>
+                            }
+                        </form>
+
+                        <div hidden="@(!missed)">
+                            <p class="d-flex align-items-center gap-2 text-danger mt-3 mb-0" role="alert">
+                                <i data-lucide="circle-alert"></i><span>數字不正確，這次的核准已取消；新裝置要重新登入</span>
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="modal-footer justify-content-start">
+                        <form method="post" action="@Url.Action("Revoke", "Devices", new { area = "Saas" })">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="code" value="@one.code" />
+                            <input type="hidden" name="returnUrl" value="@path" />
+                            <button type="submit" class="btn btn-outline-danger">
+                                <i data-lucide="ban"></i>
+                                <span>不是我</span>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => window.lucide.createIcons());
+
+        // 網址指到的那一台：剛核准或剛撤銷的打開角色面板，正要核准或選錯數字的打開核准對話框
+        document.addEventListener('DOMContentLoaded', () => {
+            document.querySelectorAll('[data-open="modal"]').forEach((one) => bootstrap.Modal.getOrCreateInstance(one).show());
+        });
+    </script>
+
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

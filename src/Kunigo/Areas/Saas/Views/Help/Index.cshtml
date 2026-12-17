@@ -1,0 +1,129 @@
+@model Kunigo.Areas.Saas.Core.HelpPage
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "使用說明";
+    ViewData["Icon"] = "book-open";
+
+    var current = Model.current;
+    var at = Model.visible.IndexOf(current);
+    var previous = Model.visible.Take(at).TakeLast(1).ToList();
+    var next = Model.visible.Skip(at + 1).Take(1).ToList();
+    var groups = Model.book.groups.Where(group => Model.visible.Any(one => one.group == group.key)).ToList();
+    var trail = Model.book.groups.Where(group => group.key == current.group).Select(group => group.title)
+        .Concat(Model.visible.Where(one => one.key == current.parent).Select(one => one.title)).ToList();
+    string Link(string key) => Url.Action("Index", "Help", new { area = "Saas", id = key })!;
+    string Active(string key) => new[] { "", "active" }[Convert.ToInt32(current.key == key)];
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/Saas/css/Help.css" asp-append-version="true" />
+}
+
+@* 使用說明：左邊文件目錄、中間文章、右邊「這篇文章」，用 Bootstrap 的格線排；一篇文章一個網址，內容在 Docs/help.json。
+   目錄照分組排成樹，現在這篇反白、上層展開；文章的每一塊內容照 type 用 Partials/Index 裡同名的部分視圖畫。
+   「這篇文章」是 Bootstrap 的 Scrollspy；畫面不夠三欄時不顯示。手機文章在上、目錄在下，中間一條細線。 *@
+<div class="doc row g-0 flex-grow-1 bg-body">
+    <nav class="doc-nav col-md-4 col-lg-3 col-xl-2 order-3 order-md-1 border-end" aria-label="文件目錄">
+        <div class="p-2">
+            <input type="search" id="docFind" class="form-control" placeholder="搜尋文件" aria-label="搜尋文件" autocomplete="off" />
+        </div>
+        <div id="docTree" class="px-2 pb-2">
+            @foreach (var group in groups)
+            {
+                <details data-doc-fold open="@(group.key == current.group)">
+                    <summary class="d-flex align-items-center gap-2 px-2 py-1 rounded">
+                        <i data-lucide="chevron-right" class="doc-chev"></i>
+                        <span class="text-truncate">@group.title</span>
+                    </summary>
+                    <nav class="nav nav-pills flex-column ms-3">
+                        @foreach (var one in Model.visible.Where(row => row.group == group.key && row.parent == null))
+                        {
+                            var kids = Model.visible.Where(row => row.parent == one.key).ToList();
+                            @foreach (var _ in new[] { kids }.Where(list => list.Count > 0))
+                            {
+                                <details data-doc-fold data-doc-title="@one.title" open="@(current.key == one.key || current.parent == one.key)">
+                                    <summary class="d-flex align-items-center gap-2 ps-2 rounded">
+                                        <i data-lucide="chevron-right" class="doc-chev"></i>
+                                        <a class="nav-link flex-grow-1 py-1 px-0 text-truncate @Active(one.key)" href="@Link(one.key)">@one.title</a>
+                                    </summary>
+                                    <nav class="nav nav-pills flex-column ms-3">
+                                        @foreach (var kid in kids)
+                                        {
+                                            <a class="nav-link doc-leaf py-1 text-truncate @Active(kid.key)" data-doc-title="@kid.title" href="@Link(kid.key)">@kid.title</a>
+                                        }
+                                    </nav>
+                                </details>
+                            }
+                            @foreach (var _ in new[] { kids }.Where(list => list.Count == 0))
+                            {
+                                <a class="nav-link doc-leaf py-1 text-truncate @Active(one.key)" data-doc-title="@one.title" href="@Link(one.key)">@one.title</a>
+                            }
+                        }
+                    </nav>
+                </details>
+            }
+            <p id="docNone" class="text-body-secondary px-2 py-3 mb-0" hidden></p>
+        </div>
+    </nav>
+
+    <hr class="col-12 order-2 d-md-none m-0" />
+
+    <div class="doc-body col order-1 order-md-2" id="docBody" data-bs-spy="scroll" data-bs-target="#docToc" data-bs-root-margin="0px 0px -70%" tabindex="0">
+        <article class="px-3 px-md-4 py-4">
+            <nav aria-label="位置">
+                <ol class="breadcrumb small mb-2" style="--bs-breadcrumb-divider: '›';">
+                    <li class="breadcrumb-item"><a href="@Url.Action("Index", "Help", new { area = "Saas" })">使用說明</a></li>
+                    @foreach (var step in trail)
+                    {
+                        <li class="breadcrumb-item">@step</li>
+                    }
+                    <li class="breadcrumb-item active" aria-current="page">@current.title</li>
+                </ol>
+            </nav>
+            <h1 class="doc-title mb-2">@current.title</h1>
+            <p class="text-body-secondary mb-4">@current.summary</p>
+
+            @foreach (var part in current.sections)
+            {
+                <section class="mb-4" id="@part.id" aria-labelledby="@(part.id)-title">
+                    <h2 class="h2 mb-3" id="@(part.id)-title">@part.title</h2>
+                    @foreach (var block in part.blocks)
+                    {
+                        @await Html.PartialAsync("Partials/Index/_" + block.type, block)
+                    }
+                </section>
+            }
+
+            <nav class="d-flex flex-column flex-sm-row gap-3 border-top pt-4 mt-5" aria-label="上一篇、下一篇">
+                @foreach (var one in previous)
+                {
+                    <a class="card card-body flex-fill text-decoration-none py-2" href="@Link(one.key)">
+                        <span class="small text-body-secondary">‹ 上一篇</span>
+                        <span>@one.title</span>
+                    </a>
+                }
+                @foreach (var one in next)
+                {
+                    <a class="card card-body flex-fill text-decoration-none text-end py-2" href="@Link(one.key)">
+                        <span class="small text-body-secondary">下一篇 ›</span>
+                        <span>@one.title</span>
+                    </a>
+                }
+            </nav>
+        </article>
+    </div>
+
+    <aside class="doc-toc col-xl-2 order-4 d-none d-xl-block px-3 py-4" aria-labelledby="docTocTitle">
+        <h2 class="h6 mb-2" id="docTocTitle">這篇文章</h2>
+        <nav id="docToc" class="nav nav-pills flex-column">
+            @foreach (var part in current.sections)
+            {
+                <a class="nav-link py-1" href="#@part.id">@part.title</a>
+            }
+        </nav>
+    </aside>
+</div>
+
+@section Scripts {
+    <script src="~/Saas/js/Help.js" asp-append-version="true"></script>
+}

@@ -1,0 +1,16 @@
+@model Kunigo.Areas.Saas.Logic.SettingsLogic.LogBoard
+@* 紀錄：一個服務最新的幾筆，新的在上面；一筆是時間、誰、做了什麼。 *@
+<div class="card-header d-flex flex-wrap align-items-center gap-3 sp-head">
+    <h2 class="fs-body fw-semibold m-0 text-nowrap">紀錄</h2>
+    <span class="sp-cap">@Model.caption</span>
+</div>
+<ul class="list-unstyled m-0">
+    @foreach (var one in Model.rows)
+    {
+        <li class="cp-line px-3 py-2">
+            <span class="sp-cap d-flex flex-wrap column-gap-3"><span class="text-nowrap">@one.at</span><span class="text-nowrap sp-log-who">@one.who</span></span>
+            <span class="d-block text-break">@one.text</span>
+        </li>
+    }
+</ul>
+<div class="card-body sp-cap" hidden="@(Model.rows.Count > 0)">沒有紀錄</div>

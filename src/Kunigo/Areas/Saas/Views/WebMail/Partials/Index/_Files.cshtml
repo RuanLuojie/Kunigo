@@ -1,0 +1,18 @@
+@model Kunigo.Areas.Saas.Logic.WebMailLogic.FileList
+@* WebMail 一封信、一份草稿的附件那一列：一個附件一顆按鈕，寫檔名和大小，按了下載；草稿的每一個右邊多一顆移除（data-do 是要做的事，data-id 是哪一個附件）。
+   data-count 是有幾個：沒有附件時這一列不佔位置。 *@
+<div class="wm-files" data-count="@Model.rows.Count">
+    @foreach (var one in Model.rows)
+    {
+        <span class="wm-file">
+            <a class="btn btn-outline-secondary d-inline-flex align-items-center gap-1" href="@Url.Action("Download", new { id = one.id })" download="@one.name" title="下載 @one.name">
+                <i data-lucide="paperclip" aria-hidden="true"></i><span class="text-truncate">@one.name</span><span class="sp-cap text-nowrap">@one.size</span>
+            </a>
+            <span hidden="@(!Model.edit)">
+                <button type="button" class="btn btn-outline-secondary border-0" data-do="detach" data-id="@one.id" title="移除" aria-label="移除 @one.name">
+                    <i data-lucide="x" aria-hidden="true"></i>
+                </button>
+            </span>
+        </span>
+    }
+</div>

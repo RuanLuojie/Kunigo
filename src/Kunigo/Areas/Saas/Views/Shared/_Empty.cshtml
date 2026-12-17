@@ -1,0 +1,30 @@
+@{
+    Layout = null;
+    var key = Convert.ToString(ViewData["Empty"]);
+    var icon = Convert.ToString(ViewData["Icon"]);
+    var title = Convert.ToString(ViewData["EmptyTitle"]);
+    var note = Convert.ToString(ViewData["Note"]);
+    var act = Convert.ToString(ViewData["Act"]) ?? string.Empty;
+    var actIcon = Convert.ToString(ViewData["ActIcon"]) ?? string.Empty;
+    var onclick = Convert.ToString(ViewData["OnClick"]);
+}
+
+@* 空狀態（Shared-Empty）：小圖示（不墊底色；沒給就不放）→ 標題 → 說明 → 一顆主要按鈕（沒有動作就不放）。
+   ViewData：Empty（data-empty 的值）、Icon、EmptyTitle、Note、Act、ActIcon、OnClick。 *@
+<div class="d-flex flex-column align-items-center gap-2 py-5 text-center" data-empty="@key">
+    @foreach (var one in new[] { icon }.Where(name => !string.IsNullOrEmpty(name)))
+    {
+        <i class="text-body-secondary" data-lucide="@one" aria-hidden="true"></i>
+    }
+    <span class="fw-semibold" data-empty-role="title">@title</span>
+    <span class="small text-body-secondary">@note</span>
+    <span class="mt-2" hidden="@(act == string.Empty)">
+        <button type="button" class="btn btn-sm btn-primary" onclick="@onclick">
+            @foreach (var one in new[] { actIcon }.Where(name => name != string.Empty))
+            {
+                <i data-lucide="@one" aria-hidden="true"></i>
+            }
+            @act
+        </button>
+    </span>
+</div>

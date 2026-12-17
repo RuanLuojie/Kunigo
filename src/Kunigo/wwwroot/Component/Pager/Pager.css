@@ -1,0 +1,4 @@
+/* 翻頁：到頭的那一顆停用時不畫框 */
+[data-pager] .btn:disabled {
+    border-color: transparent;
+}

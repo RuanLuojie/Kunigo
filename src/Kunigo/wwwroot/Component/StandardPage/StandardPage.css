@@ -1,0 +1,167 @@
+/* 公版：列資料的頁共用的排法——查詢區、資料表、右邊面板裡的表單、欄位設定、紀錄。
+   換寬度的排法都用 Bootstrap 的格線和斷點類別，這裡不寫 @media。 */
+
+/* 一組「名稱：控制項」：名稱同寬，控制項才會對齊；寬 = 這一塊裡最長的名稱（程式照字數寫進 --sp-name） */
+.sp-name { flex: 0 0 var(--sp-name, 5em); text-align: right; }
+.sp-pair > input, .sp-pair > textarea, .sp-pair > combo-field, .sp-pair > date-time-field, .sp-pair > .sp-many, .sp-pair > .sp-fixed { flex: 1 1 0; min-width: 0; }
+.sp-icon { width: 1em; height: 1em; flex: none; }
+.sp-cap { font-size: var(--text-desc); color: var(--fg-muted); }
+.sp-warn { color: var(--danger); }
+.sp-done { color: var(--ok); }
+
+/* 名稱那一列：查詢區、清單、面板三處一樣高，按鈕有沒有都一樣 */
+.sp-head, .sp-form-head { min-height: 3.5rem; }
+/* 表單裡的一組設定：一組一個白框，組名在框的最上面，底下一條線；legend 浮動起來才會排在框線裡面 */
+.sp-group { margin: 0; padding: 0 1rem .75rem; min-width: 0; background: var(--bg-panel); border: var(--line) solid var(--line-color); border-radius: var(--radius-md); }
+.sp-group:not(:has(> legend)) { padding-top: .75rem; }
+.sp-group + .sp-group { margin-top: .75rem; }
+.sp-group legend { float: left; width: calc(100% + 2rem); margin: 0 -1rem .75rem; padding: .5rem 1rem; border-bottom: var(--line) solid var(--line-color); font-size: var(--text-body); line-height: var(--line-body); font-weight: 600; color: var(--fg); }
+.sp-group legend + * { clear: both; }
+/* 欄位那一塊每一格自己上面已經有 .5rem，組名底下少留一點，上下才一樣 */
+.sp-group legend:has(+ .sp-fields) { margin-bottom: .25rem; }
+/* 開關：整格都按得到；上下各多 .25rem 的可按範圍，不佔位置 */
+.sp-switch { flex: 1 1 0; min-height: 2.75rem; display: flex; align-items: center; padding: .25rem 0; margin: -.25rem 0; cursor: pointer; }
+.sp-switch .form-check-input { margin: 0; float: none; width: 2.5em; height: 1.25em; }
+/* 只顯示、不能改的欄位：寫成字，沒有框 */
+.sp-fixed { color: var(--fg-muted); overflow-wrap: anywhere; }
+/* 只顯示的字那一格：上下留的空讓第一行跟輸入框裡的字同高，一行時整格跟輸入框一樣高；名稱對著第一行 */
+.sp-pair.sp-text { padding-block: calc((var(--control-lg) - var(--line-body)) / 2); }
+/* 好幾行的輸入框：框裡上下留的空讓第一行跟一行的輸入框裡的字同高；名稱對著第一行 */
+.sp-pair > textarea { padding-block: calc((var(--control-lg) - var(--line-body)) / 2 - var(--bs-border-width)); line-height: var(--line-body); }
+.sp-pair.sp-area > .sp-name { padding-top: calc((var(--control-lg) - var(--line-body)) / 2); }
+/* 只顯示的值有好幾行：照行排 */
+.sp-lines { white-space: pre-line; }
+/* 只顯示的值要用警示色的（例：信件的狀態是被拒） */
+.sp-fixed.sp-warn { color: var(--danger); }
+/* 可以選好幾個的欄位：選好的一個一個排在下拉選單上面，每一個後面有叉叉 */
+.sp-many { display: flex; flex-direction: column; gap: .25rem; }
+.sp-many-list { display: flex; flex-wrap: wrap; gap: .25rem; margin: 0; padding: 0; list-style: none; }
+.sp-many-list:empty { display: none; }
+.sp-many-one { display: inline-flex; align-items: center; gap: .125rem; padding-left: .5rem; background: var(--bg-muted); border-radius: var(--radius-sm); }
+.sp-many-one > button { display: inline-flex; align-items: center; justify-content: center; min-width: 1.5rem; min-height: 1.5rem; padding: 0; border: 0; background: none; color: var(--fg-muted); border-radius: var(--radius-sm); }
+/* 能用的功能：一列、一顆按鈕的勾跟按鈕一樣高，手指點得到 */
+.sp-grant-part { min-height: var(--control-lg); }
+@media (pointer: coarse) { .sp-grant-part { min-height: 44px; } }
+/* 「更多條件」展開時箭頭朝上 */
+#moreBtn[aria-expanded="true"]::after { transform: rotate(180deg); }
+/* 每頁幾筆的下拉選單 */
+.sp-len combo-field { width: 5rem; }
+
+/* 資料表：自己的框裡左右、上下捲 */
+.sp-scroll { overflow: auto; }
+#grid { margin: 0 !important; }
+/* 欄寬：自動調整是照內容的寬度，放不下就左右捲；平均分配是每一欄一樣寬，放不下的字用 … 收掉 */
+.sp-auto #grid { width: auto !important; min-width: 100%; white-space: nowrap; }
+.sp-sized #grid { table-layout: fixed; }
+.sp-sized #grid th, .sp-sized #grid td { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 表頭：右邊那條線拖了調寬；拖欄名換順序時，要放到的那一欄左邊畫一條線 */
+#grid thead th { position: relative; }
+.sp-size { position: absolute; top: 0; bottom: 0; right: 0; width: 9px; cursor: col-resize; z-index: 1; }
+.sp-size::after { content: ""; position: absolute; top: 25%; bottom: 25%; right: 4px; width: 1px; background: var(--line-strong); }
+#grid thead th.sp-over { box-shadow: inset 2px 0 0 var(--accent); }
+.sp-thaw { padding: 0 .25rem 0 0; border: 0; vertical-align: text-bottom; }
+/* 排序：只有排序的那一欄，欄名後面寫 ↑ 或 ↓ */
+#grid thead > tr > th { padding-right: .75rem !important; }
+#grid thead > tr > th span.dt-column-order { position: static !important; display: inline !important; width: auto !important; }
+#grid thead > tr > th span.dt-column-order::before, #grid thead > tr > th span.dt-column-order::after { display: none !important; }
+#grid thead > tr > th.dt-ordering-asc span.dt-column-order::before { display: inline !important; position: static !important; content: " ↑" !important; opacity: 1 !important; font-size: inherit !important; line-height: inherit !important; }
+#grid thead > tr > th.dt-ordering-desc span.dt-column-order::after { display: inline !important; position: static !important; content: " ↓" !important; opacity: 1 !important; font-size: inherit !important; line-height: inherit !important; }
+/* 長的字：放不下時省略前段的尾巴，最後幾個字留著 */
+.sp-cut { display: inline-flex; max-width: 100%; vertical-align: bottom; }
+.sp-cut-a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
+.sp-cut-b { flex-shrink: 0; white-space: pre; }
+.sp-auto .sp-cut-a { overflow: visible; }
+.sp-tight #grid :is(th, td) { padding-inline: .25rem; }
+.sp-tight .sp-cut { max-width: var(--sp-cut, none); }
+.sp-tight .sp-cut-a { overflow: hidden; }
+/* 凍結標題列：資料表的高度由程式照畫面算，往下捲時標題列留在上面 */
+.sp-headfix #grid thead th { position: sticky; top: 0; z-index: 2; background-color: var(--bg-panel); }
+/* 凍結的欄位固定在左邊，操作欄固定在右邊；左右捲時不跟著捲
+   貼的位置是框的邊再往外 1px：框的邊不在整數的點上時，格子和框的邊中間不會露出捲到底下的字 */
+#grid .sp-fz, #grid .sp-act { position: sticky; z-index: 1; background-color: var(--bg-panel); }
+#grid thead th.sp-fz, #grid thead th.sp-act { z-index: 3 !important; }
+#grid .sp-act { right: -1px; }
+/* 凍結和沒凍結的交界畫一條線；線畫在格子裡面，捲動時跟著格子留在原位 */
+#grid .sp-fz-end::after, #grid .sp-act::before { content: ""; position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line-strong); }
+#grid .sp-fz-end::after { right: 0; }
+#grid .sp-act::before { left: 0; }
+/* 修改中的那一列、剛存好的那一列：底色疊在格子原本的底上面，固定不捲的格子疊了還是不透明 */
+#grid tr.sp-on > td, #grid tr.sp-last > td { background-image: linear-gradient(var(--accent-bg), var(--accent-bg)); }
+/* 勾選：一列一個勾，整格都按得到 */
+#grid .sp-pick { left: -1px; padding: 0; width: 2.75rem; min-width: 2.75rem; }
+.sp-tick { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; margin: 0; cursor: pointer; }
+.sp-tick .form-check-input { margin: 0; cursor: pointer; }
+
+/* 必填：名稱後面的「*」；沒填被擋下來的欄位有紅框 */
+.sp-need { color: var(--danger); margin-left: .125rem; }
+.sp-pair.sp-bad > input, .sp-pair.sp-bad > combo-field, .sp-pair.sp-bad > .sp-many > combo-field { outline: 2px solid var(--danger); outline-offset: -1px; border-radius: var(--bs-border-radius); }
+/* 上次沒存的內容、一次改很多筆的說明：表單最上面一塊 */
+.sp-lead, .sp-draft { margin-bottom: .75rem; padding: .5rem 1rem; background: var(--bg-panel); border: var(--line) solid var(--line-strong); border-radius: var(--radius-md); }
+/* 紀錄的一行：誰做的那一格同寬 */
+.sp-log-who { flex: 0 0 4em; color: var(--fg); }
+
+/* 內容區和面板的外框（內容區的上一層，程式加上這個類別）：面板貼著它的右邊；完全不捲（蓋過 Bootstrap 的 overflow-hidden），
+   面板收在右邊外面時，焦點移動、選單打開都不會把內容區往左帶 */
+.sp-host { position: relative; overflow: clip !important; min-width: 0; }
+/* 填資料的面板：Bootstrap 的 Offcanvas，貼在內容區的右邊（不是整個視窗），從內容區最上面（程式寫進 --sp-top）到最下面；打開、收起時內容區的東西不動
+   寬是內容區的 61.8%，最寬 56rem；算出來不到 36rem 時用 36rem，內容區比 36rem 還窄就佔滿
+   底跟內容區的底同色，裡面一塊一塊是白框；最上面一列、查詢那一列、最下面一列是白底 */
+.sp-panel { position: absolute; top: var(--sp-top, 0); right: 0; z-index: 1030; width: var(--bs-offcanvas-width); transform: translateX(100%);
+  border-left: var(--bs-offcanvas-border-width) solid var(--bs-offcanvas-border-color); box-shadow: var(--bs-offcanvas-box-shadow);
+  --bs-offcanvas-width: min(56rem, max(61.8%, min(100%, 36rem))); --bs-offcanvas-bg: var(--bg-base); --bs-offcanvas-border-color: var(--line-strong);
+  --bs-offcanvas-box-shadow: var(--shadow-float); --bs-offcanvas-transition: transform 200ms ease-out; }
+.sp-panel .sp-form-head, .sp-panel .sp-form-foot, .sp-panel .sp-form-ask, .sp-panel .sp-form-bar { background: var(--bg-panel); }
+.sp-panel.hiding { --bs-offcanvas-transition: transform 150ms ease-in; }
+/* 對照：下拉選單的寬；對照那一筆的值放不下時省略 */
+.sp-ref combo-field { width: 12rem; }
+.sp-ref-val { min-width: 0; color: var(--fg-muted); }
+.sp-ref-val > [data-ref] { flex: 1 1 0; min-width: 0; }
+
+/* 面板的一列換成確認時：要打字的那一格至少放得下一個名稱 */
+.sp-form-ask > input { min-width: 10rem; }
+/* 面板最上面那一列和蓋在它上面的確認：疊在同一格，這一格跟兩個裡面比較高的一樣高，確認比較高時下面的表單往下移 */
+.sp-form-top { grid-template-columns: minmax(0, 1fr); }
+.sp-form-top > * { grid-area: 1 / 1; }
+
+/* 換頁：Bootstrap 寫死的顏色、字、圓角換成站台那一套；每一顆方形、沒有框線，現在這一頁是淺強調色底、強調色字
+   高度 = 頂列高 − 頂列留的空：滑鼠時是控制項高，觸控時站台把頂列放大，這裡跟著變成 44 */
+.pagination { gap: 2px; align-items: center;
+  --sp-page: calc(var(--bar) - var(--bar-space));
+  --bs-pagination-padding-x: .25rem; --bs-pagination-padding-y: 0; --bs-pagination-font-size: var(--text-body);
+  --bs-pagination-color: var(--fg); --bs-pagination-bg: transparent; --bs-pagination-border-width: 0; --bs-pagination-border-radius: var(--radius-sm);
+  --bs-pagination-hover-color: var(--fg); --bs-pagination-hover-bg: var(--bg-muted);
+  --bs-pagination-focus-color: var(--fg); --bs-pagination-focus-bg: transparent; --bs-pagination-focus-box-shadow: none;
+  --bs-pagination-active-color: var(--accent); --bs-pagination-active-bg: var(--accent-bg);
+  --bs-pagination-disabled-color: var(--fg-subtle); --bs-pagination-disabled-bg: transparent; }
+.pagination .page-link { display: flex; align-items: center; justify-content: center; min-width: var(--sp-page); height: var(--sp-page); margin: 0; border-radius: var(--radius-sm); font-variant-numeric: tabular-nums; }
+.pagination .page-item.active .page-link { font-weight: 600; }
+.pagination .page-link:disabled { color: var(--bs-pagination-disabled-color); background-color: transparent; }
+/* Bootstrap 把換頁按鈕的焦點框拿掉了：鍵盤移過來時照站台的焦點環 */
+.pagination .page-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* 欄位設定：欄位多到放不下時，只有欄位那一段上下捲（高度由程式照視窗算） */
+.sp-cols { width: 20rem; max-width: calc(100vw - 2rem); }
+#cols { overflow-y: auto; }
+.sp-col { display: flex; align-items: center; gap: .5rem; padding: .125rem .75rem; }
+.sp-col.sp-over { box-shadow: inset 0 2px 0 var(--accent); }
+.sp-grip { cursor: grab; color: var(--fg-subtle); }
+.sp-ice { color: var(--fg-subtle); border: 0; }
+.sp-ice[aria-pressed="true"] { color: var(--accent); background: var(--accent-bg); }
+
+/* 欄位下面的說明：自己一行，前面空出名稱的寬（名稱和控制項之間的間距 .5rem）；小字放在裡面那一層，外面這一層的 em 才跟名稱一樣大 */
+.sp-tip { flex: 0 0 100%; padding-left: calc(var(--sp-name, 5em) + .5rem); margin-top: -.25rem; overflow-wrap: anywhere; }
+/* 開關、密碼那一格跟輸入框一樣佔滿剩下的寬 */
+.sp-pair > .sp-switch, .sp-pair > .sp-rows { flex: 1 1 0; min-width: 0; }
+.sp-switch { padding-left: 0; display: flex; align-items: center; min-height: calc(var(--bs-body-line-height) * 1em + .75rem + 2px); }
+.sp-switch .form-check-input { margin-left: 0; float: none; }
+/* 一筆裡面的好幾列：一列一塊，中間一條線；名稱前面的箭頭展開時轉向下 */
+.sp-rows { display: flex; flex-direction: column; gap: .5rem; }
+.sp-row { border: 1px solid var(--line-color); border-radius: var(--bs-border-radius); padding: .375rem .5rem; }
+.sp-row + .sp-row { margin-top: .5rem; }
+.sp-row-no { flex: 0 0 1.5em; text-align: center; color: var(--fg-muted); }
+.sp-row-open { min-width: 0; min-height: 2rem; }
+.sp-row-open[aria-expanded="true"] > .sp-icon { transform: rotate(90deg); }
+.sp-row-body { border-top: 1px solid var(--line-color); margin-top: .375rem; padding: .5rem 0 .25rem; }
+/* 說明裡的表：一列一項，格子之間留空 */
+.sp-tip table { border-collapse: collapse; }
+.sp-tip td { padding: 0 1rem 0 0; vertical-align: top; }

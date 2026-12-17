@@ -1,0 +1,19 @@
+@{
+    Layout = null;
+}
+
+@* 通知（Bootstrap toast）：右下角；Toast.js 照這一則複製，填上 data-kind、圖示與訊息，帶動作的那一則才露出動作鈕。 *@
+<div id="toast-container" class="toast-container position-fixed bottom-0 end-0 p-3" aria-live="polite"></div>
+
+<template id="toast-template">
+    <div class="toast" role="alert" aria-live="assertive" aria-atomic="true">
+        <div class="toast-body d-flex align-items-center gap-2">
+            <i data-toast-role="icon"></i>
+            <span class="flex-fill text-break" data-toast-role="message"></span>
+            <button type="button" class="btn btn-link btn-sm fw-semibold px-1 flex-shrink-0" data-toast-role="action" hidden></button>
+            <button type="button" class="btn btn-sm square-control-sm text-body-tertiary flex-shrink-0" data-bs-dismiss="toast" aria-label="關閉通知">
+                <i data-lucide="x"></i>
+            </button>
+        </div>
+    </div>
+</template>

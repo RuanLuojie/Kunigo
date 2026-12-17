@@ -1,0 +1,44 @@
+/* Design 的樣式：左邊畫面的清單、中間 Design、右邊留言；顏色、字、圓角、高度都用站台那一套（Layout.css 的變數），換寬度的排法用 Bootstrap 的斷點類別 */
+
+/* 佔滿剩下的地方，裡面自己捲 */
+.ds-fill { flex: 1 1 0; min-width: 0; min-height: 0; }
+.ds-side { width: 15rem; }
+.ds-talk { width: 22rem; max-width: 100%; }
+
+/* 放 Design 的那一格：平常跟格子一樣寬；選了寬度就是那個寬，放在中間，放不下時左右捲 */
+#dsRoom { background: var(--bg-base); }
+.ds-frame { display: block; flex: none; width: 100%; height: 100%; margin-inline: auto; background: var(--bg-panel); }
+.ds-name { flex: 0 1 auto; min-width: 0; }
+
+/* 畫面的清單：一項一列，現在看的那一張底色亮著 */
+.ds-pick { display: flex; align-items: center; gap: .5rem; flex: none; min-height: var(--row); padding: .25rem .75rem; text-align: start; color: var(--fg);
+  background: transparent; border: 0; border-radius: var(--radius-sm); transition: background-color var(--feedback); }
+.ds-pick:hover { background: var(--hover); }
+.ds-pick.active { background: var(--accent-bg); font-weight: 600; }
+/* 一組的名稱；組裡的頁、一頁底下的畫面，各往右縮一層 */
+.ds-group { flex: none; padding: .5rem .75rem .25rem; }
+.ds-pick[data-level="1"] { padding-inline-start: 1.5rem; }
+.ds-pick[data-level="2"] { padding-inline-start: 2.25rem; }
+/* 跟上一版比、幾則還沒改好：沒有就不佔位置 */
+.ds-pick [data-role="mark"]:empty { display: none; }
+.ds-num { color: var(--accent); font-weight: 600; }
+.ds-num:empty, [data-fold][aria-expanded="true"] > .ds-num { display: none; }
+
+/* 「還沒改好」「改好了」：選了的那一個深色字、底下一條線 */
+.ds-only { border: 0; border-radius: 0; padding-inline: 0; color: var(--fg-muted); box-shadow: inset 0 -2px 0 transparent; }
+.ds-only + .btn-check + .ds-only { margin-inline-start: .5rem; }
+.btn-check:checked + .ds-only { background: transparent; color: var(--fg); font-weight: 600; box-shadow: inset 0 -2px 0 var(--fg); }
+.ds-pick:focus-visible, .ds-go:focus-visible, .btn-check:focus-visible + .ds-only { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* 一則留言：只出現選的那一種；號碼跟 Design 上的一樣；按到的那一則底色亮著 */
+#dsNotes[data-show="open"] [data-state="done"], #dsNotes[data-show="done"] [data-state="open"],
+#dsNotes[data-show="open"] [data-empty="done"], #dsNotes[data-show="done"] [data-empty="open"] { display: none !important; }
+.ds-note.active { background: var(--accent-bg); }
+.ds-dot { flex: none; width: var(--control-md); height: var(--control-md); border-radius: 50%; background: var(--accent); color: var(--fg-on-accent);
+  font: 600 var(--text-desc)/var(--control-md) var(--mono); text-align: center; }
+.ds-note[data-state="done"] .ds-dot { background: var(--fg-muted); }
+.ds-go { display: block; width: 100%; padding: 0; text-align: start; color: var(--fg); background: transparent; border: 0; }
+.ds-reply { border-inline-start: 2px solid var(--line-strong); }
+
+/* 做不成的原因：寫在打字框上面，沒有就不佔位置 */
+.ds-say:empty { display: none; }

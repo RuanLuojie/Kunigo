@@ -1,0 +1,15 @@
+@{
+    Layout = null;
+    var id = Convert.ToString(ViewData["SearchId"]);
+    var placeholder = Convert.ToString(ViewData["Placeholder"]);
+    var label = Convert.ToString(ViewData["Label"]) ?? "搜尋";
+    var place = Convert.ToString(ViewData["Place"]);
+    var size = new[] { "input-group-sm", "" }[Convert.ToInt32(Equals(ViewData["Large"], true))];
+}
+
+@* 搜尋框（Shared-Search）：放大鏡看起來是框的一部分，點它也直接輸入；提示字寫出能搜什麼。
+   ViewData：SearchId、Placeholder、Label、Place（排在哪裡的 class）、Large（true 用內文字高）。 *@
+<div class="input-group @size @place">
+    <span class="input-group-text" title="點這裡也能輸入" onclick="this.nextElementSibling.focus()"><i data-lucide="search" aria-hidden="true"></i></span>
+    <input id="@id" type="search" class="form-control" placeholder="@placeholder" aria-label="@label" />
+</div>

@@ -1,0 +1,287 @@
+/* MessageField.css｜<message-field> 的樣子
+   整個是一個大圓角的框：加上去的檔案、字、底下一列圓的按鈕，由上往下；框的圓角 = 裡面圓鈕的半徑 + 框的內距。
+   顏色、字級、高度取 Layout.css 的代幣。 */
+
+message-field {
+    --mf-ctl: var(--control-lg);
+    --mf-pad: .5rem;
+    display: block;
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: var(--mf-pad);
+    border: var(--line) solid var(--field-line);
+    border-radius: calc(var(--mf-ctl) / 2 + var(--mf-pad));
+    background: var(--bg-panel);
+    cursor: text;
+    transition: border-color var(--feedback);
+}
+
+message-field:focus-within,
+message-field.mf-over {
+    border-color: var(--accent);
+}
+
+message-field.mf-over {
+    background: var(--accent-bg);
+}
+
+message-field[disabled] {
+    background: var(--bg-muted);
+    cursor: not-allowed;
+}
+
+message-field [hidden] {
+    display: none !important;
+}
+
+/* 打字那一格：框線和底色都是外面那一個框的；一行起，最多 8 行 */
+.mf-text {
+    display: block;
+    width: 100%;
+    max-height: calc(var(--line-body) * 8 + .5rem);
+    padding: .25rem .5rem;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--fg);
+    font-size: var(--text-body);
+    line-height: var(--line-body);
+    resize: none;
+    overflow-y: auto;
+}
+
+.mf-text::placeholder {
+    color: var(--fg-subtle);
+}
+
+.mf-text:disabled {
+    cursor: not-allowed;
+}
+
+/* 底下那一列 */
+.mf-bar {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    margin-top: .25rem;
+}
+
+.mf-own {
+    display: flex;
+    flex: none;
+    gap: .5rem;
+}
+
+.mf-own:empty {
+    display: none;
+}
+
+.mf-say {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--danger);
+    font-size: var(--text-desc);
+}
+
+/* 做不成的原因前面的圖示：有字才有；頁面寫在框外面的原因用同一個類別 */
+.mf-warn:not(:empty)::before {
+    content: '';
+    display: inline-block;
+    width: 1.25em;
+    height: 1.25em;
+    margin-inline-end: .25rem;
+    vertical-align: -.25em;
+    background: currentColor;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 8v4M12 16h.01'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* 圓的按鈕，和這一頁自己的按鈕（圖示加文字，兩頭是圓的）：同一個高度、同一個底色 */
+.mf-btn,
+.mf-own > .btn {
+    --bs-btn-border-width: 0;
+    --bs-btn-border-radius: calc(var(--mf-ctl) / 2);
+    --bs-btn-color: var(--fg);
+    --bs-btn-bg: var(--bg-muted);
+    --bs-btn-hover-color: var(--fg);
+    --bs-btn-hover-bg: var(--bg-muted);
+    --bs-btn-active-color: var(--fg);
+    --bs-btn-active-bg: var(--bg-muted);
+    --bs-btn-disabled-color: var(--fg-subtle);
+    --bs-btn-disabled-bg: var(--bg-muted);
+    --bs-btn-disabled-opacity: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    gap: .25rem;
+    height: var(--mf-ctl);
+    min-height: 0;
+    padding: 0 .75rem;
+    border-radius: calc(var(--mf-ctl) / 2);
+    white-space: nowrap;
+}
+
+.mf-btn {
+    width: var(--mf-ctl);
+    padding: 0;
+}
+
+.mf-btn:hover,
+.mf-own > .btn:hover {
+    background-image: linear-gradient(var(--hover), var(--hover));
+}
+
+.mf-btn:active,
+.mf-own > .btn:active {
+    background-image: linear-gradient(var(--press), var(--press));
+}
+
+.mf-icon {
+    width: 1.25em;
+    height: 1.25em;
+    flex: none;
+}
+
+/* 不能打字時框是淡灰底：裡面還能按的按鈕換成框平常的底色，看得出來能按 */
+message-field[disabled] .mf-own > .btn {
+    --bs-btn-bg: var(--bg-panel);
+    --bs-btn-hover-bg: var(--bg-panel);
+    --bs-btn-active-bg: var(--bg-panel);
+}
+
+/* 送出：有內容時深色底；沒有內容時跟「＋」一樣淡；送出中圖示換成轉圈 */
+.mf-send {
+    --bs-btn-color: var(--fg-on-accent);
+    --bs-btn-bg: var(--fg);
+    --bs-btn-hover-color: var(--fg-on-accent);
+    --bs-btn-hover-bg: var(--fg);
+    --bs-btn-active-color: var(--fg-on-accent);
+    --bs-btn-active-bg: var(--fg);
+}
+
+message-field:not([save]) .mf-send > [data-icon="save"],
+message-field[save] .mf-send > [data-icon="send"],
+.mf-send:not([aria-busy="true"]) > .spinner-border,
+.mf-send[aria-busy="true"] > .mf-icon {
+    display: none;
+}
+
+/* 加上去的檔案：一個一塊，放不下就換行，多的時候在這裡捲 */
+.mf-files {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    max-height: 8rem;
+    margin: 0 0 .25rem;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+}
+
+.mf-file {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    max-width: 100%;
+    padding: .25rem;
+    border: var(--line) solid var(--field-line);
+    border-radius: calc(var(--radius-lg) + .25rem);
+    background: var(--bg-panel);
+    cursor: default;
+}
+
+.mf-shot {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: calc(var(--line-desc) * 2);
+    height: calc(var(--line-desc) * 2);
+    border-radius: var(--radius-lg);
+    background: var(--bg-muted);
+    color: var(--fg-muted);
+    overflow: hidden;
+}
+
+.mf-shot > img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.mf-what {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    max-width: 10rem;
+    font-size: var(--text-desc);
+    line-height: var(--line-desc);
+}
+
+.mf-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--fg);
+}
+
+.mf-size {
+    color: var(--fg-muted);
+}
+
+.mf-file > .mf-drop {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: var(--control-md);
+    height: var(--control-md);
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    color: var(--fg-muted);
+}
+
+.mf-file > .mf-drop:hover {
+    background: var(--hover);
+    color: var(--fg);
+}
+
+/* 送出去的圖片：在對話、留言裡，高度固定，照原本的比例 */
+.mf-sent {
+    display: block;
+    width: auto;
+    max-width: 100%;
+    height: 10rem;
+    border: var(--line) solid var(--field-line);
+    border-radius: var(--radius-md);
+    background: var(--bg-muted);
+    object-fit: contain;
+}
+
+/* 用手指操作：按鈕 44；字用大一階的，手機的瀏覽器點進小字的框會把畫面放大 */
+@media (pointer: coarse) {
+    message-field {
+        --mf-ctl: var(--touch);
+    }
+
+    .mf-text {
+        max-height: calc(var(--line-display) * 8 + .5rem);
+        font-size: var(--text-display);
+        line-height: var(--line-display);
+    }
+
+    .mf-btn > .mf-icon {
+        width: var(--text-display);
+        height: var(--text-display);
+    }
+
+    .mf-file > .mf-drop {
+        width: var(--touch);
+        min-width: 0;
+        height: calc(var(--line-desc) * 2);
+    }
+}

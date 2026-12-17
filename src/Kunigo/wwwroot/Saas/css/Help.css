@@ -1,0 +1,72 @@
+/* 使用說明、支援的文章：排版和元件是 Bootstrap 的，這裡只寫 Bootstrap 沒有的 */
+
+/* 電腦：三欄限在外框的高度裡各自捲；手機整頁跟著外框捲 */
+@media (min-width: 768px) {
+    /* 外框包內容的那一層：最小高度不跟著文章長，文章才捲得了 */
+    .flex-fill:has(> .doc) {
+        min-height: 0;
+    }
+
+    .doc {
+        height: 100%;
+    }
+
+    .doc > .doc-nav,
+    .doc > .doc-body,
+    .doc > .doc-toc {
+        height: 100%;
+        overflow-y: auto;
+    }
+}
+
+/* 文章一行不要太長 */
+.doc-body > article {
+    max-width: 46rem;
+}
+
+/* 文章的大標題用特殊顯明文字 */
+#main .doc-title {
+    font-size: var(--text-display);
+    line-height: var(--line-display);
+}
+
+/* 文件目錄的一層：只留自己的箭頭，展開時轉向下 */
+.doc-nav summary {
+    list-style: none;
+    cursor: pointer;
+}
+
+.doc-nav summary::-webkit-details-marker {
+    display: none;
+}
+
+.doc-nav summary:hover {
+    background-color: var(--hover);
+}
+
+.doc-chev {
+    flex-shrink: 0;
+    width: 14px;
+    height: 14px;
+    transition: transform .15s ease;
+}
+
+details[open] > summary > .doc-chev {
+    transform: rotate(90deg);
+}
+
+@media (pointer: coarse) {
+    .doc-nav summary,
+    .doc-nav .nav-link,
+    #docToc .nav-link {
+        min-height: var(--touch);
+        display: flex;
+        align-items: center;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .doc-chev {
+        transition: none;
+    }
+}

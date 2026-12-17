@@ -1,0 +1,29 @@
+@model Kunigo.Areas.Saas.Logic.SettingsLogic.MailForm
+@* Mail 的表單：寄件服務一個一列，照順序使用；點一列，底下展開它的欄位。送出的順序就是畫面上的順序，畫面上沒有的寄件服務存了就移除。 *@
+<form id="FormDataMail" method="post" asp-action="SaveMail" autocomplete="off">
+    <div class="d-flex flex-wrap align-items-baseline column-gap-3 mb-3">
+        <h1 class="fs-body fw-semibold m-0">@Model.service.name</h1>
+        <span class="sp-cap">@Model.service.note</span>
+    </div>
+
+    <section class="card mb-3" data-name="寄件服務">
+        <div class="card-header d-flex flex-wrap align-items-center gap-3 sp-head">
+            <h2 class="fs-body fw-semibold m-0 text-nowrap">寄件服務</h2>
+            <span class="me-auto sp-cap">依順序使用，前一個寄不出去換下一個</span>
+            <button type="button" class="btn btn-outline-secondary d-inline-flex align-items-center gap-1 text-nowrap" data-add="#senderNew" data-into="#senders">
+                <i data-lucide="plus" aria-hidden="true"></i><span>新增寄件服務</span>
+            </button>
+        </div>
+        <ol class="list-unstyled m-0 cp-list" id="senders" data-order="@Model.order">
+            @foreach (var one in Model.senders)
+            {
+                @await Html.PartialAsync("Partials/Index/_Sender", one)
+            }
+        </ol>
+        <div class="card-body sp-cap cp-blank">還沒有寄件服務</div>
+        @* 新增時照這一份多一個：__key__ 換成新的代號 *@
+        <template id="senderNew">
+            @await Html.PartialAsync("Partials/Index/_Sender", Model.fresh)
+        </template>
+    </section>
+</form>

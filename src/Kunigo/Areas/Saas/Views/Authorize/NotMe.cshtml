@@ -1,0 +1,42 @@
+@model Kunigo.Areas.Saas.Logic.AuthorizeLogic.NotMePage
+@{
+    Layout = "_Wall";
+    ViewData["Title"] = "登出所有裝置 - Kunigo";
+}
+
+<div data-panel="ask" hidden="@(Model.answer != "")">
+    <div class="d-flex align-items-center gap-2 mb-4">
+        <img class="logo-pair flex-shrink-0 align-self-start" src="~/logo.svg" alt="" />
+        <div class="overflow-hidden">
+            <h1 class="fs-display mb-0">登出所有裝置</h1>
+            <p class="text-body-secondary mb-0">這不是你登入的，就把每一台裝置都登出</p>
+        </div>
+    </div>
+    <form method="post" asp-action="NotMe">
+        <input type="hidden" name="token" value="@Model.token" />
+        <button type="submit" class="btn btn-primary w-100"><i data-lucide="log-out"></i><span>登出所有裝置</span></button>
+    </form>
+</div>
+
+<div data-panel="logged_out" hidden="@(Model.answer != "logged_out")">
+    <div class="d-flex align-items-center gap-2 mb-4">
+        <img class="logo-pair flex-shrink-0 align-self-start" src="~/logo.svg" alt="" />
+        <div class="overflow-hidden">
+            <h1 class="fs-display mb-0">已登出所有裝置</h1>
+            <p class="text-body-secondary mb-0">每一台裝置都已登出</p>
+        </div>
+    </div>
+    <p class="mb-3">密碼可能已經外洩，請聯絡規定人員更換密碼。</p>
+    <a class="btn btn-primary w-100" asp-action="Index"><i data-lucide="log-in"></i><span>回到登入頁</span></a>
+</div>
+
+<div data-panel="invalid" hidden="@(Model.answer != "invalid")">
+    <div class="d-flex align-items-center gap-2 mb-4">
+        <img class="logo-pair flex-shrink-0 align-self-start" src="~/logo.svg" alt="" />
+        <div class="overflow-hidden">
+            <h1 class="fs-display mb-0">登出所有裝置</h1>
+            <p class="text-body-secondary mb-0">這個連結無法使用，可能已經用過或過期了</p>
+        </div>
+    </div>
+    <a class="btn btn-primary w-100" asp-action="Index"><i data-lucide="log-in"></i><span>回到登入頁</span></a>
+</div>

@@ -1,0 +1,8 @@
+@model Kunigo.Areas.Saas.Core.HelpBlock
+@* 編號步驟：照順序做 *@
+<ol>
+    @foreach (var item in Model.items!)
+    {
+        <li class="mb-1">@item</li>
+    }
+</ol>

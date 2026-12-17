@@ -1,0 +1,8 @@
+/* 監控台（Areas/Saas/Views/Watch/Index.cshtml）自己的樣式：其他的都用監控台、控制台、公版共用的類別。 */
+
+/* 收起來的那一邊：d-flex 這類類別不會把它又打開 */
+#watchNow[hidden], #watchSet[hidden], #watchBar[hidden] { display: none !important; }
+/* 設定那一邊的標題跟現況那一邊一樣高：切換時底下的內容不會上下跳 */
+#cpBody .tab-pane > div:first-child, #cpBody .tab-pane > form > div:first-child { min-height: var(--touch); align-content: center; }
+/* 「尚未儲存」：有一份設定改了還沒存才出現 */
+body:not(:has(#cpPicks [data-changed])) .watch-unsaved { display: none; }

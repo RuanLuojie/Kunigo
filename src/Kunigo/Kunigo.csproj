@@ -1,0 +1,27 @@
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- 實體名稱取自資料表名稱，資料庫的命名是全小寫；CS8981 對每個產出的實體都會成立。 -->
+    <NoWarn>$(NoWarn);CS8981</NoWarn>
+    <!-- Debug 的壓縮檔落在 obj/.../compressed/ 且檔名含 {0}，執行期取不到內容，
+         帶 Accept-Encoding 的用戶端會拿到空回應。Release 與 publish 仍然壓縮。 -->
+    <CompressionEnabled Condition="'$(Configuration)' == 'Debug'">false</CompressionEnabled>
+    <UserSecretsId>284c94ba-9878-4ae2-ba8f-6bfdea79e801</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 向量模型的授權聲明跟著發佈；模型檔不進版控，正式機建映像檔時由 products/Kunigo/Dockerfile 下載到同一個資料夾。 -->
+    <None Update="Vector\NOTICE" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.30.0" />
+    <PackageReference Include="Microsoft.ML.Tokenizers" Version="2.0.0" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="9.0.4" />
+    <PackageReference Include="Pgvector.EntityFrameworkCore" Version="0.3.0" />
+  </ItemGroup>
+
+</Project>

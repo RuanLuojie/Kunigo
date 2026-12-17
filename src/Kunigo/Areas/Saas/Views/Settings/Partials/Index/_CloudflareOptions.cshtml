@@ -1,0 +1,76 @@
+@model Kunigo.Areas.Saas.Logic.SettingsLogic.CloudflareOptions
+@* Cloudflare 的四個下拉選單：選項是用權杖從 Cloudflare 讀回來的；讀不到時只列選著的值、不能選，組名旁邊寫原因。 *@
+<div class="card-header d-flex flex-wrap align-items-center gap-3 sp-head">
+    <h2 class="fs-body fw-semibold m-0 text-nowrap">使用的帳號、清單、規則</h2>
+    <span class="me-auto sp-cap cp-busy">正在用權杖跟 Cloudflare 讀選項…</span>
+    <span class="me-auto sp-cap cp-idle" data-kind="@Model.kind">@Model.message</span>
+</div>
+<div class="cp-rows">
+    <div class="cp-row px-3 py-2" data-name="帳號">
+        <div class="row g-2 align-items-center">
+            <div class="col-12 col-md-7">
+                <label class="d-block" for="cfAccount">帳號</label>
+                <div class="sp-cap">黑名單和公司信箱都在這個帳號底下</div>
+            </div>
+            <div class="col-12 col-md-5">
+                <combo-field name="account_id" fid="cfAccount" label="帳號" value="@Model.account.value" data-was="@Model.account.was" empty="請選擇" disabled="@Model.locked" data-refresh="#cfOptions">
+                    @foreach (var one in Model.account.items)
+                    {
+                        <option value="@one.id">@one.name</option>
+                    }
+                </combo-field>
+            </div>
+        </div>
+    </div>
+
+    <div class="cp-row px-3 py-2" data-name="IP 清單">
+        <div class="row g-2 align-items-center">
+            <div class="col-12 col-md-7">
+                <label class="d-block" for="cfList">IP 清單</label>
+                <div class="sp-cap">黑名單上的 IP、網段整份寫入這一份清單</div>
+            </div>
+            <div class="col-12 col-md-5">
+                <combo-field name="block_list_id" fid="cfList" label="IP 清單" value="@Model.list.value" data-was="@Model.list.was" empty="請選擇" disabled="@Model.locked">
+                    @foreach (var one in Model.list.items)
+                    {
+                        <option value="@one.id">@one.name</option>
+                    }
+                </combo-field>
+            </div>
+        </div>
+    </div>
+
+    <div class="cp-row px-3 py-2" data-name="擋黑名單的規則">
+        <div class="row g-2 align-items-center">
+            <div class="col-12 col-md-7">
+                <label class="d-block" for="cfBlock">擋黑名單的規則</label>
+                <div class="sp-cap">每個網域的 WAF 自訂規則裡，用到上面那份清單的那一條</div>
+            </div>
+            <div class="col-12 col-md-5">
+                <combo-field name="block_rule_ref" fid="cfBlock" label="擋黑名單的規則" value="@Model.block.value" data-was="@Model.block.was" empty="請選擇" disabled="@Model.locked">
+                    @foreach (var one in Model.block.items)
+                    {
+                        <option value="@one.id">@one.name</option>
+                    }
+                </combo-field>
+            </div>
+        </div>
+    </div>
+
+    <div class="cp-row px-3 py-2" data-name="擋請求內容的規則">
+        <div class="row g-2 align-items-center">
+            <div class="col-12 col-md-7">
+                <label class="d-block" for="cfDetect">擋請求內容的規則</label>
+                <div class="sp-cap">每個網域的 WAF 自訂規則裡，照請求內容擋的那一條</div>
+            </div>
+            <div class="col-12 col-md-5">
+                <combo-field name="detect_rule_ref" fid="cfDetect" label="擋請求內容的規則" value="@Model.detect.value" data-was="@Model.detect.was" empty="請選擇" disabled="@Model.locked">
+                    @foreach (var one in Model.detect.items)
+                    {
+                        <option value="@one.id">@one.name</option>
+                    }
+                </combo-field>
+            </div>
+        </div>
+    </div>
+</div>

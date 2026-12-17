@@ -1,0 +1,22 @@
+@model Kunigo.Areas.Saas.Logic.AuthorizeLogic.GatePage
+@{
+    Layout = "_Wall";
+}
+
+@await Html.PartialAsync($"Partials/Index/_{Model.screen}", Model)
+
+@section Scripts {
+    <script>
+        function RevealSecret(button) {
+            var input = document.getElementById(button.dataset.reveal);
+            var shown = input.type === 'password';
+            input.type = ['password', 'text'][Number(shown)];
+            button.setAttribute('aria-label', ['顯示密碼', '隱藏密碼'][Number(shown)]);
+        }
+
+        document.querySelectorAll('#li-password').forEach((input) => input.addEventListener('keyup', (event) => {
+            var hint = document.getElementById('capsHint');
+            hint.textContent = [hint.dataset.note, 'Caps Lock 已開啟'][Number(event.getModifierState('CapsLock'))];
+        }));
+    </script>
+}

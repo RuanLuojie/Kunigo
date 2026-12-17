@@ -1,0 +1,129 @@
+/* SplitBar.css｜<split-bar> 的樣子
+   上下兩塊中間的一條線：線 1px，抓得到的範圍比線大；正中間一顆小按鈕，收起下面那一塊、再按打開。
+   下面那一塊佔 --split（沒拖過是一半），上面那一塊拿剩下的。顏色、圓角取 Layout.css 的代幣。 */
+
+split-bar {
+    --sb-grab: 9px;
+    position: relative;
+    z-index: 2;
+    display: block;
+    flex: none;
+    height: 1px;
+    background: var(--line-color);
+}
+
+split-bar + * {
+    flex: 0 0 var(--split, 50%);
+    min-height: 13rem;
+}
+
+/* 收起時：下面那一塊只留最上面那一列，其他的都拿給上面那一塊 */
+split-bar[folded] + * {
+    flex: none;
+    min-height: 0;
+}
+
+split-bar[folded] + * > :first-child {
+    border-bottom: 0 !important;
+    cursor: pointer;
+}
+
+split-bar[folded] + * > :not(:first-child) {
+    display: none !important;
+}
+
+/* 抓的地方：滑鼠移過來、按住、鍵盤移過來時，線變成強調色、粗一倍 */
+.sb-grab {
+    position: absolute;
+    inset-inline: 0;
+    top: calc((1px - var(--sb-grab)) / 2);
+    height: var(--sb-grab);
+    outline: 0;
+    cursor: ns-resize;
+    user-select: none;
+    touch-action: none;
+}
+
+.sb-grab::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    top: calc((var(--sb-grab) - 1px) / 2);
+    height: 2px;
+    background: var(--accent);
+    opacity: 0;
+    transition: opacity var(--feedback);
+}
+
+.sb-grab:hover::after,
+.sb-grab:focus-visible::after,
+split-bar[dragging] .sb-grab::after {
+    opacity: 1;
+}
+
+/* 滑鼠移到線上、正在拖：經過內嵌的頁面（例：信的內容）時，拖曳不會被它接走 */
+:has(> split-bar > .sb-grab:hover) iframe,
+:has(> split-bar[dragging]) iframe {
+    pointer-events: none;
+}
+
+split-bar[folded] .sb-grab {
+    display: none;
+}
+
+/* 摺疊：在線的正中間，線上面一半、下面一半；看到的是一小塊，按得到的範圍比它大 */
+.sb-fold {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.5rem;
+    height: .875rem;
+    padding: 0;
+    border: var(--line) solid var(--line-strong);
+    border-radius: var(--radius-sm);
+    background: var(--bg-panel);
+    color: var(--fg-muted);
+    transform: translate(-50%, -50%);
+    cursor: pointer;
+}
+
+.sb-fold::before {
+    content: '';
+    position: absolute;
+    inset: -.25rem;
+}
+
+.sb-fold:hover {
+    background-image: linear-gradient(var(--hover), var(--hover));
+    color: var(--fg);
+}
+
+.sb-fold:active {
+    background-image: linear-gradient(var(--press), var(--press));
+}
+
+.sb-fold:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.sb-fold > svg {
+    width: .75rem;
+    height: .75rem;
+}
+
+/* 收起時箭頭往上 */
+split-bar[folded] .sb-fold > svg {
+    transform: rotate(180deg);
+}
+
+/* 手指：抓的範圍和按鈕都大一點 */
+@media (pointer: coarse) {
+    split-bar { --sb-grab: 1.5rem; }
+    .sb-fold { width: 3.5rem; height: 1.125rem; }
+    .sb-fold::before { inset: -1.25rem 0 -.5rem; }
+    split-bar[folded] + * > :first-child { min-height: var(--touch); align-content: center; }
+}

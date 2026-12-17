@@ -1,0 +1,58 @@
+@model Kunigo.Areas.Saas.Logic.WebMailLogic.Boxes
+@* WebMail 左邊那一欄：自己的公司信箱，底下是固定的五個信件匣，再來是新增資料夾的輸入框，最後是自己開的資料夾；資料夾再多，輸入框的位置都不變。
+   信件匣的 data-box 是它的代號、data-name 是它的名稱（搜尋框空的時候寫的字用它）、data-who 是它的清單裡對方叫什麼（排序的選單用它）；現在看的那一個是 active。
+   右邊的數字是資料庫算的：幾封未讀，草稿和垃圾郵件是裡面有幾封。
+   自己開的資料夾右邊有「⋯」：「重新命名」把名稱和編號帶進新增資料夾的輸入框（data-rename 是編號），「刪除」送給站台（data-do 是要做的事）。
+   窄螢幕信件匣收成一列（寫現在這一個），按了展開全部；電腦寬度一直展開（d-md-block）。 *@
+<div class="fw-semibold text-truncate px-2 pt-1" title="@Model.mailbox">@Model.mailbox</div>
+
+<button type="button" class="wm-pick active d-md-none" data-bs-toggle="collapse" data-bs-target="#wmPicks" aria-expanded="false" aria-controls="wmPicks">
+    <i data-lucide="@Model.icon" aria-hidden="true"></i>
+    <span class="me-auto text-truncate">@Model.name</span>
+    <span class="wm-count">@Model.count</span>
+    <i data-lucide="chevron-down" aria-hidden="true"></i>
+</button>
+
+<div class="collapse d-md-block wm-pane overflow-auto" id="wmPicks">
+    <div class="d-flex flex-column gap-1">
+        @foreach (var one in Model.rows)
+        {
+            <div class="d-flex align-items-center gap-1">
+                <button type="button" id="wm-box-@one.code" data-box="@one.code" data-name="@one.name" data-who="@one.who" class="wm-pick wm-pane flex-fill @one.active" aria-current="@one.current">
+                    <i data-lucide="@one.icon" aria-hidden="true"></i>
+                    <span class="me-auto text-truncate">@one.name</span>
+                    <span class="wm-count">@one.count</span>
+                </button>
+            </div>
+        }
+
+        <form id="wmFolder" autocomplete="off">
+            <input type="hidden" name="id" />
+            <div class="input-group flex-nowrap">
+                <input type="text" class="form-control" name="name" id="wmFolderName" maxlength="50" placeholder="新增資料夾" aria-label="資料夾的名稱，打好按 Enter" aria-describedby="wmFolderSays" />
+                <span class="input-group-text text-body-secondary"><i data-lucide="folder-plus" aria-hidden="true"></i></span>
+            </div>
+            <div class="wm-says sp-warn" id="wmFolderSays" role="status"></div>
+        </form>
+
+        @foreach (var one in Model.folders)
+        {
+            <div class="d-flex align-items-center gap-1">
+                <button type="button" id="wm-box-@one.code" data-box="@one.code" data-name="@one.name" data-who="@one.who" class="wm-pick wm-pane flex-fill @one.active" aria-current="@one.current">
+                    <i data-lucide="@one.icon" aria-hidden="true"></i>
+                    <span class="me-auto text-truncate">@one.name</span>
+                    <span class="wm-count">@one.count</span>
+                </button>
+                <div class="dropdown">
+                    <button type="button" class="btn btn-outline-secondary border-0" id="wm-more-@one.code" data-bs-toggle="dropdown" aria-expanded="false" title="更多" aria-label="「@one.name」的動作">
+                        <i data-lucide="ellipsis" aria-hidden="true"></i>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><button type="button" class="dropdown-item" data-rename="@one.id" data-name="@one.name">重新命名</button></li>
+                        <li><button type="button" class="dropdown-item" data-do="unfolder" data-id="@one.id">刪除</button></li>
+                    </ul>
+                </div>
+            </div>
+        }
+    </div>
+</div>

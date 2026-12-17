@@ -1,0 +1,8 @@
+@model Kunigo.Areas.Saas.Core.HelpBlock
+@* 項目：沒有先後的幾件事 *@
+<ul>
+    @foreach (var item in Model.items!)
+    {
+        <li class="mb-1">@item</li>
+    }
+</ul>

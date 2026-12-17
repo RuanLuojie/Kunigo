@@ -1,0 +1,33 @@
+@model Kunigo.Areas.Saas.Logic.WebMailLogic.LetterList
+@* WebMail 中間的清單：照日期排時一段一段（今天、昨天、本週、上週、更早），一封信三行：對方、主旨（右邊是時間）、內文的開頭；窄螢幕時間在對方那一行的右邊。
+   對方那一行右邊：分類的色塊（data-tag 是哪一種）、有附件的迴紋針、有旗標的旗子。
+   每一封屬於一份表單，value 是它的編號：看信的屬於 wmOpen，草稿屬於 wmNew（點了右邊是寫信的表單）。
+   data-state 是它的狀態，未讀的左邊有一條色線、對方是粗字、主旨和時間是粗字和主色；右邊正在看的那一封是 active。
+   一封也沒有時寫 blank 那一句。
+   後面還有信時最後是 wmMore：它捲進畫面，就跟站台要下一段（data-skip 從第幾封開始、data-part 這一段最後分在哪一段）換掉它。 *@
+@foreach (var part in Model.parts)
+{
+    <div class="wm-part sp-cap px-3 py-1" hidden="@part.again">@part.name</div>
+    @foreach (var one in part.rows)
+    {
+        <button type="submit" form="@one.form" name="@one.field" value="@one.id" class="wm-item @one.active" id="wm-see-@one.id" data-state="@one.state" aria-current="@one.current">
+            <span class="d-flex align-items-center gap-2">
+                <span class="text-truncate me-auto wm-who"><span class="visually-hidden wm-unread">未讀　</span>@one.who</span>
+                @foreach (var tag in one.tags)
+                {
+                    <span class="wm-tag" data-tag="@tag.code" title="@tag.name"><span class="visually-hidden">@tag.name</span></span>
+                }
+                <span class="wm-sign" hidden="@(!one.file)" title="有附件"><i data-lucide="paperclip" aria-hidden="true"></i><span class="visually-hidden">有附件</span></span>
+                <span class="wm-sign wm-flag" hidden="@(!one.flag)" title="有旗標"><i data-lucide="flag" aria-hidden="true"></i><span class="visually-hidden">有旗標</span></span>
+                <span class="wm-time text-nowrap d-md-none">@one.brief</span>
+            </span>
+            <span class="d-flex align-items-baseline gap-2">
+                <span class="text-truncate me-auto wm-subject">@one.subject<span class="sp-cap" hidden="@(one.subject != string.Empty)">（沒有主旨）</span></span>
+                <span class="wm-time text-nowrap d-none d-md-inline">@one.brief</span>
+            </span>
+            <span class="d-block text-truncate sp-cap"><span class="wm-mark @one.look">@one.mark</span>@one.preview</span>
+        </button>
+    }
+}
+<div class="px-3 py-3 sp-cap" hidden="@(Model.blank == string.Empty)">@Model.blank</div>
+<div class="px-3 py-3 sp-cap" id="wmMore" data-skip="@Model.next" data-part="@Model.last" hidden="@(Model.next == string.Empty)">讀取更早的信…</div>

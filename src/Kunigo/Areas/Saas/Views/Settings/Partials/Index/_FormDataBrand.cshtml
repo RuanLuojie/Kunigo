@@ -1,0 +1,76 @@
+@model Kunigo.Areas.Saas.Logic.SettingsLogic.BrandForm
+@* 公司資料的表單：信和支援頁上寫的公司名稱、客服信箱、站台網址，和通知信的寄件人。 *@
+<form id="FormDataBrand" method="post" asp-action="SaveBrand" autocomplete="off">
+    <div class="d-flex flex-wrap align-items-baseline column-gap-3 mb-3">
+        <h1 class="fs-body fw-semibold m-0">@Model.service.name</h1>
+        <span class="sp-cap">@Model.service.note</span>
+    </div>
+
+    <section class="card mb-3">
+        <div class="card-header d-flex flex-wrap align-items-center gap-3 sp-head">
+            <h2 class="fs-body fw-semibold m-0 text-nowrap">公司資料</h2>
+            <span class="me-auto sp-cap">每一封信的頁尾和支援頁都寫這裡的資料</span>
+        </div>
+        <div class="cp-rows">
+            <div class="cp-row px-3 py-2" data-name="公司名稱">
+                <div class="row g-2 align-items-center">
+                    <div class="col-12 col-md-7">
+                        <label class="d-block" for="brandName">公司名稱</label>
+                        <div class="sp-cap">信的主旨和頁尾寫的名字</div>
+                    </div>
+                    <div class="col-12 col-md-5">
+                        <input class="form-control" type="text" maxlength="100" id="brandName" name="name" value="@Model.row.name" required />
+                    </div>
+                </div>
+            </div>
+
+            <div class="cp-row px-3 py-2" data-name="公司網域">
+                <div class="row g-2 align-items-center">
+                    <div class="col-12 col-md-7">
+                        <label class="d-block" for="brandDomain">公司網域</label>
+                        <div class="sp-cap">公司信箱 @@ 後面那段</div>
+                    </div>
+                    <div class="col-12 col-md-5">
+                        <input class="form-control" type="text" maxlength="255" id="brandDomain" name="domain" value="@Model.row.domain" placeholder="例：example.com" />
+                    </div>
+                </div>
+            </div>
+
+            <div class="cp-row px-3 py-2" data-name="客服信箱">
+                <div class="row g-2 align-items-center">
+                    <div class="col-12 col-md-7">
+                        <label class="d-block" for="brandSupport">客服信箱</label>
+                        <div class="sp-cap">信裡和支援頁上，給人有問題時寫信的地址</div>
+                    </div>
+                    <div class="col-12 col-md-5">
+                        <input class="form-control" type="email" maxlength="255" id="brandSupport" name="support_email" value="@Model.row.support_email" placeholder="例：support@example.com" />
+                    </div>
+                </div>
+            </div>
+
+            <div class="cp-row px-3 py-2" data-name="通知信的寄件人">
+                <div class="row g-2 align-items-center">
+                    <div class="col-12 col-md-7">
+                        <label class="d-block" for="brandSender">通知信的寄件人</label>
+                        <div class="sp-cap">寫成「名稱 &lt;信箱&gt;」；信箱的網域要在寄件服務驗證過</div>
+                    </div>
+                    <div class="col-12 col-md-5">
+                        <input class="form-control" type="text" maxlength="255" id="brandSender" name="sender" value="@Model.row.sender" placeholder="例：公司名稱 &lt;noreply@example.com&gt;" />
+                    </div>
+                </div>
+            </div>
+
+            <div class="cp-row px-3 py-2" data-name="站台網址">
+                <div class="row g-2 align-items-center">
+                    <div class="col-12 col-md-7">
+                        <label class="d-block" for="brandSite">站台網址</label>
+                        <div class="sp-cap">信裡「登入」按鈕連去的地方</div>
+                    </div>
+                    <div class="col-12 col-md-5">
+                        <input class="form-control" type="url" maxlength="255" id="brandSite" name="site" value="@Model.row.site" placeholder="例：https://kunigo.example.com" />
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+</form>
