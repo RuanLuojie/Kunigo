@@ -55,12 +55,26 @@ SET client_min_messages = warning;
 \ir databases/mail/schemas/brand/brand.sql
 \ir databases/mail/extensions/moddatetime.sql
 \ir databases/mail/extensions/pgcrypto.sql
+\ir databases/mail/schemas/mail/functions/apply_rule.sql
+\ir databases/mail/schemas/mail/functions/apply_rules.sql
+\ir databases/mail/schemas/mail/functions/box_name.sql
+\ir databases/mail/schemas/mail/functions/drop_folder.sql
+\ir databases/mail/schemas/mail/functions/fill_text.sql
+\ir databases/mail/schemas/mail/functions/inline.sql
+\ir databases/mail/schemas/mail/functions/inner.sql
 \ir databases/mail/schemas/mail/functions/keep_created_at.sql
 \ir databases/mail/schemas/mail/functions/letter_box.sql
 \ir databases/mail/schemas/mail/functions/letter_state.sql
 \ir databases/mail/schemas/mail/functions/notify_queued.sql
+\ir databases/mail/schemas/mail/functions/plain.sql
 \ir databases/mail/schemas/mail/functions/receive.sql
+\ir databases/mail/schemas/mail/functions/rule_count.sql
+\ir databases/mail/schemas/mail/functions/rule_do.sql
+\ir databases/mail/schemas/mail/functions/rule_fits.sql
+\ir databases/mail/schemas/mail/functions/rule_letters.sql
+\ir databases/mail/schemas/mail/functions/screen.sql
 \ir databases/mail/schemas/mail/functions/seal_secret.sql
+\ir databases/mail/schemas/mail/functions/text_html.sql
 \ir databases/mail/schemas/message_template/functions/render.sql
 \ir databases/mail/schemas/message_template/functions/embed.sql
 \ir databases/mail/schemas/mail/tables/mail.sql
@@ -195,6 +209,7 @@ SET client_min_messages = warning;
 \ir databases/service/schemas/design/design.sql
 \ir databases/service/schemas/pm/pm.sql
 \ir databases/service/schemas/embedding/embedding.sql
+\ir databases/service/schemas/message/message.sql
 \ir databases/service/extensions/moddatetime.sql
 \ir databases/service/extensions/pgcrypto.sql
 \ir databases/service/extensions/postgres_fdw.sql
@@ -210,6 +225,10 @@ SET client_min_messages = warning;
 \ir databases/service/schemas/customer/functions/number_customer.sql
 \ir databases/service/schemas/pm/functions/need_words.sql
 \ir databases/service/schemas/pm/functions/need_find.sql
+\ir databases/service/schemas/message/functions/fill_message.sql
+\ir databases/service/schemas/message/functions/only_undo.sql
+\ir databases/service/schemas/message/functions/seal_secret.sql
+\ir databases/service/schemas/message/functions/notify_message.sql
 \ir databases/service/schemas/request/sequences/request_action_seq.sql
 \ir databases/service/schemas/request/sequences/request_message_seq.sql
 \ir databases/service/schemas/customer/sequences/customer_no_seq.sql
@@ -217,12 +236,14 @@ SET client_min_messages = warning;
 \ir databases/service/schemas/request/tables/request.sql
 \ir databases/service/schemas/design/tables/design.sql
 \ir databases/service/schemas/pm/tables/pm.sql
+\ir databases/service/schemas/message/tables/message.sql
 \ir databases/service/schemas/principal/foreign_tables/vw_principal.sql
 \ir databases/service/schemas/embedding/foreign_tables/vw_embedding.sql
 \ir databases/service/schemas/customer/views/vw_customer.sql
 \ir databases/service/schemas/request/views/vw_request.sql
 \ir databases/service/schemas/design/views/vw_design.sql
 \ir databases/service/schemas/pm/views/vw_pm.sql
+\ir databases/service/schemas/message/views/vw_message.sql
 
 \ir databases/vault/vault.sql
 -- \connect 換了連線：函式用到的表還沒建也要建得起來
@@ -239,6 +260,7 @@ SET client_min_messages = warning;
 \ir databases/vault/servers/person.sql
 \ir databases/vault/schemas/vault_entry/functions/breach_items.sql
 \ir databases/vault/schemas/vault_entry/functions/keep_created_at.sql
+\ir databases/vault/schemas/vault_entry/functions/only_undo.sql
 \ir databases/vault/schemas/vault_entry/functions/record_breach.sql
 \ir databases/vault/schemas/vault_entry/tables/vault_entry.sql
 \ir databases/vault/schemas/principal/foreign_tables/principal.sql

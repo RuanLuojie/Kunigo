@@ -10,12 +10,12 @@
 }
 
 @* WebMail：收、寄自己公司信箱的信，排法照 Outlook。佔滿內容區的寬度和高度（container-fluid），貼齊頂列、功能選單和畫面的邊，四邊不留邊、沒有框線和圓角，裡面三欄：
-   左邊最上面是「寫信」，底下是自己的公司信箱和信件匣；中間最上面是搜尋，再一列是篩選和排序，底下是現在這個信件匣的信；右邊看一封信或寫信。
-   這裡只有外框和容器：信件匣（_Boxes）、清單（_List）、一封信（_Letter）、寫信（_FormDataLetter）、附件那一列（_Files）各是 Partials/Index 底下的一支部分視圖，
+   左邊最上面是「寫信」和設定的齒輪，底下是自己的公司信箱和信件匣；中間最上面是搜尋（右邊選目前信件匣或所有信件匣），再一列是全部、未讀取、篩選和排序，底下是現在這個信件匣的信；右邊看一封信或寫信。按齒輪時中間和右邊兩欄收起來，換成一整塊設定（_Settings），窄螢幕整個畫面換成設定。
+   這裡只有外框和容器：信件匣（_Boxes）、清單（_List）、一封信（_Letter）、寫信（_FormDataLetter）、附件那一列（_Files）、設定（_Settings，裡面的規則那一塊是 _Rules）各是 Partials/Index 底下的一支部分視圖，
    換內容都跟站台要同一支；一封信那一塊打開時是還沒選信的樣子。
-   表單決定跟站台要什麼：wmQuery 是清單看哪一個信件匣、搜尋什麼字、只看未讀取、照什麼排；wmOpen 是看哪一封信（清單的每一封屬於它）；
-   wmNew 是寫信（「寫信」「回覆」「全部回覆」「轉寄」和清單的草稿屬於它）；wmDo 只帶著防偽欄位，其他要送給站台的事（搬信、旗標、分類、附件、資料夾）都用它送。
-   框上的 data- 是那些事的網址。窄螢幕一次一欄：右邊開著（框上有 data-open）只留右邊，沒開只留左邊和清單。
+   表單決定跟站台要什麼：wmQuery 是清單看哪一個信件匣、搜尋範圍、搜尋什麼字、全部或未讀取或篩選的哪一項、照什麼排；wmOpen 是看哪一封信（清單的每一封屬於它）；
+   wmNew 是寫信（「寫信」「回覆」「全部回覆」「轉寄」和清單的草稿屬於它）；wmDo 只帶著防偽欄位，其他要送給站台的事（搬信、旗標、分類、附件、資料夾、全部標成已讀取、刪除規則）都用它送。
+   框上的 data- 是那些事的網址。窄螢幕一次一欄：右邊開著（框上有 data-open）只留右邊，沒開只留左邊和清單；設定開著（框上有 data-set）只留設定。
    wmSaid：站台回的話（做不了的原因、連不上）出現在這裡，浮在框的下緣，不推動別的內容。 *@
 <div class="container-fluid p-0 d-flex flex-column wm-fill" id="webmail">
     <form id="wmOpen" method="post" asp-action="Letter" hidden></form>
@@ -25,26 +25,38 @@
     <div class="wm-box wm-fill card border-0 rounded-0 position-relative overflow-hidden" id="wmBox" data-lost="連不上站台，等一下再試一次"
          data-mark="@Url.Action("Mark")" data-move="@Url.Action("Move")" data-save="@Url.Action("Save")" data-drop="@Url.Action("Drop")"
          data-attach="@Url.Action("Attach")" data-detach="@Url.Action("Detach")" data-files="@Url.Action("Files")"
-         data-folder="@Url.Action("Folder")" data-unfolder="@Url.Action("Unfolder")">
+         data-folder="@Url.Action("Folder")" data-unfolder="@Url.Action("Unfolder")" data-readall="@Url.Action("ReadAll")"
+         data-settings="@Url.Action("Settings")" data-rules="@Url.Action("Rules")" data-rulecount="@Url.Action("RuleCount")" data-unrule="@Url.Action("Unrule")">
         <div class="wm-cols wm-fill d-flex flex-column flex-md-row">
             <div class="wm-pane wm-col wm-when-shut col-md-3 col-xl-2 flex-shrink-0 bg-body d-md-flex flex-column">
-                <div class="p-2 flex-shrink-0">
-                    <button type="submit" form="wmNew" name="new" class="btn btn-primary w-100 d-inline-flex align-items-center justify-content-center gap-1 text-nowrap" id="wmCompose">
+                <div class="p-2 flex-shrink-0 d-flex align-items-center gap-1">
+                    <button type="submit" form="wmNew" name="new" class="btn btn-primary flex-fill d-inline-flex align-items-center justify-content-center gap-1 text-nowrap" id="wmCompose" aria-label="寫信">
                         <i data-lucide="square-pen" aria-hidden="true"></i><span>寫信</span>
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary border-0" id="wmGear" title="WebMail 設定" aria-label="WebMail 設定" data-bs-toggle="tooltip">
+                        <i data-lucide="settings" aria-hidden="true"></i>
                     </button>
                 </div>
                 <nav class="wm-pane d-flex flex-column gap-2 px-2 pb-2" id="wmSide" aria-label="信件匣" data-swap="@Url.Action("Boxes")"></nav>
             </div>
 
-            <section class="wm-pane wm-col wm-when-shut col-md-4 flex-grow-1 flex-md-grow-0 bg-body d-md-flex flex-column" aria-label="信件清單">
+            <section class="wm-pane wm-col wm-when-shut wm-when-mail col-md-4 flex-grow-1 flex-md-grow-0 bg-body d-md-flex flex-column" aria-label="信件清單">
                 <form class="border-bottom flex-shrink-0" id="wmQuery" method="get" asp-action="List" role="search">
                     <input type="hidden" name="box" id="wmAt" value="inbox" />
                     <input type="hidden" name="sort" id="wmSort" value="date" />
                     <input type="hidden" name="desc" id="wmDesc" value="1" />
+                    <input type="hidden" name="scope" id="wmScope" value="" />
                     <div class="p-2">
                         <div class="input-group flex-nowrap">
                             <input type="search" class="form-control" name="find" id="wmFind" maxlength="100" autocomplete="off" placeholder="搜尋 收件匣" aria-label="搜尋信件" />
                             <span class="input-group-text text-body-secondary"><i data-lucide="search" aria-hidden="true"></i></span>
+                            <button type="button" class="btn btn-outline-secondary d-inline-flex align-items-center gap-1 text-nowrap" id="wmWhere" data-bs-toggle="dropdown" aria-expanded="false" aria-label="搜尋範圍">
+                                <span>目前信件匣</span><i data-lucide="chevron-down" aria-hidden="true"></i>
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="wmWhere">
+                                <li><button type="button" class="dropdown-item active" data-scope="" aria-current="true">目前信件匣</button></li>
+                                <li><button type="button" class="dropdown-item" data-scope="all">所有信件匣</button></li>
+                            </ul>
                         </div>
                     </div>
                     <div class="d-flex flex-wrap align-items-center gap-1 px-2 pb-2">
@@ -52,6 +64,23 @@
                         <label class="btn wm-only text-nowrap" for="wmAll">全部</label>
                         <input type="radio" class="btn-check" name="only" id="wmUnread" value="unread" />
                         <label class="btn wm-only text-nowrap" for="wmUnread">未讀取</label>
+                        <input type="radio" class="btn-check" name="only" id="wmPicked" value="" tabindex="-1" aria-hidden="true" />
+                        <div class="dropdown">
+                            <button type="button" class="btn wm-only d-inline-flex align-items-center gap-1 text-nowrap" id="wmFilter" data-bs-toggle="dropdown" aria-expanded="false" aria-label="篩選">
+                                <i data-lucide="list-filter" aria-hidden="true"></i><span>篩選</span>
+                            </button>
+                            <ul class="dropdown-menu" aria-labelledby="wmFilter">
+                                <li><button type="button" class="dropdown-item d-flex align-items-center gap-2" data-only="flag"><i data-lucide="flag" aria-hidden="true"></i><span>有旗標</span></button></li>
+                                <li><button type="button" class="dropdown-item d-flex align-items-center gap-2" data-only="file"><i data-lucide="paperclip" aria-hidden="true"></i><span>有附件</span></button></li>
+                                <li><h2 class="dropdown-header">分類</h2></li>
+                                <li><button type="button" class="dropdown-item d-flex align-items-center gap-2" data-only="red"><span class="wm-tag" data-tag="red"></span><span>紅色類別</span></button></li>
+                                <li><button type="button" class="dropdown-item d-flex align-items-center gap-2" data-only="orange"><span class="wm-tag" data-tag="orange"></span><span>橘色類別</span></button></li>
+                                <li><button type="button" class="dropdown-item d-flex align-items-center gap-2" data-only="yellow"><span class="wm-tag" data-tag="yellow"></span><span>黃色類別</span></button></li>
+                                <li><button type="button" class="dropdown-item d-flex align-items-center gap-2" data-only="green"><span class="wm-tag" data-tag="green"></span><span>綠色類別</span></button></li>
+                                <li><button type="button" class="dropdown-item d-flex align-items-center gap-2" data-only="blue"><span class="wm-tag" data-tag="blue"></span><span>藍色類別</span></button></li>
+                                <li><button type="button" class="dropdown-item d-flex align-items-center gap-2" data-only="purple"><span class="wm-tag" data-tag="purple"></span><span>紫色類別</span></button></li>
+                            </ul>
+                        </div>
                         <div class="dropdown ms-auto">
                             <button type="button" class="btn btn-outline-secondary border-0 d-inline-flex align-items-center gap-1 text-nowrap" id="wmBy" data-bs-toggle="dropdown" aria-expanded="false" aria-label="照什麼排">
                                 <span>依日期</span><i data-lucide="chevron-down" aria-hidden="true"></i>
@@ -68,12 +97,14 @@
                 <div class="overflow-auto flex-fill" id="wmRows"></div>
             </section>
 
-            <section class="wm-pane wm-col wm-when-open col-md flex-grow-1 bg-body d-md-flex flex-column" id="wmRead" aria-label="信件">
+            <section class="wm-pane wm-col wm-when-open wm-when-mail col-md flex-grow-1 bg-body d-md-flex flex-column" id="wmRead" aria-label="信件">
                 <div class="wm-pane flex-fill flex-column" id="wmLetter">
                     <partial name="Partials/Index/_Letter" model="new Kunigo.Areas.Saas.Logic.WebMailLogic.Letter()" />
                 </div>
                 <div class="wm-pane flex-fill flex-column" id="wmWrite" hidden></div>
             </section>
+
+            <section class="wm-pane wm-col wm-when-set col-md flex-grow-1 bg-body flex-column" id="wmSettings" aria-label="WebMail 設定"></section>
         </div>
 
         <div class="wm-lost sp-warn position-absolute bottom-0 start-50 translate-middle-x mb-3 px-3 py-2 bg-body border rounded shadow-sm" id="wmSaid" role="alert" hidden></div>

@@ -28,8 +28,9 @@
 //     first 新增時先填好的值（例：種類一開始是潛在客戶）
 //     carry 很多筆可以一樣的欄位：對照時可以帶入，勾很多筆時可以一起改
 //     create 可以打字新增一項，make(text, form) 跟站台新增、回 Promise（value 是新的那一項的值，why 是新增不了的原因）
+//     word 查詢區的下拉列 items 給的每一項；沒寫 word 的輸入欄位，查詢區的下拉列資料裡含打的字的值；兩種都可以直接用打的字找，都是找「包含」
 //     resets 改了它要清掉的欄位；sets(value, options) 選了它就知道的別的欄位的值
-//   acts(row) 對這一筆的動作：key 動作的代號；name、icon；look 是按鈕的樣子，有寫的在面板最上面那一列，沒寫的是紅字、在最下面那一列；gone 是做了之後這一筆就不在清單上；stay 是做了之後面板不收起，照這一筆新的樣子重畫，最下面那一列寫做了什麼（例：重寄一封信）；
+//   acts(row) 對這一筆的動作：key 動作的代號；name、icon；look 是按鈕的樣子，有寫的在面板最上面那一列，沒寫的是紅字、在最下面那一列；gone 是做了之後這一筆就不在清單上；stay 是做了之後面板不收起，照這一筆新的樣子重畫，最下面那一列寫做了什麼（例：重寄一封信）；keep 是做之前先把表單裡改的存起來，不用另外按儲存；
 //     type：go 直接做；sure 再確認一次就做（warn 寫會發生什麼，不用打名稱）；ask 先確認（warn 寫會發生什麼，要打出名稱才能按）；undo 直接做、10 秒內可以復原；code 發一組只顯示一次的碼（可以選到期時間）
 window.StandardPage = (function () {
     // 查詢區第一列放幾個查詢項目，其他的收在「更多條件」
@@ -324,7 +325,7 @@ window.StandardPage = (function () {
         const Tip = (box, words) => {
             const lines = (Array.isArray(words) ? words : [words || '']).filter((one) => one !== '');
             box.querySelector(':scope > .sp-tip')?.remove();
-            box.classList.toggle('flex-wrap', lines.length > 0);
+            box.classList.toggle(box.classList.contains('sp-wide') ? 'flex-sm-wrap' : 'flex-wrap', lines.length > 0);
             if (lines.length > 0) box.insertAdjacentHTML('beforeend', '<div class="sp-tip"><div class="sp-cap">' + lines.map((one) => (Array.isArray(one) ? '<table><tbody>' + one.map((cells) => '<tr>' + cells.map((cell) => '<td>' + esc(cell) + '</td>').join('') + '</tr>').join('') + '</tbody></table>' : '<div>' + esc(one) + '</div>')).join('') + '</div></div>');
         };
 
@@ -433,15 +434,17 @@ window.StandardPage = (function () {
             return box;
         };
 
-        // 一組「名稱：控制項」。as 是 pick 用站台共用的下拉選單，many 是可以選好幾個，grants 是能用的功能，switch 是開關，secret 是不顯示的密碼，rows 是好幾列，area 是好幾行的輸入框，fixed 是只顯示的字，其他是一行的輸入框
+        // 一組「名稱：控制項」。as 是 pick 用站台共用的下拉選單（act、find 是打字那一列的字、打字格的提示字，search 是下拉本身就是輸入框），many 是可以選好幾個，grants 是能用的功能，switch 是開關，secret 是不顯示的密碼，rows 是好幾列，area 是好幾行的輸入框，fixed 是只顯示的字，其他是一行的輸入框
         // need 是必填，名稱後面有「*」；hold 是空著時寫的字；tip 是下面的說明
         const pair = (field, key, id, value, items, more) => {
-            // 只顯示的字、好幾行的輸入框：名稱對著第一行（sp-text、sp-area 讓那一行跟旁邊輸入框裡的字同高）
+            // 只顯示的字：名稱對著第一行（sp-text 讓那一行跟旁邊輸入框裡的字同高）；好幾行的輸入框：名稱一樣在左邊那一欄，對著框裡的第一行（sp-area）；佔滿整列的（sp-wide）窄螢幕名稱移到上面
+            const wide = field.wide && ['area', 'fixed'].includes(more.as);
+            const flow = wide ? ' flex-column flex-sm-row gap-1 gap-sm-2 align-items-stretch align-items-sm-start sp-wide' : ' gap-2';
             const tall = ['many', 'grants', 'rows', 'area'].includes(more.as) || more.as === 'fixed';
             const box = document.createElement('div');
-            box.className = 'col d-flex gap-2 sp-pair ' + (tall ? 'align-items-start' : 'align-items-center') + (more.as === 'fixed' ? ' sp-text' : more.as === 'area' ? ' sp-area' : '');
+            box.className = 'col d-flex sp-pair' + (wide ? flow : flow + (tall ? ' align-items-start' : ' align-items-center')) + (more.as === 'area' ? ' sp-area' : '') + (more.as === 'fixed' ? ' sp-text' : '');
             box.dataset.field = key;
-            box.innerHTML = '<label class="sp-name text-nowrap' + (tall && !['fixed', 'area'].includes(more.as) ? ' pt-1' : '') + '" for="' + id + '">' + esc(field.name) + (more.need ? '<span class="sp-need" aria-hidden="true">*</span>' : '') + '</label>';
+            box.innerHTML = '<label class="sp-name text-nowrap' + (tall && !['fixed', 'area'].includes(more.as) ? ' pt-1' : '') + (wide ? ' text-start text-sm-end' : '') + '" for="' + id + '">' + esc(field.name) + (more.need ? '<span class="sp-need" aria-hidden="true">*</span>' : '') + '</label>';
             if (more.as === 'fixed') {
                 box.insertAdjacentHTML('beforeend', '<span class="sp-fixed' + (field.mono && value ? ' font-monospace' : '') + (field.lines ? ' sp-lines' : '') + (more.warn ? ' sp-warn' : '') + '" id="' + id + '">' + (more.mark ? Mark(more.mark, esc(value)) : esc(value || '—')) + '</span>' +
                     (field.copy ? button('btn-sm btn-outline-secondary', 'copy', '複製', 'data-copy="' + id + '"') : ''));
@@ -456,6 +459,9 @@ window.StandardPage = (function () {
                 one.setAttribute('fid', id);
                 one.setAttribute('empty', more.hold);
                 one.toggleAttribute('create', Boolean(more.create));
+                if (more.act) one.setAttribute('act', more.act);
+                if (more.find) one.setAttribute('placeholder', more.find);
+                one.toggleAttribute('search', Boolean(more.search));
                 one.Fill(items);
                 one.value = value;
             }
@@ -489,7 +495,7 @@ window.StandardPage = (function () {
         // 一塊區域裡每一個控制項現在的值：好幾個值的是一串，開關是開或關，其他是字
         const read = (area) => [...area.querySelectorAll('[data-key]')].reduce((all, one) => ({ ...all, [one.dataset.key]: Array.isArray(one.value) || typeof one.value === 'boolean' ? one.value : String(one.value || '').trim() }), {});
 
-        // 現在的查詢條件：輸入框是包含打的字（數字的欄位只留數字），下拉選單是一樣
+        // 現在的查詢條件：輸入框、打關鍵字的下拉是包含打的字（數字的欄位只留數字），下拉選單是一樣
         const terms = () => ({
             has: Object.fromEntries(listed.filter((one) => !picked(one) && !none(view.query[one.key])).map((one) => [one.key, one.kind === 'count' ? view.query[one.key].replace(/\D/g, '') || view.query[one.key] : view.query[one.key]])),
             is: Object.fromEntries(listed.filter((one) => picked(one) && !none(view.query[vkey(one)])).map((one) => [vkey(one), view.query[vkey(one)]]))
@@ -527,15 +533,28 @@ window.StandardPage = (function () {
         async function Load(seek) {
             const seen = await Fetch(seek);
             Grid();
+            typedFind.forEach((one) => Near(one, data.rows));
             return seen;
         }
+        // 查詢區打字找的欄位（沒有固定幾個值、沒給 word 的選項）
+        const typedFind = listed.filter((one) => !picked(one) && !one.word);
+        // 查詢區的下拉第一項是「全部」；固定幾個值的、有 word 的列給的選項
+        const queryItems = (one) => [{ value: '', label: '全部' }, ...(picked(one) || one.word ? choices(one).filter((item) => item.value !== '') : [])];
+        // 打字找的欄位：清單列這幾筆資料在這一欄的值，同一個值只列一次；選著的值留著
+        function Near(one, rows) {
+            const box = root.querySelector('#query [data-key="' + qkey(one) + '"]');
+            if (!box) return;
+            const now = box.value;
+            box.Fill([{ value: '', label: '全部' }, ...[...new Set([...rows.map((row) => String(row[one.key] ?? '').trim()), now].filter((text) => text !== ''))].map((text) => ({ value: text, label: text }))]);
+        }
+
         // 下拉選單要列的東西：打開頁面時要一次，每存一次再要一次（名稱、選項可能變了）；查詢區的下拉選單跟著重列，選著的留著
         async function Refresh() {
             options = (await offer()) || options;
-            listed.filter(picked).forEach((one) => {
-                const box = root.querySelector('#query [data-key="' + vkey(one) + '"]');
-                box.Fill([{ value: '', label: '全部' }, ...choices(one).filter((item) => item.value !== '')]);
-                box.value = view.query[vkey(one)] || '';
+            listed.filter((one) => picked(one) || one.word).forEach((one) => {
+                const box = root.querySelector('#query [data-key="' + qkey(one) + '"]');
+                box.Fill(queryItems(one));
+                box.value = view.query[qkey(one)] || '';
             });
         }
 
@@ -585,10 +604,11 @@ window.StandardPage = (function () {
             len.value = String(view.len);
             document.getElementById('lenBox').append(len);
 
-            // 查詢項目就是資料表的欄位，照同一個順序：第一列的先顯示，其他的收在「更多條件」；下拉選單第一項是「全部」
+            // 查詢項目就是資料表的欄位，照同一個順序：第一列的先顯示，其他的收在「更多條件」，都是下拉選單：打字格一直都在，第一項是「全部」
+            // 固定幾個值的選一個；其他的多一列「找「打的字」」
             listed.forEach((one, at) => {
-                const items = picked(one) ? [{ value: '', label: '全部' }, ...choices(one).filter((item) => item.value !== '')] : [];
-                document.getElementById(at < ROW ? 'qMain' : 'qMore').append(pair(one, qkey(one), 'q-' + one.key, '', items, { hold: picked(one) ? '全部' : '', as: picked(one) ? 'pick' : '' }));
+                const more = { hold: '全部', as: 'pick', search: true, find: '搜尋' + one.name, create: !picked(one), act: picked(one) ? '' : '找「{}」' };
+                document.getElementById(at < ROW ? 'qMain' : 'qMore').append(pair(one, qkey(one), 'q-' + one.key, '', queryItems(one), more));
             });
             More();
             document.getElementById('moreBtn').hidden = listed.length <= ROW;
@@ -944,26 +964,44 @@ window.StandardPage = (function () {
                     '</ul></nav></div>';
             // 查詢項目和公版的查詢區一樣是「名稱：輸入框」
             const query = box.querySelector('.sp-log-query');
-            [{ key: 'who', name: '操作的人' }, { key: 'name', name: '哪一筆' }].forEach((one) => query.append(pair(one, one.key, 'log-' + one.key, '', [], {})));
+            [{ key: 'who', name: '操作的人' }, { key: 'name', name: '哪一筆' }].forEach((one) => query.append(pair(one, one.key, 'log-' + one.key, '', [{ value: '', label: '全部' }],
+                { hold: '全部', as: 'pick', search: true, find: '搜尋' + one.name, create: true, act: '找「{}」' })));
+            // 下拉列這幾筆紀錄在這一格的值，同一個值只列一次；選著的值留著
+            const near = (key, rows) => {
+                const pick = query.querySelector('[data-key="' + key + '"]');
+                pick.Fill([{ value: '', label: '全部' }, ...[...new Set([...rows.map((row) => String(row[key] ?? '').trim()), pick.value].filter((text) => text !== ''))].map((text) => ({ value: text, label: text }))]);
+            };
             let at = 0;
             let timer = 0;
             // 照現在的條件拿第 at 頁，畫出來
             const draw = async () => {
                 const got = (await call(urls.log, { kind: page.kind, ...read(query), skip: at * LOG_PAGE, take: LOG_PAGE })) || { rows: [], total: 0 };
+                ['who', 'name'].forEach((key) => near(key, got.rows));
                 box.querySelector('ul.list-unstyled').innerHTML = LogLines(got.rows, true);
                 box.querySelector('.sp-groups').scrollTop = 0;
                 box.querySelector('.sp-log-tally').textContent = got.total === 0 ? '共 0 筆' : '第 ' + (at * LOG_PAGE + 1) + ' 到 ' + (at * LOG_PAGE + got.rows.length) + ' 筆，共 ' + got.total + ' 筆';
                 box.querySelector('[data-go="-1"]').disabled = at === 0;
                 box.querySelector('[data-go="1"]').disabled = (at + 1) * LOG_PAGE >= got.total;
             };
-            // 條件一改就從第一頁查；輸入框停下來 300 毫秒才查，注音還在選字時不查
+            // 條件一選就從第一頁查；打字時停下來 300 毫秒，下拉換成含打的字的紀錄裡的值，注音還在選字時不換
             const typing = (event) => {
-                if (event.isComposing) return;
+                if (!event.target.matches('.cbf-trigger') || event.isComposing) return;
+                const key = event.target.closest('[data-key]').dataset.key;
+                const text = event.target.value.trim();
                 clearTimeout(timer);
-                timer = setTimeout(() => { at = 0; draw(); }, 300);
+                timer = setTimeout(async () => {
+                    if (text === '') return;
+                    const got = await call(urls.log, { kind: page.kind, [key]: text, skip: 0, take: NEAR });
+                    if (got) near(key, got.rows);
+                }, 300);
             };
             query.addEventListener('input', typing);
             query.addEventListener('compositionend', typing);
+            query.addEventListener('change', (event) => {
+                if (!event.target.closest('combo-field')) return;
+                at = 0;
+                draw();
+            });
             box.addEventListener('click', (event) => {
                 const go = event.target.closest('[data-go]');
                 if (go) { at += Number(go.dataset.go); draw(); }
@@ -1240,8 +1278,14 @@ window.StandardPage = (function () {
                 ask.classList.toggle('d-flex', on);
                 if (!on) ask.replaceChildren();
             };
-            // 對這一筆做一件事：做不成，原因寫在那顆按鈕所在的那一列
+            // 對這一筆做一件事（keep 的先存表單）：做不成，原因寫在那顆按鈕所在的那一列
             const run = async (act, more) => {
+                const typed = read(form);
+                if (act.keep && JSON.stringify(typed) !== sheet.start) {
+                    const kept = (await call(urls.save, { kind: page.kind, rows: [{ id: row.id, ...Object.fromEntries(stored.map((one) => [vkey(one), typed[vkey(one)]])) }] })) || lost;
+                    if (kept.kind !== 'success') { turn(false, atFoot(act)); flag(kept.message, 'sp-warn', null, atFoot(act)); return null; }
+                    sheet.start = JSON.stringify(typed);
+                }
                 const answer = (await call(urls.act, { kind: page.kind, id: String(row.id), action: act.key, ...more })) || lost;
                 if (answer.kind !== 'success') { turn(false, atFoot(act)); flag(answer.message, 'sp-warn', null, atFoot(act)); return null; }
                 return answer;
@@ -1338,32 +1382,38 @@ window.StandardPage = (function () {
                     form.querySelector('#f-' + missing[0].key)?.focus();
                     return;
                 }
-                const send = (rows) => call(urls.save, { kind: page.kind, rows }).then((answer) => answer || lost);
-                // 改很多筆：有填的欄位才改，一次存進勾的每一筆；存完可以復原
-                if (many) {
-                    const touched = (one) => (one.kind === 'grants' ? form.querySelector('[data-touch="' + vkey(one) + '"]').checked : !none(typed[vkey(one)]));
-                    const filled = stored.filter(touched);
-                    // 只填了不存的欄位（例：只選了部門）：它只用來挑別的欄位
-                    const helpers = typedIn.filter((one) => one.store === false && touched(one));
-                    if (filled.length === 0) { flag('還沒有填要改的欄位' + (helpers.length > 0 ? '（' + helpers.map((one) => one.name).join('、') + '只用來挑選，要再選下一格）' : ''), 'sp-warn'); return; }
-                    const values = Object.fromEntries(filled.map((one) => [vkey(one), typed[vkey(one)]]));
-                    const before = many.map((one) => ({ id: one.id, ...Object.fromEntries(filled.map((field) => [vkey(field), raw(field, one)])) }));
-                    const answer = await send(many.map((one) => ({ id: one.id, ...values })));
+                // 送給站台：回應回來之前儲存鈕轉圈，再按不送
+                window.Sending(form, true, event.submitter);
+                try {
+                    const send = (rows) => call(urls.save, { kind: page.kind, rows }).then((answer) => answer || lost);
+                    // 改很多筆：有填的欄位才改，一次存進勾的每一筆；存完可以復原
+                    if (many) {
+                        const touched = (one) => (one.kind === 'grants' ? form.querySelector('[data-touch="' + vkey(one) + '"]').checked : !none(typed[vkey(one)]));
+                        const filled = stored.filter(touched);
+                        // 只填了不存的欄位（例：只選了部門）：它只用來挑別的欄位
+                        const helpers = typedIn.filter((one) => one.store === false && touched(one));
+                        if (filled.length === 0) { flag('還沒有填要改的欄位' + (helpers.length > 0 ? '（' + helpers.map((one) => one.name).join('、') + '只用來挑選，要再選下一格）' : ''), 'sp-warn'); return; }
+                        const values = Object.fromEntries(filled.map((one) => [vkey(one), typed[vkey(one)]]));
+                        const before = many.map((one) => ({ id: one.id, ...Object.fromEntries(filled.map((field) => [vkey(field), raw(field, one)])) }));
+                        const answer = await send(many.map((one) => ({ id: one.id, ...values })));
+                        if (answer.kind !== 'success') { flag(answer.message, 'sp-warn'); return; }
+                        view.picked.clear();
+                        Shut(true);
+                        await Done(0, '已修改 ' + many.length + ' 筆', async () => {
+                            const back = await send(before);
+                            if (back.kind !== 'success') { Note(back.message, null, 'sp-warn'); return; }
+                            await Done(0, '已復原 ' + many.length + ' 筆');
+                        });
+                        return;
+                    }
+                    if (row && JSON.stringify(typed) === sheet.start) { Shut(true); Note('沒有改動 ' + title); Back(row.id); return; }
+                    const answer = await send([{ id: row ? row.id : 0, ...Object.fromEntries(stored.map((one) => [vkey(one), typed[vkey(one)]])) }]);
                     if (answer.kind !== 'success') { flag(answer.message, 'sp-warn'); return; }
-                    view.picked.clear();
                     Shut(true);
-                    await Done(0, '已修改 ' + many.length + ' 筆', async () => {
-                        const back = await send(before);
-                        if (back.kind !== 'success') { Note(back.message, null, 'sp-warn'); return; }
-                        await Done(0, '已復原 ' + many.length + ' 筆');
-                    });
-                    return;
+                    await Done(answer.id, (row ? '已儲存 ' : '已新增 ') + (answer.name || typed[page.name] || title));
+                } finally {
+                    window.Sending(form, false);
                 }
-                if (row && JSON.stringify(typed) === sheet.start) { Shut(true); Note('沒有改動 ' + title); Back(row.id); return; }
-                const answer = await send([{ id: row ? row.id : 0, ...Object.fromEntries(stored.map((one) => [vkey(one), typed[vkey(one)]])) }]);
-                if (answer.kind !== 'success') { flag(answer.message, 'sp-warn'); return; }
-                Shut(true);
-                await Done(answer.id, (row ? '已儲存 ' : '已新增 ') + (answer.name || typed[page.name] || title));
             });
             // 這一頁自己才有的事（例：用填的權杖跟站台要下拉選單的選項）
             // hint 換掉一組名稱旁邊的說明（例：選項讀不到的原因）
@@ -1414,19 +1464,21 @@ window.StandardPage = (function () {
         }
 
         // ── 操作 ──────────────────────────────────────────────
-        // 查詢項目一改就查：下拉選單選了就查；輸入框停下來 300 毫秒才查，注音還在選字時不查；按 Enter 馬上查
+        // 查詢項目選了就查（在下面的 change）；打字找的欄位打字時停下來 300 毫秒，下拉換成資料裡含打的字的值，注音還在選字時不換
         const typing = (event) => {
-            if (!event.target.matches('#query .sp-pair > input') || event.isComposing) return;
+            if (!event.target.matches('#query .cbf-trigger') || event.isComposing) return;
+            const one = typedFind.find((each) => qkey(each) === event.target.closest('[data-key]').dataset.key);
+            if (!one) return;
+            const text = event.target.value.trim();
             clearTimeout(queryTimer);
-            queryTimer = setTimeout(Query, 300);
+            queryTimer = setTimeout(async () => {
+                if (text === '') return;
+                const got = await call(urls.list, { kind: page.kind, start: 0, length: NEAR, has: { [one.key]: one.kind === 'count' ? text.replace(/\D/g, '') || text : text }, is: {} });
+                if (got) Near(one, got.rows);
+            }, 300);
         };
         root.addEventListener('input', typing);
         root.addEventListener('compositionend', typing);
-        root.addEventListener('keydown', (event) => {
-            if (event.key !== 'Enter' || event.isComposing || !event.target.matches('#query .sp-pair > input')) return;
-            event.preventDefault();
-            Query();
-        });
         root.addEventListener('submit', (event) => { if (event.target.id === 'query') event.preventDefault(); });
 
         root.addEventListener('click', (event) => {

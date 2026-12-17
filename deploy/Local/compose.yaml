@@ -47,6 +47,7 @@ services:
       ConnectionStrings__Mail: Host=postgres;Port=5432;Database=mail;Username=kunigo;Password=${KUNIGO_PASSWORD};Application Name=web;Maximum Pool Size=2
       ConnectionStrings__Edge: Host=postgres;Port=5432;Database=edge;Username=kunigo;Password=${KUNIGO_PASSWORD};Application Name=web;Maximum Pool Size=2
       ConnectionStrings__Service: Host=postgres;Port=5432;Database=service;Username=kunigo;Password=${KUNIGO_PASSWORD};Application Name=web;Maximum Pool Size=2
+      ConnectionStrings__Vault: Host=postgres;Port=5432;Database=vault;Username=kunigo;Password=${KUNIGO_PASSWORD};Application Name=web;Maximum Pool Size=2
       # 網址各段由這把金鑰推出來，每個部署自己一把
       Route__Secret: ${ROUTE_SECRET:?在 .env 設 ROUTE_SECRET}
     ports:

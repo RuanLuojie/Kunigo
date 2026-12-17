@@ -47,6 +47,7 @@ public static class ServiceExtensions
         services.AddScoped<PmStore>();
         services.AddScoped<DesignStore>();
         services.AddScoped<MailStore>();
+        services.AddScoped<MessengerStore>();
         services.AddScoped<OrgStore>();
         services.AddScoped<ChangeStore>();
         services.AddScoped<TicketStore>();
@@ -76,6 +77,7 @@ public static class ServiceExtensions
         services.AddScoped<DesignLogic>();
         services.AddScoped<MailLogic>();
         services.AddScoped<WebMailLogic>();
+        services.AddScoped<MessengerLogic>();
         services.AddScoped<OrgLogic>();
         services.AddScoped<TicketLogic>();
 
@@ -99,6 +101,7 @@ public static class ServiceExtensions
         services.AddScoped<DesignService>();
         services.AddScoped<MailService>();
         services.AddScoped<WebMailService>();
+        services.AddScoped<MessengerService>();
         services.AddScoped<OrgService>();
         services.AddScoped<TicketService>();
         services.AddScoped<AuditService>();
@@ -113,7 +116,7 @@ public static class ServiceExtensions
         return services;
     }
 
-    /// <summary> DI注入管理 資料庫連線：登入（access）、人員（person）、事件（event）、向量（vector），和監控台的設定寫的寄信（mail）、edge、service，每一次開連線都寫入登入的人（AccountConnection） </summary>
+    /// <summary> DI注入管理 資料庫連線：登入（access）、人員（person）、事件（event）、向量（vector），和監控台的設定寫的寄信（mail）、edge、service，通訊的保險箱（vault）和即時更新的監聽，每一次開連線都寫入登入的人（AccountConnection） </summary>
     public static IServiceCollection DatabaseModule(this IServiceCollection services, IConfiguration configuration)
     {
         // 開連線時要知道這一次請求是誰登入
@@ -141,6 +144,15 @@ public static class ServiceExtensions
 
         services.AddDbContext<Models.Service.ServiceDbContext>((provider, options) =>
             options.UseNpgsql(configuration.GetConnectionString("Service")).AddInterceptors(provider.GetRequiredService<AccountConnection>()));
+
+        // 通訊的鑰匙：每位人員的保險箱（vault），站台只存加密後的內容，解開在主人的瀏覽器做
+        services.AddDbContext<Models.Vault.VaultDbContext>((provider, options) =>
+            options.UseNpgsql(configuration.GetConnectionString("Vault")).AddInterceptors(provider.GetRequiredService<AccountConnection>()));
+
+        // 通訊的即時更新：監聽 service 庫的 message_changed，用獨立一條不進連線池的連線；全站一份，推給開著通訊的每一位
+        services.AddSingleton(new MessengerListener.ListenSettings { ListenConnectionString = new NpgsqlConnectionStringBuilder(configuration.GetConnectionString("Service")) { Pooling = false, KeepAlive = 30 }.ConnectionString });
+        services.AddSingleton<MessengerListener>();
+        services.AddHostedService(provider => provider.GetRequiredService<MessengerListener>());
 
         return services;
     }

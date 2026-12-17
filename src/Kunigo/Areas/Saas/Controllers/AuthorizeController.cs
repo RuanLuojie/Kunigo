@@ -79,11 +79,11 @@ public class AuthorizeController(AuthorizeService sev) : BaseController
             .First();
     }
 
-    /// <summary>登出：結束這一張票，清掉票根，回登入頁</summary>
+    /// <summary>登出：結束這台瀏覽器拿著的票（放行過的或還在等核准的），清掉票根，回登入頁</summary>
     [HttpPost]
     public IActionResult Logout()
     {
-        sev.LoadLoggedOut(User.EmployeeNo(), User.Ticket());
+        sev.LoadLoggedOut(Request.Cookies[TicketLogic.CookieName], Address);
         Response.Cookies.Delete(TicketLogic.CookieName, new CookieOptions { HttpOnly = true, Secure = true, SameSite = SameSiteMode.Strict, Path = "/" });
 
         return RedirectToAction(nameof(Index));

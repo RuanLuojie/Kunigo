@@ -1,0 +1,33 @@
+@model Kunigo.Areas.Saas.Logic.MessengerLogic.RoomList
+@* 對話框裡的每一列，搜尋的字標出來：
+   新訊息（kind 是 people）：每個同事一列，頭像、名字、勾選的方塊，點整列就是勾；data-peer 是帳號編號、data-name 是名字；到上限時還沒勾的不能勾。
+   轉發（kind 是 targets）：每個同事和每個群組一列，data-room 是對話的代號，點了就傳過去。 *@
+@foreach (var one in Model.rows)
+{
+    if (Model.kind == "people")
+    {
+        <label class="ms-pick">
+            <span class="square-row rounded-circle bg-body-tertiary text-body-secondary fw-semibold d-flex align-items-center justify-content-center flex-shrink-0" aria-hidden="true">@one.letter</span>
+            <span class="flex-fill ms-cell">@foreach (var part in one.parts) { if (part.hit) { <mark>@part.text</mark> } else { @part.text } }</span>
+            <input type="checkbox" class="form-check-input m-0 flex-shrink-0" data-peer="@one.peer" data-name="@one.name" checked="@one.picked" disabled="@one.off" />
+        </label>
+    }
+    else
+    {
+        <button type="button" class="ms-pick" data-room="@one.key" data-name="@one.name@one.tail">
+            @if (one.group)
+            {
+                <span class="square-row rounded-circle bg-body-tertiary text-body-secondary d-flex align-items-center justify-content-center flex-shrink-0" aria-hidden="true"><i data-lucide="users" aria-hidden="true"></i></span>
+            }
+            else
+            {
+                <span class="square-row rounded-circle bg-body-tertiary text-body-secondary fw-semibold d-flex align-items-center justify-content-center flex-shrink-0" aria-hidden="true">@one.letter</span>
+            }
+            <span class="flex-fill ms-cell">@foreach (var part in one.parts) { if (part.hit) { <mark>@part.text</mark> } else { @part.text } }@one.tail</span>
+        </button>
+    }
+}
+@if (Model.rows.Count == 0)
+{
+    <div class="px-2 py-4 text-center sp-cap">@Model.blank</div>
+}

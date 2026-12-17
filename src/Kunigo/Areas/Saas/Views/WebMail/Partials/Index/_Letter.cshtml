@@ -1,8 +1,9 @@
 @model Kunigo.Areas.Saas.Logic.WebMailLogic.Letter
 @* WebMail 右邊看一封信，排法照 Outlook：最上面一列左邊是「回覆」「全部回覆」「轉寄」，右邊是旗標、刪除、「⋯」三顆圖示；
-   底下左邊是人的圖示，右邊：寄件者（同一行最右邊是時間）、收件者、副本（有才有這一行）、密件副本（自己寄的信、有才有這一行）、主旨（寄出的信在主旨下面寫狀態）、這封信的分類；再一列附件（_Files）；再底下是內文。
+   底下左邊是人的圖示，右邊：寄件者（同一行最右邊是時間）、收件者、副本（有才有這一行）、密件副本（自己寄的信、有才有這一行）、主旨（寄出的信在主旨下面寫狀態）、這封信的分類；再一列附件（_Files）；再底下是內文：有 html 版的照信的格式顯示（<rich-view>，信裡的程式不跑、連結在新分頁打開），只有純文字的照原本的換行顯示。
    還沒選信時只有一句話。「回覆」「全部回覆」收到的信才有；這三顆屬於表單 wmNew，value 是這一封的編號。
-   右邊三顆和選單裡的每一項：data-do 是要做的事（mark 記一筆、move 搬到一個信件匣），其他 data- 是要送的值；data-then="leave" 是做完這封信就不在右邊了。
+   右邊三顆和選單裡的每一項：data-do 是要做的事（mark 記一筆、move 搬到一個信件匣），其他 data- 是要送的值；data-then="leave" 是做完這封信就不在右邊了，沒有的做完重新畫這一封（不記看過了）。
+   「⋯」的第一項：已讀的信是「標成未讀取」、未讀的信是「標成已讀取」（收到的信才有）。收到的信多一項「用寄件者建立規則」（data-rule-from 是這一封的編號）：打開設定的「規則」，新增的表單填好這封信的寄件者。「移動到」的子資料夾往右縮一格（--wm-depth 是第幾層）。
    在刪除的郵件裡，刪除那一顆按了先出現「永久刪除，不能復原」。
    窄螢幕最上面那一列的按鈕只有圖示，最左邊多一顆「返回」：右邊收起來，回到清單。 *@
 <div class="m-auto p-3 sp-cap" hidden="@(!Model.none)">選一封信來看</div>
@@ -48,14 +49,15 @@
                     <i data-lucide="ellipsis" aria-hidden="true"></i>
                 </button>
                 <ul class="dropdown-menu dropdown-menu-end wm-menu">
-                    <li hidden="@(Model.type != "received")"><button type="button" class="dropdown-item" data-do="mark" data-id="@Model.id" data-what="unread" data-then="leave">標成未讀取</button></li>
+                    <li hidden="@(Model.type != "received")"><button type="button" class="dropdown-item" data-do="mark" data-id="@Model.id" data-what="@Model.seen">@Model.seen_text</button></li>
                     <li hidden="@Model.junk"><button type="button" class="dropdown-item" data-do="move" data-id="@Model.id" data-box="junk" data-then="leave">垃圾郵件</button></li>
                     <li hidden="@(!Model.junk)"><button type="button" class="dropdown-item" data-do="move" data-id="@Model.id" data-box="inbox" data-then="leave">不是垃圾郵件</button></li>
+                    <li hidden="@(Model.type != "received")"><button type="button" class="dropdown-item" data-rule-from="@Model.id">用寄件者建立規則</button></li>
                     <li><h2 class="dropdown-header">移動到</h2></li>
                     @foreach (var one in Model.moves)
                     {
                         <li>
-                            <button type="button" class="dropdown-item d-flex align-items-center gap-2" data-do="move" data-id="@Model.id" data-box="@one.code" data-then="leave">
+                            <button type="button" class="dropdown-item wm-folder d-flex align-items-center gap-2" style="--wm-depth: @one.depth" data-do="move" data-id="@Model.id" data-box="@one.code" data-then="leave">
                                 <i data-lucide="@one.icon" aria-hidden="true"></i><span class="text-truncate">@one.name</span>
                             </button>
                         </li>
@@ -99,5 +101,8 @@
         </div>
     </div>
 
-    <div class="p-3 wm-text">@Model.body</div>
+    <div class="p-3 wm-text" hidden="@(Model.html != string.Empty)">@Model.body</div>
+    <div class="p-3" hidden="@(Model.html == string.Empty)">
+        <rich-view html="@Model.html" label="內文"></rich-view>
+    </div>
 </div>

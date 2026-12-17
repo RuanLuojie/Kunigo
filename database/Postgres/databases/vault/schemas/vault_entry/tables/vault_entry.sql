@@ -17,11 +17,11 @@ CREATE TABLE vault_entry.vault_entry (
     updated_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
-COMMENT ON TABLE vault_entry.vault_entry IS 'One Password 密碼庫發生過的事：每一位人員各自一個密碼庫，只新增不改，一件事一列，以 type 分辨：key 建立密碼庫；stamp 保險箱的印章；item 加一組帳密；change 換掉一組的內容；remove 移掉一組；breach 查了一次外洩；seal 用新的公鑰重鎖指紋。每一組現在的內容、外洩次數、該不該換由 vw_vault 從這些列算。主人的瀏覽器用主密碼推出的金鑰加密、解密，主密碼與金鑰都不離開瀏覽器；每一步由瀏覽器用保險箱的印章簽這一張的 Token，n8n 用印鑑樣本驗。';
+COMMENT ON TABLE vault_entry.vault_entry IS 'One Password 密碼庫發生過的事：每一位人員各自一個密碼庫，只新增不改，一件事一列，以 type 分辨：key 建立密碼庫；stamp 保險箱的印章；item 加一組帳密；change 換掉一組的內容；remove 移掉一組（把這一列刪掉就是復原）；breach 查了一次外洩；seal 用新的公鑰重鎖指紋。每一組現在的內容、外洩次數、該不該換由 vw_vault 從這些列算。主人的瀏覽器用主密碼推出的金鑰加密、解密，主密碼與金鑰都不離開瀏覽器；每一步由瀏覽器用保險箱的印章簽這一張的 Token，n8n 用印鑑樣本驗。';
 
 COMMENT ON COLUMN vault_entry.vault_entry.id IS '流水號；[item] 也是那一組的編號。';
 
-COMMENT ON COLUMN vault_entry.vault_entry.type IS 'key＝建立密碼庫（一人一列）；stamp＝保險箱的印章（一人一列）；item＝加一組；change＝換掉一組的內容；remove＝移掉一組；breach＝查了一次外洩；seal＝重鎖指紋。';
+COMMENT ON COLUMN vault_entry.vault_entry.type IS 'key＝建立密碼庫（一人一列）；stamp＝保險箱的印章（一人一列）；item＝加一組；change＝換掉一組的內容；remove＝移掉一組（把這一列刪掉就是復原）；breach＝查了一次外洩；seal＝重鎖指紋。';
 
 COMMENT ON COLUMN vault_entry.vault_entry.owner_no IS '密碼庫是誰的：人員的 AD。';
 
@@ -74,6 +74,8 @@ CREATE INDEX vault_entry_item_id ON vault_entry.vault_entry USING btree (item_id
 CREATE TRIGGER vault_entry_keep_created_at BEFORE UPDATE ON vault_entry.vault_entry FOR EACH ROW EXECUTE FUNCTION vault_entry.keep_created_at();
 
 CREATE TRIGGER vault_entry_moddatetime BEFORE UPDATE ON vault_entry.vault_entry FOR EACH ROW EXECUTE FUNCTION vault_entry.moddatetime('updated_at');
+
+CREATE TRIGGER vault_entry_only_undo BEFORE DELETE ON vault_entry.vault_entry FOR EACH ROW EXECUTE FUNCTION vault_entry.only_undo();
 
 COMMENT ON COLUMN vault_entry.vault_entry.account_id IS '看得到這一列的帳號編號（principal 的 id）；空的是每個人都看得到。';
 

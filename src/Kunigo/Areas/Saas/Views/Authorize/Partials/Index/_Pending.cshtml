@@ -10,7 +10,7 @@
         <img class="logo-pair flex-shrink-0 align-self-start" src="~/logo.svg" alt="" />
         <div class="overflow-hidden">
             <h1 class="fs-display mb-0">加入這台裝置</h1>
-            <p class="text-body-secondary mb-0">這台裝置還沒加入你的帳號</p>
+            <p class="text-body-secondary mb-0 text-truncate">@Model.email 還沒加入這台裝置</p>
         </div>
     </div>
 
@@ -28,4 +28,11 @@
         <i data-lucide="ticket"></i>
         <span>第一台裝置：輸入加入碼</span>
     </a>
+
+    <form class="mt-2" method="post" asp-action="Logout">
+        <button type="submit" class="btn btn-link w-100">
+            <i data-lucide="log-out"></i>
+            <span>用別的帳號登入</span>
+        </button>
+    </form>
 </div>

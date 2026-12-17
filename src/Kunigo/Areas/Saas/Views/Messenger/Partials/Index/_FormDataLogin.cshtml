@@ -1,0 +1,37 @@
+@* 新增、編輯一組帳密：欄位有 4 個，不放對話框，工具欄換成這份表單（窄螢幕一樣是整個工具欄）。
+   最上面一列是回帳密的按鈕和「新增帳密」或「編輯帳密」；名稱要填，網址、帳號、密碼選填，每一格名稱在左、輸入框佔滿右邊；
+   每一格下面那一行對齊輸入框、一直在，平常寫這一格拿來做什麼，錯了換成錯誤；
+   最下面左邊「刪除」（新增時還沒有可以刪的，不能按），右邊「取消」「儲存」。
+   按儲存時由 Messenger.js 在這台瀏覽器用保險箱的金鑰鎖好才送出去，站台只存鎖好的內容。 *@
+<form id="FormDataLogin" class="d-flex flex-column" autocomplete="off" novalidate hidden>
+    <div class="d-flex align-items-center gap-1 px-2 py-1 border-bottom flex-shrink-0">
+        <button type="button" class="btn square-control-md d-inline-flex align-items-center justify-content-center text-body-secondary flex-shrink-0" data-login-back="" aria-label="回帳密" title="回帳密" data-bs-toggle="tooltip"><i data-lucide="chevron-left" aria-hidden="true"></i></button>
+        <h3 class="fs-body fw-semibold m-0 flex-fill ms-cell" id="msLoginName">新增帳密</h3>
+    </div>
+    <div class="px-3 pt-3">
+        <div class="ms-pair">
+            <label for="msLoginTitle">名稱</label>
+            <input type="text" class="form-control" id="msLoginTitle" maxlength="100" aria-describedby="msLoginTitleSays" required />
+            <div class="sp-cap ms-pair-says d-flex align-items-center gap-1" role="status" id="msLoginTitleSays" data-hint="清單上看到的名字，要填"><span class="d-inline-flex" data-look="warn" hidden><i data-lucide="triangle-alert" class="sp-icon" aria-hidden="true"></i></span><span data-says>清單上看到的名字，要填</span></div>
+            <label for="msLoginUrl">網址</label>
+            <input type="text" class="form-control" id="msLoginUrl" maxlength="500" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="msLoginUrlSays" />
+            <div class="sp-cap ms-pair-says" id="msLoginUrlSays">按登入時打開這個網址</div>
+            <label for="msLoginUser">帳號</label>
+            <input type="text" class="form-control" id="msLoginUser" maxlength="200" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="msLoginUserSays" />
+            <div class="sp-cap ms-pair-says" id="msLoginUserSays">按複製帳號時複製這一格</div>
+            <label for="msLoginPass">密碼</label>
+            <div class="input-group flex-nowrap">
+                <input type="password" class="form-control font-monospace border-end-0" id="msLoginPass" maxlength="500" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="msLoginPassSays" />
+                <span class="input-group-text border-start-0 px-1">
+                    <button type="button" class="btn btn-sm square-control-sm d-inline-flex align-items-center justify-content-center text-body-tertiary" id="msLoginShow" aria-pressed="false" aria-label="顯示密碼" title="顯示密碼"><span class="d-inline-flex" data-look="show"><i data-lucide="eye" aria-hidden="true"></i></span><span class="d-inline-flex" data-look="hide" hidden><i data-lucide="eye-off" aria-hidden="true"></i></span></button>
+                </span>
+            </div>
+            <div class="sp-cap ms-pair-says" id="msLoginPassSays">只在這台瀏覽器加密，站台只存加密後的內容</div>
+        </div>
+    </div>
+    <div class="d-flex flex-nowrap gap-2 px-3 pb-3">
+        <button type="button" class="btn btn-outline-danger d-inline-flex align-items-center justify-content-center gap-1 me-auto" id="msLoginDrop"><span class="d-inline-flex" data-look="icon"><i data-lucide="trash-2" aria-hidden="true"></i></span><span class="spinner-border spinner-border-sm" data-look="busy" aria-hidden="true" hidden></span><span>刪除</span></button>
+        <button type="button" class="btn btn-outline-secondary d-inline-flex align-items-center justify-content-center gap-1" data-login-back=""><i data-lucide="x" aria-hidden="true"></i><span>取消</span></button>
+        <button type="submit" class="btn btn-primary d-inline-flex align-items-center justify-content-center gap-1" id="msLoginSave"><span class="d-inline-flex" data-look="icon"><i data-lucide="check" aria-hidden="true"></i></span><span class="spinner-border spinner-border-sm" data-look="busy" aria-hidden="true" hidden></span><span>儲存</span></button>
+    </div>
+</form>

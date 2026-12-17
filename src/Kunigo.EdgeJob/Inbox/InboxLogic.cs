@@ -4,14 +4,13 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using MimeKit;
-using MimeKit.Text;
 using Kunigo.EdgeJob.Connection;
 using Kunigo.EdgeJob.Core;
 
 namespace Kunigo.EdgeJob.Inbox;
 
 /// <summary>公司信箱收信：收信程式存在 Cloudflare（Workers KV）的每一封信拿回來，寫進收信人 WebMail 的收件匣，寫好才把 Cloudflare 上那一份刪掉</summary>
-public class InboxLogic(InboxStore store, ConnectionStore connections, CloudflareStore cloudflare, ILogger<InboxLogic> logger)
+public partial class InboxLogic(InboxStore store, ConnectionStore connections, CloudflareStore cloudflare, ILogger<InboxLogic> logger)
 {
     #region 拿信
 
@@ -90,35 +89,23 @@ public class InboxLogic(InboxStore store, ConnectionStore connections, Cloudflar
             using var stream = new MemoryStream(raw.content);
             var message = await MimeMessage.LoadAsync(stream, stoppingToken);
 
-            // 內文：有純文字版就用它；只有 HTML 版的，拿掉標籤、樣式、指令碼，段落和換行的標籤換成換行
-            var body = message.TextBody;
-            if (body is null && message.HtmlBody is { } html)
+            // 內文：純文字版照原樣（只有 html 版的，純文字版由 mail 庫照 html 算）；html 版裡用 cid: 指著的圖（夾在信裡的圖片）換成 data: 網址，看信時圖顯示在原來的位置
+            var pictures = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var part in message.BodyParts.OfType<MimePart>().Where(one => one.ContentType.MediaType.Equals("image", StringComparison.OrdinalIgnoreCase)))
             {
-                var text = new StringBuilder();
-                var tokenizer = new HtmlTokenizer(new StringReader(html)) { DecodeCharacterReferences = true };
-                var hidden = false;
-                while (tokenizer.ReadNextToken(out var token))
+                if (part is not { ContentId: { Length: > 0 } id, Content: { } content })
                 {
-                    if (token is HtmlTagToken tag)
-                    {
-                        if (tag.Id is HtmlTagId.Head or HtmlTagId.Title or HtmlTagId.Style or HtmlTagId.Script)
-                        {
-                            hidden = !tag.IsEndTag && !tag.IsEmptyElement;
-                        }
-                        else if (tag.Id is HtmlTagId.Br || (tag.IsEndTag && tag.Id is HtmlTagId.P or HtmlTagId.Div or HtmlTagId.TR or HtmlTagId.LI or HtmlTagId.Table
-                                     or HtmlTagId.BlockQuote or HtmlTagId.H1 or HtmlTagId.H2 or HtmlTagId.H3 or HtmlTagId.H4 or HtmlTagId.H5 or HtmlTagId.H6))
-                        {
-                            text.Append('\n');
-                        }
-                    }
-                    else if (token is HtmlDataToken data && token.Kind == HtmlTokenKind.Data && !hidden)
-                    {
-                        text.Append(Regex.Replace(data.Data, @"\s+", " "));
-                    }
+                    continue;
                 }
 
-                body = Regex.Replace(Regex.Replace(text.ToString(), @" *\n *", "\n"), @"\n{3,}", "\n\n").Trim();
+                using var picture = new MemoryStream();
+                await content.DecodeToAsync(picture, stoppingToken);
+                pictures.TryAdd(id, $"data:{part.ContentType.MimeType.ToLowerInvariant()};base64,{Convert.ToBase64String(picture.ToArray())}");
             }
+
+            var html = message.HtmlBody is { } page
+                ? Picture().Replace(page, link => pictures.GetValueOrDefault(Uri.UnescapeDataString(link.Groups[1].Value), link.Value))
+                : null;
 
             // 附件：一個檔一個；夾帶的另一封信存成 .eml
             var files = new JsonArray();
@@ -160,7 +147,8 @@ public class InboxLogic(InboxStore store, ConnectionStore connections, Cloudflar
                 cc = message.Cc.Mailboxes.Any() ? [.. message.Cc.Mailboxes.Select(one => string.IsNullOrWhiteSpace(one.Name) ? one.Address : $"{one.Name} <{one.Address}>")] : null,
                 reply_to = message.ReplyTo.Mailboxes.Any() ? [.. message.ReplyTo.Mailboxes.Select(one => one.Address)] : null,
                 subject = message.Subject ?? string.Empty,
-                body = (body ?? string.Empty).Replace("\r\n", "\n"),
+                body = (message.TextBody ?? string.Empty).Replace("\r\n", "\n"),
+                html = html,
                 files = files.ToJsonString(Json.Options),
             }]);
 
@@ -173,4 +161,8 @@ public class InboxLogic(InboxStore store, ConnectionStore connections, Cloudflar
     }
 
     #endregion
+
+    /// <summary>html 裡指著夾在信裡的圖的網址：cid: 接著圖的代號（到引號、空白、右括號、> 為止）</summary>
+    [GeneratedRegex(@"cid:([^""'\s>)]+)", RegexOptions.IgnoreCase)]
+    private static partial Regex Picture();
 }

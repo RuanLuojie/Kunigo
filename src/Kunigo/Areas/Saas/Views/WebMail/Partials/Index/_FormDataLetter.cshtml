@@ -1,11 +1,17 @@
 @model Kunigo.Areas.Saas.Logic.WebMailLogic.LetterForm
 @* WebMail 右邊寫信，排法照 Outlook：最上面一列左邊「寄出」「附加檔案」，旁邊寫存到草稿了沒，右邊「捨棄」；這一列下面寫寄不出去、加不上附件的原因；
    底下收件者、副本、密件副本、主旨各一行（行和行之間一條橫線，名稱和輸入框之間一條直線），有附件時再一列附件（wmFiles，裡面是 _Files），再底下整塊是內文。
-   這一份表單就是一份草稿，id 是它的編號；data-kept 有值是離開表單時要留著（打開已經有的草稿、打過字、加過附件），沒有值的離開就不留。
-   回覆、全部回覆、轉寄的：收件者、副本、主旨帶好，原信（一條線、寄件者、寄件日期、收件者、主旨、內文）接在內文下面。
+   這一份表單就是一份草稿，id 是它的編號；新開的（寫信、回覆、全部回覆、轉寄）還沒寫進資料庫，id 是空的，kind 是怎麼開的、source 是原信，第一次存（打字、加減附件、寄出）時站台才開這份草稿、回編號；
+   skip 是轉寄新開、還沒存過時移除的原信附件。data-kept 有值是離開表單時要存（打開已經有的草稿、打過字、加減過附件），沒有值的離開什麼都不寫。
+   回覆、全部回覆、轉寄的：收件者、副本、主旨帶好，原信（一條線、寄件者、寄件日期、收件者、副本、主旨、原信的內文）照原信的格式接在內文下面（<rich-view>，只能看）。
+   收件者、副本、密件副本打字時，底下的 wmSuggest 列出對得上的公司人員和往來過的信箱，名字和信箱都比。
+   內文是有格式的編輯框（<rich-field>，工具列在框上面），值是 html；新開的先空一行再接簽名。
    「返回」只在窄螢幕出現：右邊收起來，回到清單，草稿留在草稿匣。 *@
 <form id="FormDataLetter" method="post" asp-action="Send" autocomplete="off" class="wm-pane flex-fill d-flex flex-column" data-kept="@Model.kept">
     <input type="hidden" name="id" value="@Model.id" />
+    <input type="hidden" name="kind" value="@Model.kind" />
+    <input type="hidden" name="source" value="@Model.source" />
+    <input type="hidden" name="skip" value="" />
     <h1 class="visually-hidden">寫信</h1>
 
     <div class="p-2 border-bottom">
@@ -32,19 +38,19 @@
         <div class="wm-line d-flex align-items-start gap-2 px-3 border-bottom">
             <label class="wm-label align-self-stretch border-end" for="wm-to">收件者</label>
             <div class="wm-pane flex-fill">
-                <input type="text" class="form-control wm-field" name="to" id="wm-to" value="@Model.to" maxlength="4000" spellcheck="false" />
+                <input type="text" class="form-control wm-field" name="to" id="wm-to" role="combobox" aria-autocomplete="list" aria-controls="wmSuggest" aria-expanded="false" value="@Model.to" maxlength="4000" spellcheck="false" />
             </div>
         </div>
         <div class="wm-line d-flex align-items-start gap-2 px-3 border-bottom">
             <label class="wm-label align-self-stretch border-end" for="wm-cc">副本</label>
             <div class="wm-pane flex-fill">
-                <input type="text" class="form-control wm-field" name="cc" id="wm-cc" value="@Model.cc" maxlength="4000" spellcheck="false" />
+                <input type="text" class="form-control wm-field" name="cc" id="wm-cc" role="combobox" aria-autocomplete="list" aria-controls="wmSuggest" aria-expanded="false" value="@Model.cc" maxlength="4000" spellcheck="false" />
             </div>
         </div>
         <div class="wm-line d-flex align-items-start gap-2 px-3 border-bottom">
             <label class="wm-label align-self-stretch border-end" for="wm-bcc">密件副本</label>
             <div class="wm-pane flex-fill">
-                <input type="text" class="form-control wm-field" name="bcc" id="wm-bcc" value="@Model.bcc" maxlength="4000" spellcheck="false" />
+                <input type="text" class="form-control wm-field" name="bcc" id="wm-bcc" role="combobox" aria-autocomplete="list" aria-controls="wmSuggest" aria-expanded="false" value="@Model.bcc" maxlength="4000" spellcheck="false" />
             </div>
         </div>
         <div class="wm-line d-flex align-items-start gap-2 px-3 border-bottom">
@@ -57,10 +63,22 @@
             <partial name="Partials/Index/_Files" model="Model.files" />
         </div>
         <div class="flex-fill d-flex flex-column p-3 gap-3">
-            <textarea class="form-control wm-field wm-body @(new[] { "flex-fill", "" }[Convert.ToInt32(Model.quote_text != string.Empty)])" name="body" id="wm-body" rows="6" aria-label="內文">@Model.body</textarea>
-            <div hidden="@(Model.quote_text == string.Empty)">
-                <div class="wm-text" id="wmQuote">@Model.quote_text</div>
+            <rich-field class="wm-body @(new[] { "flex-fill", "" }[Convert.ToInt32(Model.quote_html != string.Empty)])" plain name="body" fid="wm-body" label="內文" value="@Model.body"></rich-field>
+            <div hidden="@(Model.quote_html == string.Empty)">
+                <rich-view id="wmQuote" html="@Model.quote_html" label="原信"></rich-view>
             </div>
         </div>
     </div>
+
+    <ul class="dropdown-menu wm-suggest" id="wmSuggest" role="listbox" aria-label="收件者的建議">
+        @foreach (var one in Model.people)
+        {
+            <li hidden>
+                <button type="button" class="dropdown-item wm-person" role="option" tabindex="-1" data-address="@one.address" data-find="@one.name @one.address">
+                    <span class="d-block text-truncate">@one.name</span>
+                    <span class="d-block text-truncate sp-cap" hidden="@(one.name == one.address)">@one.address</span>
+                </button>
+            </li>
+        }
+    </ul>
 </form>

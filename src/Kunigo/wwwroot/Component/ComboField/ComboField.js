@@ -2,7 +2,8 @@
 //
 // 觸發鈕顯示目前選的那一項，點開是一張貼著它的清單，一項一列，亮著的那一列就是 Enter 會選的。
 // 打字格在清單最上面，只在用得到時出現：能新增（create），或超過 10 項要找；打字時清單只留對得上的。
-// 能新增時，打的字和每一項都不一樣，打字格正下方多一列「新增「打的字」」。
+// 標記上有 search 時觸發鈕本身就是輸入框：打字時清單開在下面、只留對得上的，清單上面不放打字格。
+// 能新增時，打的字和每一項都不一樣，打字格正下方多一列「新增「打的字」」（字可以由 act 換）。
 // ↑ ↓ 在清單裡移動、Enter 選亮著的那一列、Esc 收起；點到、Tab 移到外面也收起。
 // 清單是 popover，畫在瀏覽器最上層，貼在觸發鈕下方；下方放不下、上方比較寬才往上開。
 // 畫面捲動、改大小時清單跟著觸發鈕走，不收起（手機點打字格跳出鍵盤時畫面會動，動了就收會打不了字）。
@@ -15,8 +16,10 @@
 //   label 是這個下拉的名字，讀螢幕的人聽到的是「名字：選的那一項」；fid 是觸發鈕的 id，給 <label for> 對。
 //   empty 是還沒選時觸發鈕上淡淡寫的字；沒給 value 就是還沒選。size="sm" 時觸發鈕是小一號的 form-select。
 //   create：有這個屬性才能打字新增一項；template 是新的一項值的樣子，{} 換成打的字，沒給就是打的字本身。
-//   placeholder 是打字格的提示字。
-//   option 的 data-hint 是那一項後面的小字，title 是滑鼠停上去的說明，data-icon 是前面的圖示。
+//   act 是打字格下面那一列的字，{} 換成打的字，沒給是「新增「{}」」；有給時那一列的圖示是放大鏡（例：查詢用的寫「找「{}」」）。
+//   search：觸發鈕換成輸入框（例：查詢區）；選了一項輸入框寫那一項，清空輸入框再離開是選回值是空的那一項；同時有 create 時，打了字沒選就離開，打的字就是值。
+//   placeholder 是打字格（或輸入框）的提示字；maxlength 是最多打幾個字，沒給是 40。
+//   option 的 data-hint 是那一項後面的小字，title 是滑鼠停上去的說明，data-icon 是前面的圖示，data-find 是名字以外也拿來比對打的字的字（例：人名）。
 //
 // 值：跟著送出的是藏起來的 input（name 照標記上的），value 屬性也一起寫，樣式表可以照它選。
 //     element.value 可讀可寫，使用者選了一項時發 change；element.name 是標記上的 name。
@@ -54,9 +57,10 @@ class ComboField extends HTMLElement {
     // 畫：觸發鈕、藏起來的 input、清單（打字格、新增那一列、每一項、找不到時的一行）
     Draw() {
         // 標記上給的每一項：值、名字、圖示、後面的小字、說明
-        const items = [...this.querySelectorAll('option')].map(one => ({ value: one.value, label: one.textContent.trim(), icon: one.dataset.icon || '', hint: one.dataset.hint || '', title: one.title || '' }));
+        const items = [...this.querySelectorAll('option')].map(one => ({ value: one.value, label: one.textContent.trim(), icon: one.dataset.icon || '', hint: one.dataset.hint || '', title: one.title || '', find: one.dataset.find || '' }));
         this.template = this.getAttribute('template') || '{}';
         this.creatable = this.hasAttribute('create');
+        this.typed = this.hasAttribute('search');
 
         this.innerHTML = `
             <div class="cbf">
@@ -70,12 +74,28 @@ class ComboField extends HTMLElement {
                 </div>
             </div>`;
 
+        // 觸發鈕換成輸入框：打的字就是找的字；前面一個放大鏡，後面不放下拉的箭頭
+        [this.typed].filter(Boolean).forEach(() => {
+            const field = document.createElement('input');
+            field.type = 'text';
+            field.className = 'form-control cbf-trigger';
+            field.autocomplete = 'off';
+            field.maxLength = Number(this.getAttribute('maxlength')) || 40;
+            field.setAttribute('role', 'combobox');
+            field.setAttribute('aria-autocomplete', 'list');
+            field.setAttribute('aria-expanded', 'false');
+            const wrap = document.createElement('label');
+            wrap.className = 'cbf-field';
+            wrap.innerHTML = this.querySelector('.cbf-new').innerHTML.replace(/<input[^>]*>/, '');
+            wrap.append(field);
+            this.querySelector('.cbf-trigger').replaceWith(wrap);
+        });
         this.trigger = this.querySelector('.cbf-trigger');
-        this.text = this.querySelector('.cbf-text');
+        this.text = this.querySelector('.cbf-text') || document.createElement('span');
         this.keep = this.querySelector('input[type="hidden"]');
         this.pop = this.querySelector('.cbf-pop');
         this.box = this.querySelector('.cbf-new');
-        this.type = this.querySelector('.cbf-type');
+        this.type = this.typed ? this.trigger : this.querySelector('.cbf-type');
         this.make = this.querySelector('.cbf-make');
         this.list = this.querySelector('.cbf-list');
         this.none = this.querySelector('.cbf-none');
@@ -87,6 +107,7 @@ class ComboField extends HTMLElement {
         this.text.dataset.empty = this.getAttribute('empty') || '';
         this.keep.name = this.name;
         this.type.placeholder = this.getAttribute('placeholder') || ['搜尋…', '搜尋或新增…'][Number(this.creatable)];
+        this.type.maxLength = Number(this.getAttribute('maxlength')) || 40;
         this.type.setAttribute('aria-label', '搜尋' + (this.getAttribute('label') || ''));
 
         this.Fill(items);
@@ -94,9 +115,13 @@ class ComboField extends HTMLElement {
         this.disabled = this.hasAttribute('disabled');
 
         // 打開、收起、選一列、打字、鍵盤
-        this.trigger.addEventListener('click', () => ({ true: () => this.Open(), false: () => this.Close() })[this.pop.hidden]());
+        this.trigger.addEventListener('click', () => ({ true: () => this.Open(), false: () => [this.typed].filter(typed => !typed).forEach(() => this.Close()) })[this.pop.hidden]());
         this.pop.addEventListener('mousedown', (event) => [event.target.closest('.cbf-item, .cbf-make')].filter(one => one).forEach(one => { event.preventDefault(); this.Pick(one); }));
-        this.type.addEventListener('input', () => this.Filter());
+        this.type.addEventListener('input', () => {
+            [this.pop.hidden].filter(Boolean).forEach(() => this.Open());
+            this.typing = true;
+            this.Filter();
+        });
         this.addEventListener('keydown', (event) => this.Key(event));
     }
 
@@ -119,6 +144,7 @@ class ComboField extends HTMLElement {
         const shown = this.items.filter(one => one.value === text).map(one => one.label)
             .concat([text.slice(parts[0].length, text.length - (parts[1] || '').length)])[0];
         this.text.textContent = shown;
+        [this.typed && !this.typing].filter(Boolean).forEach(() => { this.trigger.value = [shown, ''][Number(text === '')]; });
         this.trigger.setAttribute('aria-label', [this.getAttribute('label'), shown].filter(one => one).join('：'));
     }
 
@@ -136,10 +162,10 @@ class ComboField extends HTMLElement {
     }
 
     // 換掉整份清單：每一項 { value, label, hint, title, icon }，一項一列；選著的值不動，觸發鈕的字照新的清單重寫
-    // 打字格只在用得到時出現：能新增，或超過 10 項
+    // 打字格只在用得到時出現：能新增，或超過 10 項；觸發鈕是輸入框時不放
     Fill(items) {
         this.Ready();
-        this.items = items.map(one => ({ icon: '', hint: '', title: '', ...one }));
+        this.items = items.map(one => ({ icon: '', hint: '', title: '', find: '', ...one }));
         this.list.replaceChildren(...this.items.map((one, seat) => {
             const row = document.createElement('li');
             row.className = 'cbf-item';
@@ -158,14 +184,16 @@ class ComboField extends HTMLElement {
             return row;
         }));
         [this.items.some(one => one.icon)].filter(Boolean).forEach(() => window.lucide?.createIcons?.());
-        this.box.hidden = !(this.creatable || this.items.length > 10);
+        this.box.hidden = this.typed || !(this.creatable || this.items.length > 10);
         this.value = this.keep.value;
         [this.pop.hidden].filter(shut => !shut).forEach(() => this.Filter());
     }
 
     // 打開：清空打字格、清單全部列出；有打字格焦點就移過去，沒有就留在觸發鈕
     Open() {
-        this.type.value = '';
+        this.typing = false;
+        [this.typed].filter(typed => !typed).forEach(() => { this.type.value = ''; });
+        [this.typed].filter(Boolean).forEach(() => this.trigger.select());
         this.pop.hidden = false;
         this.pop.togglePopover(true);
         this.trigger.setAttribute('aria-expanded', 'true');
@@ -180,7 +208,7 @@ class ComboField extends HTMLElement {
         const seen = this.list.scrollTop;
         this.list.style.maxHeight = '';
         const rest = this.pop.offsetHeight - this.list.offsetHeight;
-        const tall = this.list.offsetHeight;
+        const tall = Math.ceil(this.list.getBoundingClientRect().height);
         const up = rest + tall > room.below && room.above > room.below;
         this.list.style.maxHeight = Math.max(Math.min(tall, [room.below, room.above][Number(up)] - rest), 0) + 'px';
         this.list.scrollTop = seen;
@@ -201,8 +229,16 @@ class ComboField extends HTMLElement {
         this.list.append(...rows);
     }
 
-    // 收起
+    // 收起：觸發鈕是輸入框時，打了字又清空就選回值是空的那一項；能新增（create）的，打了字沒選就離開，打的字就是新的一項；其他時候輸入框寫回選著的那一項
     Close() {
+        const typed = this.trigger.value.trim();
+        const next = [[this.template.replace('{}', typed), ''][Number(typed === '')]].filter(() => this.typed && this.typing && (typed === '' || this.creatable));
+        next.filter(one => one !== this.keep.value).forEach(one => {
+            this.value = one;
+            this.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+        this.typing = false;
+        this.value = this.keep.value;
         this.pop.hidden = true;
         this.pop.togglePopover(false);
         this.trigger.setAttribute('aria-expanded', 'false');
@@ -210,6 +246,7 @@ class ComboField extends HTMLElement {
 
     // 選一項：寫進值、發 change、收起、焦點回到觸發鈕
     Choose(text) {
+        this.typing = false;
         this.value = text;
         this.dispatchEvent(new Event('change', { bubbles: true }));
         this.Close();
@@ -228,17 +265,17 @@ class ComboField extends HTMLElement {
     }
 
     // 打字：只留名字對得上的；能新增、打的字和每一項都不一樣時多一列新增；一列都沒有就寫找不到
-    // 亮著的那一列：還沒打字是現在選的那一項；打了字是第一個對得上的，一個都對不上才是新增那一列
+    // 亮著的那一列：還沒打字是現在選的那一項；打了字是第一個對得上的，一個都對不上才是新增那一列；觸發鈕是輸入框時打了字先亮「找「打的字」」那一列
     Filter() {
-        const typed = this.type.value.trim();
+        const typed = [this.type.value.trim(), ''][Number(this.typed && !this.typing)];
         const word = typed.toLowerCase();
-        this.list.querySelectorAll('.cbf-item').forEach(one => { one.hidden = !this.items[one.dataset.seat].label.toLowerCase().includes(word); });
+        this.list.querySelectorAll('.cbf-item').forEach(one => { one.hidden = ![this.items[one.dataset.seat].label, this.items[one.dataset.seat].find].some(text => text.toLowerCase().includes(word)); });
         this.make.hidden = !(this.creatable && word !== '' && !this.items.some(one => one.label.toLowerCase() === word));
         this.make.querySelector('span').textContent = '新增「' + typed + '」';
         const rows = this.Shown().filter(one => one !== this.make);
         this.none.hidden = this.Shown().length > 0;
         this.none.textContent = ['找不到「' + typed + '」', '沒有選項'][Number(word === '')];
-        this.Light(rows.filter(one => word === '' && this.items[one.dataset.seat].value === this.value).concat(rows).concat(this.Shown())[0]);
+        this.Light([this.make].filter(one => this.typed && !one.hidden).concat(rows.filter(one => word === '' && this.items[one.dataset.seat].value === this.value)).concat(rows).concat(this.Shown())[0]);
         this.Place();
     }
 
@@ -260,7 +297,7 @@ class ComboField extends HTMLElement {
                 ArrowDown: () => this.Light(shown[Math.min(at + 1, shown.length - 1)]),
                 ArrowUp: () => this.Light(shown[Math.max(at - 1, 0)]),
                 Enter: () => [shown[at]].filter(one => one).forEach(one => this.Pick(one)),
-                Escape: () => { this.Close(); this.trigger.focus(); },
+                Escape: () => { this.typing = false; this.Close(); this.trigger.focus(); },
             },
             true: {
                 ArrowDown: () => this.Open(),

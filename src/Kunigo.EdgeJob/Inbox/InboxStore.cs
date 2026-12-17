@@ -36,7 +36,7 @@ public class InboxStore(EdgeDbContext db, [FromKeyedServices(Databases.Mail)] Np
     {
         foreach (var row in rows)
         {
-            using var command = mail.CreateCommand("SELECT mail.receive($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)");
+            using var command = mail.CreateCommand("SELECT mail.receive($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)");
             command.Parameters.Add(new() { Value = row.letter_id });
             command.Parameters.Add(new() { Value = row.owner_id });
             command.Parameters.Add(new() { Value = row.received_at, NpgsqlDbType = NpgsqlDbType.TimestampTz });
@@ -46,6 +46,7 @@ public class InboxStore(EdgeDbContext db, [FromKeyedServices(Databases.Mail)] Np
             command.Parameters.Add(new() { Value = (object?)row.reply_to ?? DBNull.Value, NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Text });
             command.Parameters.Add(new() { Value = row.subject });
             command.Parameters.Add(new() { Value = row.body });
+            command.Parameters.Add(new() { Value = (object?)row.html ?? DBNull.Value, NpgsqlDbType = NpgsqlDbType.Text });
             command.Parameters.Add(new() { Value = row.files, NpgsqlDbType = NpgsqlDbType.Jsonb });
             command.ExecuteNonQuery();
         }

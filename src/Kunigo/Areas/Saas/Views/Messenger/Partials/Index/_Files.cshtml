@@ -1,0 +1,75 @@
+@model Kunigo.Areas.Saas.Logic.MessengerLogic.Files
+@* 工具欄的文件：兩段（圖片、文件），每一段是名稱那一列（data-shelf 是那一段，按了看全部）和最新的三個；
+   點開一段（Model.shelf 有值）：最上面一列回去（data-shelf 空的），底下是那一段的全部，圖片一列兩張，文件一個一列寫檔名和大小。
+   點一個捲到那一則（data-jump 是編號）。 *@
+@if (Model.shelf == string.Empty)
+{
+    foreach (var shelf in Model.shelves)
+    {
+        <button type="button" class="ms-pick" data-shelf="@shelf.code" title="看全部的@(shelf.name)"><span class="flex-fill sp-cap">@shelf.name</span><i data-lucide="chevron-right" aria-hidden="true"></i></button>
+        if (shelf.rows.Count > 0)
+        {
+            <div class="px-2 pb-2">
+                <div class="row row-cols-3 g-2">
+                    @foreach (var one in shelf.rows)
+                    {
+                        <div class="col">
+                            <button type="button" class="ms-pick flex-column align-items-stretch gap-1 p-1" data-jump="@one.id" title="捲到這一則">
+                                <span class="ratio ratio-4x3">
+                                    @if (one.type == "photo")
+                                    {
+                                        <span class="rounded ms-thumb w-100 h-100" role="img" aria-label="@one.title" style="background-image:url('@Url.Action("Attachment", new { id = one.id })')"></span>
+                                    }
+                                    else
+                                    {
+                                        <span class="rounded bg-body-tertiary text-body-secondary d-flex align-items-center justify-content-center"><i data-lucide="file-text" aria-hidden="true"></i></span>
+                                    }
+                                </span>
+                                <span class="sp-cap ms-cell">@one.title</span>
+                            </button>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="px-2 pb-3 sp-cap">@shelf.blank</div>
+        }
+    }
+}
+else
+{
+    var shelf = Model.shelves.First();
+    <button type="button" class="ms-pick" data-shelf="" title="回文件"><i data-lucide="chevron-left" aria-hidden="true"></i><span class="flex-fill sp-cap">@shelf.name</span></button>
+    if (shelf.rows.Count == 0)
+    {
+        <div class="px-3 py-5 text-center sp-cap">@shelf.blank</div>
+    }
+    else if (shelf.code == "photo")
+    {
+        <div class="px-2 pb-2">
+            <div class="row row-cols-2 g-2">
+                @foreach (var one in shelf.rows)
+                {
+                    <div class="col">
+                        <button type="button" class="ms-pick flex-column align-items-stretch gap-1 p-1" data-jump="@one.id" title="捲到這一則">
+                            <span class="ratio ratio-4x3"><span class="rounded ms-thumb w-100 h-100" role="img" aria-label="@one.title" style="background-image:url('@Url.Action("Attachment", new { id = one.id })')"></span></span>
+                            <span class="sp-cap ms-cell">@one.title</span>
+                        </button>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+    else
+    {
+        foreach (var one in shelf.rows)
+        {
+            <button type="button" class="ms-pick" data-jump="@one.id" title="捲到這一則">
+                <i data-lucide="file-text" class="text-body-secondary flex-shrink-0" aria-hidden="true"></i>
+                <span class="flex-fill ms-fit"><span class="d-block ms-cell">@one.title</span><span class="d-block sp-cap ms-cell">@one.size</span></span>
+            </button>
+        }
+    }
+}

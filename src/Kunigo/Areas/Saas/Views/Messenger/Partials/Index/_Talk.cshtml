@@ -1,0 +1,119 @@
+@model Kunigo.Areas.Saas.Logic.MessengerLogic.Talk
+@* 中間的對話：名字那一列和每一則訊息（舊的在上、新的在下，只有這一塊捲）。
+   名字那一列：窄螢幕左邊是回清單，寬螢幕是頭像；群組名字後面小字寫幾個人；右邊是收起、展開工具欄（哪一顆看得到由 Messenger.js 照工具欄開著沒決定）。
+   msWho 的 data-room 是這個對話的代號，data-hint 是輸入框空的時候寫的字（不能再傳時寫原因），data-closed 是對方的帳號刪除、停用了不能再傳，data-mark 是對話的版本。
+   每一則：data-msg 是編號，data-type 是種類，data-mine 是不是自己傳的，data-text 是複製、修改用的字。
+   右上角一排是回覆、轉發、「⋯」；「⋯」的選單照種類和是不是自己傳的列出能做的事（data-act 是要做的事）。 *@
+<div class="ms-head d-flex align-items-center gap-2 px-3 py-2 border-bottom flex-shrink-0">
+    <div class="d-md-none"><button type="button" class="btn square-control-md d-inline-flex align-items-center justify-content-center text-body-secondary flex-shrink-0" id="msBack" aria-label="回清單" title="回清單" data-bs-toggle="tooltip"><i data-lucide="arrow-left" aria-hidden="true"></i></button></div>
+    <span class="d-none d-md-flex">
+        @if (Model.room.group)
+        {
+            <span class="square-row rounded-circle bg-body-tertiary text-body-secondary d-flex align-items-center justify-content-center flex-shrink-0" aria-hidden="true"><i data-lucide="users" aria-hidden="true"></i></span>
+        }
+        else
+        {
+            <span class="square-row rounded-circle bg-body-tertiary text-body-secondary fw-semibold d-flex align-items-center justify-content-center flex-shrink-0" aria-hidden="true">@Model.room.letter</span>
+        }
+    </span>
+    <div class="flex-fill ms-fit d-flex align-items-baseline gap-2">
+        <h2 class="fs-body m-0 ms-cell" id="msWho" data-room="@Model.room.key" data-hint="@Model.hint" data-closed="@(Model.closed ? "true" : "false")" data-mark="@Model.mark" data-found="@(Model.found ? "true" : "false")">@Model.room.name@Model.room.tail</h2>
+        <span class="sp-cap text-nowrap" id="msSize">@Model.room.size</span>
+    </div>
+    <div class="d-flex flex-shrink-0" id="msGears">
+        <button type="button" class="btn square-control-md d-none align-items-center justify-content-center text-body-secondary flex-shrink-0" id="msPanelClose" aria-expanded="true" aria-controls="msTool" aria-label="收起工具欄" title="收起工具欄" data-bs-toggle="tooltip"><i data-lucide="panel-right-close" aria-hidden="true"></i></button>
+        <button type="button" class="btn square-control-md d-none align-items-center justify-content-center text-body-secondary flex-shrink-0" id="msPanelOpen" aria-expanded="false" aria-controls="msTool" aria-label="展開工具欄" title="展開工具欄" data-bs-toggle="tooltip"><i data-lucide="panel-right-open" aria-hidden="true"></i></button>
+    </div>
+</div>
+
+<div class="flex-fill overflow-auto ms-pane py-2" id="msScroll">
+    @foreach (var one in Model.rows)
+    {
+        var wide = Math.Max(1, one.width);
+        var tall = Math.Max(1, one.height);
+        var link = Url.Action("Attachment", new { id = one.id });
+        <div class="ms-msg position-relative d-flex gap-3 px-3 py-2" data-msg="@one.id" data-type="@one.type" data-mine="@(one.mine ? "true" : "false")" data-text="@(one.type == "text" ? one.text : string.Empty)" data-word="@one.word" data-who="@one.who">
+            <span class="square-row rounded-circle bg-body-tertiary text-body-secondary fw-semibold d-flex align-items-center justify-content-center flex-shrink-0" aria-hidden="true">@one.letter</span>
+            <div class="flex-fill ms-fit">
+                @if (one.replied)
+                {
+                    <div class="sp-cap ms-cell"><i data-lucide="corner-up-right" aria-hidden="true"></i> <span class="fw-semibold">@one.reply_name</span> @one.reply_text</div>
+                }
+                @if (one.forwarded)
+                {
+                    <div class="sp-cap"><i data-lucide="forward" aria-hidden="true"></i> 轉發</div>
+                }
+                <div class="d-flex align-items-baseline gap-2">
+                    <span class="fw-semibold">@one.who</span><span class="sp-cap">@one.at</span>
+                    @if (one.pinned)
+                    {
+                        <span class="sp-cap" title="已釘選"><i data-lucide="pin" aria-hidden="true"></i><span class="visually-hidden">已釘選</span></span>
+                    }
+                </div>
+                @switch (one.type)
+                {
+                    case "card":
+                        <div class="card d-inline-flex flex-row align-items-center gap-2 px-2 py-1 mw-100">
+                            <i data-lucide="key-round" class="text-body-secondary flex-shrink-0" aria-hidden="true"></i>
+                            <span class="ms-fit"><span class="d-block fw-semibold ms-cell">@one.title</span><span class="d-block sp-cap ms-cell">@one.text</span></span>
+                            <button type="button" class="btn square-control-md d-inline-flex align-items-center justify-content-center text-body-secondary flex-shrink-0" data-act="copy-user" aria-label="複製帳號" title="複製帳號" data-bs-toggle="tooltip"><span class="d-inline-flex" data-look="icon"><i data-lucide="user" aria-hidden="true"></i></span><span class="d-inline-flex" data-look="done" hidden><i data-lucide="check" aria-hidden="true"></i></span></button>
+                            <button type="button" class="btn square-control-md d-inline-flex align-items-center justify-content-center text-body-secondary flex-shrink-0" data-act="copy-pass" aria-label="複製密碼" title="複製密碼" data-bs-toggle="tooltip"><span class="d-inline-flex" data-look="icon"><i data-lucide="copy" aria-hidden="true"></i></span><span class="d-inline-flex" data-look="done" hidden><i data-lucide="check" aria-hidden="true"></i></span></button>
+                        </div>
+                        break;
+                    case "file":
+                        <a class="card ms-doc d-inline-flex flex-row align-items-center gap-2 px-2 py-1 mw-100" href="@Url.Action("Attachment", new { id = one.id, save = "1" })" download="@one.title" title="下載">
+                            <i data-lucide="file-text" class="text-body-secondary flex-shrink-0" aria-hidden="true"></i>
+                            <span class="ms-fit"><span class="d-block fw-semibold ms-cell">@one.title</span><span class="d-block sp-cap ms-cell">@one.size</span></span>
+                        </a>
+                        break;
+                    case "photo":
+                        <div class="d-flex flex-column align-items-start gap-1">
+                            <a class="d-block rounded px-5 py-4 mw-100" href="@Url.Action("Attachment", new { id = one.id, save = "1" })" download="@one.title" title="下載">
+                                <span class="d-block mw-100" role="img" aria-label="@one.title" style="width:min(@(wide)px,calc(9rem * @wide / @tall));aspect-ratio:@wide / @tall;background:center / contain no-repeat url('@link')"></span>
+                            </a>
+                            <span class="sp-cap ms-cell mw-100">@one.title</span>
+                        </div>
+                        break;
+                    default:
+                        <div class="ms-text">@one.text</div>
+                        break;
+                }
+            </div>
+            <div class="ms-acts position-absolute d-flex bg-body border rounded shadow-sm">
+                <button type="button" class="btn square-control-md d-inline-flex align-items-center justify-content-center text-body-secondary flex-shrink-0" data-act="reply" aria-label="回覆" title="回覆" data-bs-toggle="tooltip"><i data-lucide="reply" aria-hidden="true"></i></button>
+                <button type="button" class="btn square-control-md d-inline-flex align-items-center justify-content-center text-body-secondary flex-shrink-0" data-act="forward" aria-label="轉發" title="轉發" data-bs-toggle="tooltip"><i data-lucide="forward" aria-hidden="true"></i></button>
+                <div class="dropdown">
+                    <button type="button" class="btn square-control-md d-inline-flex align-items-center justify-content-center text-body-secondary flex-shrink-0" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="menu" aria-label="其他動作" title="其他動作"><i data-lucide="ellipsis" aria-hidden="true"></i></button>
+                    <ul class="dropdown-menu dropdown-menu-end" role="menu">
+                        <li role="presentation"><button type="button" class="dropdown-item d-flex align-items-center gap-2" role="menuitem" data-act="reply"><i data-lucide="reply" aria-hidden="true"></i><span>回覆</span></button></li>
+                        <li role="presentation"><button type="button" class="dropdown-item d-flex align-items-center gap-2" role="menuitem" data-act="forward"><i data-lucide="forward" aria-hidden="true"></i><span>轉發</span></button></li>
+                        @if (one.pinned)
+                        {
+                            <li role="presentation"><button type="button" class="dropdown-item d-flex align-items-center gap-2" role="menuitem" data-act="unpin"><i data-lucide="pin-off" aria-hidden="true"></i><span>取消釘選</span></button></li>
+                        }
+                        else
+                        {
+                            <li role="presentation"><button type="button" class="dropdown-item d-flex align-items-center gap-2" role="menuitem" data-act="pin"><i data-lucide="pin" aria-hidden="true"></i><span>釘選</span></button></li>
+                        }
+                        @if (one.type == "text")
+                        {
+                            <li role="presentation"><button type="button" class="dropdown-item d-flex align-items-center gap-2" role="menuitem" data-act="copy"><i data-lucide="copy" aria-hidden="true"></i><span>複製文字</span></button></li>
+                        }
+                        @if (one.mine && one.type == "text")
+                        {
+                            <li role="presentation"><button type="button" class="dropdown-item d-flex align-items-center gap-2" role="menuitem" data-act="edit"><i data-lucide="pencil" aria-hidden="true"></i><span>修改</span></button></li>
+                        }
+                        @if (one.mine)
+                        {
+                            <li role="presentation"><button type="button" class="dropdown-item d-flex align-items-center gap-2 text-danger" role="menuitem" data-act="delete"><i data-lucide="trash-2" aria-hidden="true"></i><span>刪除</span></button></li>
+                        }
+                    </ul>
+                </div>
+            </div>
+        </div>
+    }
+    @if (Model.rows.Count == 0)
+    {
+        <div class="px-3 py-5 text-center sp-cap">@(Model.found ? "還沒有訊息" : "找不到這個對話")</div>
+    }
+</div>

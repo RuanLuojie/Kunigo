@@ -128,13 +128,12 @@ public class AuthorizeLogic(AuthorizeStore store, BrandStore brands)
             .First();
     }
 
-    /// <summary>登出：寫一筆撤銷，結束這一張票</summary>
-    /// <param name="employeeNo">登入那一位的 AD</param>
-    /// <param name="ticket">這一次拿著的票的編號</param>
-    public void Logout(string? employeeNo, string ticket) =>
-        store.InsertAccessKeyList([.. new[] { ticket }
-            .Where(one => one.Length > 0)
-            .Select(one => new access_key { type = "revoke", owner_no = employeeNo, target_code = one, revoked_by = "logout" })]);
+    /// <summary>登出：這台瀏覽器拿著的票寫一筆撤銷，放行過的、還在等核准的都結束</summary>
+    /// <param name="secret">票根 Cookie 的值</param>
+    /// <param name="address">這一次請求的 IP</param>
+    public void Logout(string? secret, string address) =>
+        store.InsertAccessKeyList([.. store.QueryItem(TicketLogic.Hash(secret), address)
+            .Select(row => new access_key { type = "revoke", owner_no = row.employee_no, target_code = row.code, revoked_by = "logout" })]);
 
     #endregion
 

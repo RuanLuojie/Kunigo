@@ -18,7 +18,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Models.Mail;
 
-/// <summary>要寄的信、寄的過程、收到的信，和每個人在 WebMail 對信做的事，以 type 分辨：mail 一封要寄的信；start Worker 要用一個寄件服務寄這封信之前記的一筆；result 寄完記的結果；retry 管理員要這封信重寄；received 寄到人員公司信箱的一封信；read、unread 收信的人看過、標成未讀取；move 把一封信搬到一個信件匣；flag、unflag 加上、拿掉旗標；tag、untag 加上、拿掉一種分類；draft 一份草稿；file 一個附件；folder 一個自己開的資料夾。draft、folder 會改、會刪，file 會刪，其他的只新增不改。這封信現在排著、寄出、被拒還是不確定，收到的信看過了沒、在哪一個信件匣，由 vw_mail 從這些列算。</summary>
+/// <summary>要寄的信、寄的過程、收到的信，和每個人在 WebMail 對信做的事，以 type 分辨：mail 一封要寄的信；start Worker 要用一個寄件服務寄這封信之前記的一筆；result 寄完記的結果；retry 管理員要這封信重寄；received 寄到人員公司信箱的一封信；read、unread 收信的人看過、標成未讀取；move 把一封信搬到一個信件匣；flag、unflag 加上、拿掉旗標；tag、untag 加上、拿掉一種分類；draft 一份草稿；file 一個附件；folder 一個自己開的資料夾；signature 一個人的簽名；rule 一條收信規則。draft、folder、signature、rule 會改、會刪，file 會刪，其他的只新增不改。這封信現在排著、寄出、被拒還是不確定，收到的信看過了沒、在哪一個信件匣，由 vw_mail 從這些列算。信進收件匣時（收到、從垃圾郵件搬回收件匣），觸發器照那個人的規則寫 move、read、flag、tag。人員在 WebMail 寫的內文（信、草稿、簽名）存在 html（有格式、圖是 data: 網址），純文字版 text 由觸發器照 html 算。</summary>
 [Table("mail", Schema = "mail")]
 [Index("mail_id", "type", Name = "mail_of")]
 public partial class mail
@@ -27,11 +27,11 @@ public partial class mail
     [Key]
     public Guid id { get; set; }
 
-    /// <summary>mail＝一封要寄的信（account_id 是空的是 Kunigo 排進來的，有值是那個人在 WebMail 寄的）；start＝開始用一個寄件服務寄；result＝寄的結果；retry＝管理員要重寄（之前被拒、不確定的都重新算）；received＝寄到人員公司信箱的一封信；read＝收信的人看過一封收到的信；unread＝收信的人把它標成未讀取；move＝把一封信搬到一個信件匣；flag、unflag＝加上、拿掉旗標；tag、untag＝加上、拿掉一種分類；draft＝一份草稿；file＝一個附件；folder＝一個自己開的資料夾。</summary>
+    /// <summary>mail＝一封要寄的信（account_id 是空的是 Kunigo 排進來的，有值是那個人在 WebMail 寄的）；start＝開始用一個寄件服務寄；result＝寄的結果；retry＝管理員要重寄（之前被拒、不確定的都重新算）；received＝寄到人員公司信箱的一封信；read＝收信的人看過一封收到的信，或把它標成已讀取；unread＝收信的人把它標成未讀取；move＝把一封信搬到一個信件匣；flag、unflag＝加上、拿掉旗標；tag、untag＝加上、拿掉一種分類；draft＝一份草稿；file＝一個附件；folder＝一個自己開的資料夾；signature＝一個人寫信時帶的簽名（一個人一列）；rule＝一條收信規則（信進收件匣時符合條件就做動作）。</summary>
     [StringLength(20)]
     public string type { get; set; } = null!;
 
-    /// <summary>[start][result][retry] 是哪一封信（type 是 mail 那一列的 id）；[read][unread][move][flag][unflag][tag][untag] 是哪一封信；[mail] 從哪一份草稿寄出的（它的附件掛在那一份草稿下）；[draft] 回覆、轉寄的是哪一封信，新寫的是空的；[file] 掛在哪一份草稿、哪一封收到的信下。</summary>
+    /// <summary>[start][result][retry] 是哪一封信（type 是 mail 那一列的 id）；[read][unread][move][flag][unflag][tag][untag] 是哪一封信；[mail] 從哪一份草稿寄出的（它的附件掛在那一份草稿下）；[draft] 回覆、轉寄的是哪一封信，新寫的是空的；[file] 掛在哪一份草稿、哪一封收到的信下；[folder] 子資料夾的上一層資料夾，最上層的是空的。</summary>
     public Guid? mail_id { get; set; }
 
     /// <summary>[start][result] 這封信第幾次寄，從 1 開始；同一封信同一次只能有一列 start、一列 result。</summary>
@@ -67,10 +67,10 @@ public partial class mail
     [StringLength(255)]
     public string? subject { get; set; }
 
-    /// <summary>內文（Resend 的 html）；純文字版由 Resend 從它產生。用範本寄的信、人員在 WebMail 寫的信是空的。</summary>
+    /// <summary>內文（Resend 的 html）；純文字版由 Resend 從它產生。用範本寄的信是空的。[mail] 人員在 WebMail 寫的信：編輯框裡的內文，回覆、轉寄的接著原信那一段，圖是 data: 網址，寄的時候 vw_mail 換成夾在信裡的圖；以前只有純文字的是空的。[received] 這封信的 html 版，信裡的圖是 data: 網址；只有純文字版的是空的。[draft] 草稿編輯框裡的內文。[signature] 簽名（格式和圖照編輯框裡的樣子）。</summary>
     public string? html { get; set; }
 
-    /// <summary>[mail] 人員在 WebMail 寫的信的內文（純文字）；寄的時候 vw_mail 把它換成 html。[received] 這封信的內文（純文字）。[draft] 草稿的內文。</summary>
+    /// <summary>純文字版的內文：[mail] 人員在 WebMail 寫的信、[draft]、[signature] 由觸發器照 html 算（mail.plain），以前只有純文字的是寫的字。[received] 這封信的純文字版；只有 html 版的由觸發器照 html 算。[signature] 最多 1,000 個字（換行、圖不算字）。</summary>
     public string? text { get; set; }
 
     /// <summary>用哪一份範本：message_template 的 code（例：account_welcome）；以前的信寫的是 Resend 後台的範本編號，一樣對得回範本。</summary>
@@ -85,7 +85,7 @@ public partial class mail
     [Column(TypeName = "jsonb")]
     public string? attachments { get; set; }
 
-    /// <summary>自訂信件標頭，一個標頭一個鍵（Resend 的 headers）。</summary>
+    /// <summary>自訂信件標頭，一個標頭一個鍵（Resend 的 headers）。[rule] 條件和動作：{&quot;when&quot;: {&quot;sender&quot; 寄件者包含、&quot;recipient&quot; 收件者或副本包含、&quot;subject&quot; 主旨包含、&quot;body&quot; 內文包含、&quot;without&quot; 不包含這些字（主旨和內文都沒有），值是那一段字（1–200 個字，比對不分大小寫）；&quot;attachment&quot;: true 有附件}, &quot;then&quot;: {&quot;move&quot;: 移到哪一個信件匣（代號同 move 的 box）、&quot;read&quot;: true 標成已讀取、&quot;flag&quot;: true 加旗標、&quot;tag&quot;: 加哪一種分類（代號同 tag 的 outcome）、&quot;delete&quot;: true 刪除}}；沒填的條件、沒勾的動作沒有那個鍵，填了的條件全部符合才做。[move][read][flag][tag] 規則做的寫 {&quot;rule&quot;: 規則的編號}，人自己做的是空的。</summary>
     [Column(TypeName = "jsonb")]
     public string? headers { get; set; }
 

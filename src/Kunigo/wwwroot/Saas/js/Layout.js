@@ -192,5 +192,23 @@
 
         // 圖示按鈕的名字用 Bootstrap 提示框：停 300ms 才出現；掛在 body 上，後來塞進頁面的也有
         new bootstrap.Tooltip(document.body, { selector: '[data-bs-toggle="tooltip"]', delay: { show: 300, hide: 0 } });
+
+        // 觸控時不出現提示框：最後一下是手指點的，或這台裝置沒有滑鼠移上去、最後一下也不是鍵盤；用滑鼠、用鍵盤移過來照樣出現
+        let last = '';
+        document.addEventListener('pointerdown', (event) => { last = event.pointerType; }, true);
+        document.addEventListener('keydown', () => { last = 'key'; }, true);
+        document.addEventListener('show.bs.tooltip', (event) => [event]
+            .filter(() => last === 'touch' || (last !== 'key' && window.matchMedia('(hover: none)').matches) || pressed.has(event.target))
+            .forEach((one) => one.preventDefault()));
+
+        // 按了那顆按鈕就收起它的提示框：按完游標還停在上面、焦點也還在，提示框會一直蓋著；滑鼠移開、焦點離開之後再停上去照樣出現
+        const pressed = new WeakSet();
+        document.addEventListener('click', (event) => [event.target.closest('[data-bs-toggle="tooltip"]')].filter(Boolean).forEach((one) => {
+            pressed.add(one);
+            [bootstrap.Tooltip.getInstance(one)].filter(Boolean).forEach((tip) => tip.hide());
+        }), true);
+        ['mouseleave', 'focusout'].forEach((name) => document.addEventListener(name, (event) => [event.target]
+            .filter((one) => one instanceof Element && one.matches('[data-bs-toggle="tooltip"]'))
+            .forEach((one) => pressed.delete(one)), true));
     });
 })();

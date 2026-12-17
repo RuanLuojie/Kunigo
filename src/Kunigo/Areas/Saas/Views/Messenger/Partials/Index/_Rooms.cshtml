@@ -1,0 +1,27 @@
+@model Kunigo.Areas.Saas.Logic.MessengerLogic.RoomList
+@* 左邊的清單：一個對話一列，頭像、名字；搜尋的字標出來，字在訊息裡時第二行寫那一則。
+   data-room 是對話的代號（p 加帳號編號、g 加群組編號），data-mark 是對話的版本（有人傳、改、刪、釘選就換），現在看的那一列 aria-current 是 true；沒有時寫 blank。 *@
+@foreach (var one in Model.rows)
+{
+    <button type="button" class="ms-pick" data-room="@one.key" data-mark="@one.mark" aria-current="@(one.current ? "true" : "false")">
+        @if (one.group)
+        {
+            <span class="square-row rounded-circle bg-body-tertiary text-body-secondary d-flex align-items-center justify-content-center flex-shrink-0" aria-hidden="true"><i data-lucide="users" aria-hidden="true"></i></span>
+        }
+        else
+        {
+            <span class="square-row rounded-circle bg-body-tertiary text-body-secondary fw-semibold d-flex align-items-center justify-content-center flex-shrink-0" aria-hidden="true">@one.letter</span>
+        }
+        <span class="flex-fill ms-fit">
+            <span class="d-block ms-cell">@foreach (var part in one.parts) { if (part.hit) { <mark>@part.text</mark> } else { @part.text } }@one.tail</span>
+            @if (one.peek.Count > 0)
+            {
+                <span class="d-block sp-cap fw-normal ms-cell">@foreach (var part in one.peek) { if (part.hit) { <mark>@part.text</mark> } else { @part.text } }</span>
+            }
+        </span>
+    </button>
+}
+@if (Model.rows.Count == 0)
+{
+    <div class="px-2 py-4 text-center sp-cap">@Model.blank</div>
+}

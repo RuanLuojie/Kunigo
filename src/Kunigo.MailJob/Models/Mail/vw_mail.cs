@@ -49,10 +49,10 @@ public partial class vw_mail
     /// <summary>主旨；信沒寫就用範本的標題，換好變數。人員在 WebMail 寫的照他打的字，不換變數。[file] 檔名；[box] 信件匣的名稱。</summary>
     public string? subject { get; set; }
 
-    /// <summary>換好變數的內文：信自己的 html，沒有就用 template_id 對到的範本；圖寫成 cid:&lt;名字&gt;。人員在 WebMail 寫的信是 text 跳脫之後換行改成 &lt;br&gt;；[received] 空的。</summary>
+    /// <summary>交給寄件服務的內文：[mail] 信自己的 html，沒有就用 template_id 對到的範本，換好變數；圖寫成 cid:&lt;名字&gt;。[sent] 人員在 WebMail 寫的樣子（不換變數），內文裡的圖換成 cid:&lt;圖的 md5&gt;；以前只有純文字的是 text 跳脫之後換行改成 &lt;br&gt;。其他種類是空的。</summary>
     public string? html { get; set; }
 
-    /// <summary>內文用到的圖，一張一個元素 {&quot;cid&quot;, &quot;content_type&quot;, &quot;content&quot;（base64）}，寄的時候夾在信裡。</summary>
+    /// <summary>內文用到的圖，一張一個元素 {&quot;cid&quot;, &quot;content_type&quot;, &quot;content&quot;（base64）}，寄的時候夾在信裡、顯示在內文裡寫 cid: 的位置：[mail] 範本的圖；[sent] 人員貼進內文的每一張圖。</summary>
     [Column(TypeName = "jsonb")]
     public string? images { get; set; }
 
@@ -63,6 +63,7 @@ public partial class vw_mail
     [Column(TypeName = "jsonb")]
     public string? attachments { get; set; }
 
+    /// <summary>自訂信件標頭，一個標頭一個鍵。[rule] 規則的條件和動作，形狀同 mail.mail 的 headers：{&quot;when&quot;: {…}, &quot;then&quot;: {…}}；編輯規則時照它帶進表單。</summary>
     [Column(TypeName = "jsonb")]
     public string? headers { get; set; }
 
@@ -73,7 +74,7 @@ public partial class vw_mail
     [Column(TypeName = "jsonb")]
     public string? results { get; set; }
 
-    /// <summary>這封信寫進來的時刻；照它的先後寄。[draft] 最後一次存的時刻；[file] 加進來的時刻。</summary>
+    /// <summary>這封信寫進來的時刻；照它的先後寄。[draft] 最後一次存的時刻；[file] 加進來的時刻。[signature] 最後一次存的時刻；[rule] 建立的時刻，規則照它的先後比；[contact] 最近一次往來的時刻。</summary>
     public DateTime? created_at { get; set; }
 
     /// <summary>收件人，畫面上顯示的字：好幾個用「、」隔開。</summary>
@@ -88,22 +89,22 @@ public partial class vw_mail
     /// <summary>寄的過程，畫面上顯示的字，每寄一次一行：第幾次、時間、用哪一個寄件服務、結果（已寄出、被拒和寄件服務回的原因、寄出中、沒有結果）；還沒寄過寫「還沒寄過」。</summary>
     public string? steps_text { get; set; }
 
-    /// <summary>mail＝Kunigo 排進來的信（account_id 是空的）；sent＝人員在 WebMail 寄的信；received＝寄到人員公司信箱的信；draft＝一份還沒寄的草稿；file＝一個附件；box＝一個信件匣。</summary>
+    /// <summary>mail＝Kunigo 排進來的信（account_id 是空的）；sent＝人員在 WebMail 寄的信；received＝寄到人員公司信箱的信；draft＝一份還沒寄的草稿；file＝一個附件；box＝一個信件匣；signature＝一個人的簽名；rule＝一條收信規則；contact＝往來過的一個信箱。</summary>
     public string? type { get; set; }
 
-    /// <summary>[sent][received][draft] 內文（純文字）。</summary>
+    /// <summary>[sent][received][draft] 內文的純文字版（清單上內文的開頭、搜尋用）。[signature] 簽名的純文字版。</summary>
     public string? text { get; set; }
 
     /// <summary>[sent] 從哪一份草稿寄出的；不是從草稿寄的是空的。</summary>
     public Guid? draft_id { get; set; }
 
-    /// <summary>[draft] 回覆、轉寄的是哪一封信；新寫的是空的。</summary>
+    /// <summary>[draft] 回覆、轉寄的是哪一封信；新寫的是空的。[box] 自己開的資料夾的上一層資料夾，最上層的是空的。</summary>
     public Guid? source_id { get; set; }
 
-    /// <summary>[mail] 畫面上看的內文：換好變數、圖放進內文（data: 網址）；鎖住的變數（密碼、加入碼）不解開，寫成 ••••••••；連結的網址拿掉（裡面有按了就動作的網址，例：「不是我」）；沒有內文的是一句「這封信沒有留下內容」。別種是空的。</summary>
+    /// <summary>畫面上看的內文（html）：[mail] 換好變數、圖放進內文（data: 網址）；鎖住的變數（密碼、加入碼）不解開，寫成 ••••••••；連結的網址拿掉（裡面有按了就動作的網址，例：「不是我」）；沒有內文的是一句「這封信沒有留下內容」。[sent][received] 信照它的格式，圖是 data: 網址，拿掉會跑的東西（mail.screen）；只有純文字的是空的，畫面照純文字顯示。[draft] 寫信的編輯框裡的內文。[signature] 設定的編輯框裡的簽名，沒設是空字串。別種是空的。</summary>
     public string? screen_html { get; set; }
 
-    /// <summary>對方，畫面上顯示的字：[received] 寄件人的名字（「名字 &lt;信箱&gt;」只留名字），沒有名字的是信箱；[draft] 收件人，還沒填是「（沒有收件者）」；其他的信是收件人。</summary>
+    /// <summary>對方，畫面上顯示的字：[received] 寄件人的名字（「名字 &lt;信箱&gt;」只留名字），沒有名字的是信箱；[draft] 收件人，還沒填是「（沒有收件者）」；其他的信是收件人。[contact] 信上寫的名字（「名字 &lt;信箱&gt;」的名字），沒有名字的是信箱。</summary>
     public string? who_text { get; set; }
 
     /// <summary>清單上分在哪一段：今天、昨天、本週、上週、更早（台北時間，一週從週一開始）。</summary>
@@ -118,10 +119,10 @@ public partial class vw_mail
     /// <summary>清單上內文開頭前面寫的字：[sent] 還沒寄出的寫狀態（排著、寄出中、被拒：&lt;原因&gt;、不確定）；其他是空字串。</summary>
     public string? mark_text { get; set; }
 
-    /// <summary>搜尋比對的字：對方、主旨、內文接在一起。</summary>
+    /// <summary>搜尋比對的字：對方、主旨、內文接在一起；[contact] 名字和信箱接在一起。</summary>
     public string? find_text { get; set; }
 
-    /// <summary>[received] 回覆這封信時的收件人：信上寫的回覆信箱（好幾個用逗號接起來），沒有就是寄件人的信箱（只有信箱，不帶名稱）。[draft] 草稿的收件人，好幾個用逗號接起來。</summary>
+    /// <summary>[received] 回覆這封信時的收件人：信上寫的回覆信箱（好幾個用逗號接起來），沒有就是寄件人的信箱（只有信箱，不帶名稱）。[draft] 草稿的收件人，好幾個用逗號接起來。[contact] 信箱（小寫）。</summary>
     public string? answer_text { get; set; }
 
     /// <summary>[received] 回覆這封信時的主旨：前面加「RE: 」，已經有就不再加。</summary>
@@ -148,7 +149,7 @@ public partial class vw_mail
     /// <summary>[draft] 草稿的密件副本，好幾個用逗號接起來。</summary>
     public string? answer_bcc_text { get; set; }
 
-    /// <summary>[received][sent][draft] 這封信現在在哪一個信件匣：inbox 收件匣、drafts 草稿、sent 寄件備份、deleted 刪除的郵件、junk 垃圾郵件、gone 永久刪除，或自己開的資料夾的 id。[box] 這個信件匣的代號。</summary>
+    /// <summary>[received][sent][draft] 這封信現在在哪一個信件匣：inbox 收件匣、drafts 草稿、sent 寄件備份、deleted 刪除的郵件、junk 垃圾郵件、gone 永久刪除，或自己開的資料夾的 id。[box] 這個信件匣的代號。其他種類是空的（規則移到哪一個信件匣在 headers），清單照這一欄找信才不會找到它們。</summary>
     public string? box { get; set; }
 
     /// <summary>[received][sent][draft] 有旗標是 flag，沒有是空字串。</summary>
@@ -175,9 +176,36 @@ public partial class vw_mail
     /// <summary>[file] 檔的種類（例：application/pdf）。</summary>
     public string? content_type { get; set; }
 
-    /// <summary>[box] 排第幾個：收件匣、草稿、寄件備份、刪除的郵件、垃圾郵件是 1 到 5，自己開的資料夾照名稱接在後面。</summary>
+    /// <summary>[box] 排第幾個：收件匣、草稿、寄件備份、刪除的郵件、垃圾郵件是 1 到 5，自己開的資料夾接在後面：同一層照名稱排，子資料夾排在上一層底下。</summary>
     public int? position { get; set; }
 
     /// <summary>[box] 右邊寫的數字：收件匣、刪除的郵件、自己開的資料夾是幾封未讀（例：3）；草稿、垃圾郵件是裡面有幾封（例：[11]）；沒有是空字串。</summary>
     public string? count_text { get; set; }
+
+    /// <summary>[received][sent][draft] 這封信現在在哪一個信件匣的名稱（搜尋所有信件匣時清單上寫的）；永久刪除的是空的。</summary>
+    public string? box_text { get; set; }
+
+    /// <summary>[received][sent][draft] 搜尋所有信件匣時找得到的是 all（永久刪除的不算）；其他是空的。</summary>
+    public string? scope { get; set; }
+
+    /// <summary>[box] 第幾層：固定的信件匣和最上層的資料夾是 0，子資料夾是上一層加 1。</summary>
+    public int? depth { get; set; }
+
+    /// <summary>[box] 上面每一層資料夾的編號，由上往下用空白隔開；最上層是空字串（上面任何一層收起來，這一個就不列）。</summary>
+    public string? trail { get; set; }
+
+    /// <summary>[box] 底下有幾個子資料夾。</summary>
+    public int? child_count { get; set; }
+
+    /// <summary>[rule] 畫面上「符合：」後面接的每個條件，用頓號接起來（例：寄件者包含「vendor.com」、有附件）。</summary>
+    public string? rule_text { get; set; }
+
+    /// <summary>[rule] 畫面上「動作：」後面接的每個動作，用頓號接起來（例：移到資料夾「報價」、標成已讀取）；資料夾刪掉時移到它的規則一起刪，不會移到不在的資料夾。</summary>
+    public string? action_text { get; set; }
+
+    /// <summary>[received] 寄件人的信箱（只有信箱，不帶名稱）；「用寄件者建立規則」時帶進寄件者包含。</summary>
+    public string? address_text { get; set; }
+
+    /// <summary>[received][sent] 回覆、轉寄這封信時接在內文下面的原信（html）：從靠左的圖下面開始，一條線，寄件者、寄件日期、收件者、副本（原信有副本才有）、主旨各一行，空一行，原信照它的格式（整份文件只取樣式和 body 裡面的內容；只有純文字的跳脫之後換行改成 &lt;br&gt;）。寫信時接在編輯框下面看，寄出的信最後也帶這一段。</summary>
+    public string? quote_html { get; set; }
 }

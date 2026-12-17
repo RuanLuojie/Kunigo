@@ -425,7 +425,9 @@
     by('FormDataAgree').addEventListener('submit', async (event) => {
         event.preventDefault();
         const name = by('dsAgreeWho').value.trim();
-        const back = await Send('agree', { on: 1, v: at.v, who: name });
+        const form = event.target;
+        window.Sending(form, true, event.submitter);
+        const back = await Send('agree', { on: 1, v: at.v, who: name }).finally(() => window.Sending(form, false));
         if (back.kind !== 'success') { by('dsAgreeSay').textContent = back.message; return; }
         who.value = name;
         localStorage.setItem('design-who', name);

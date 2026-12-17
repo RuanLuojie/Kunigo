@@ -22,6 +22,7 @@ SELECT pg_catalog.setval('asset_registry.asset_registry_id_seq', (SELECT max(id)
 INSERT INTO asset_registry.asset_registry (type, code, title, url, parent_code, icon, sort_order, short_title, is_pinned, is_active, is_public) VALUES
 	('module', 'personal', '個人', NULL, NULL, 'user', 1, '個人', false, true, false),
 	('page', 'personal-webmail', 'WebMail', 'WebMail/Index', 'personal', 'mail', 1, NULL, false, true, false),
+	('page', 'personal-messenger', '通訊', 'Messenger/Index', 'personal', 'messages-square', 2, NULL, false, true, false),
 	('module', 'manage', '管理', NULL, NULL, 'settings', 2, '管理', false, true, false),
 	('page', 'manage-watch', '監控台', 'Watch/Index', 'manage', 'activity', 1, NULL, false, true, false),
 	('group', 'manage-mail', '信件與信箱', NULL, 'manage', 'mail', 2, NULL, false, true, false),

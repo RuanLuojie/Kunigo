@@ -1,0 +1,272 @@
+/* RichField.css｜<rich-field> 和 <rich-view> 的樣子
+   編輯框和輸入框同一套：細框、radius-sm、正在打時框變強調色；plain 的沒有外框（例：寫信的內文，跟上面的欄位一樣只有線）。
+   框上面一列圖示工具（control-md，觸控時 44），一組一組之間一條短直線；滑鼠移上去、按下各蓋一層黑色透明；
+   亮著的工具（游標所在的字有這個格式、選單或那一行開著）淺強調色底、強調色圖示；一列放不下就往右捲。
+   框下面那一行一直在：左邊寫原因（紅字、警示圖示），右邊字數，畫面不跳。顏色、尺寸取 Layout.css 的代幣。 */
+
+rich-field {
+    display: block;
+    min-width: 0;
+}
+
+.rf {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    height: 100%;
+    background: var(--bg-panel);
+    border: var(--line) solid var(--field-line);
+    border-radius: var(--radius-sm);
+    transition: border-color var(--feedback) ease-out;
+}
+
+.rf:has(.rf-edit:focus) {
+    border-color: var(--accent);
+}
+
+rich-field[plain] .rf {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+}
+
+/* 工具列：一列，放不下往右捲；內容很長往下捲時留在最上面 */
+.rf-bar {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 2px;
+    padding: .25rem;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    background: var(--bg-panel);
+    border-bottom: var(--line) solid var(--line-color);
+    border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+}
+
+rich-field[plain] .rf-bar {
+    padding-inline: 0;
+    border-radius: 0;
+}
+
+/* 一組工具和下一組之間一條短直線 */
+.rf-gap {
+    flex: none;
+    align-self: stretch;
+    width: var(--line);
+    margin: .25rem;
+    background: var(--line-strong);
+}
+
+/* 圖示工具：沒有框；滑鼠移上去、按下各蓋一層黑色透明 */
+.rf-tool {
+    --bs-btn-color: var(--fg-muted);
+    --bs-btn-hover-color: var(--fg);
+    --bs-btn-hover-bg: var(--hover);
+    --bs-btn-active-color: var(--fg);
+    --bs-btn-active-bg: var(--press);
+    --bs-btn-disabled-color: var(--fg-subtle);
+    --bs-btn-border-width: 0;
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-sm);
+}
+
+/* 亮著：淺強調色底、強調色圖示；滑鼠移上去再蓋一層 */
+.rf-tool[aria-pressed="true"],
+.rf-tool[aria-expanded="true"] {
+    --bs-btn-color: var(--accent);
+    --bs-btn-bg: var(--accent-bg);
+    --bs-btn-hover-color: var(--accent);
+    --bs-btn-hover-bg: var(--accent-bg);
+    --bs-btn-active-color: var(--accent);
+    --bs-btn-active-bg: var(--accent-bg);
+}
+
+.rf-tool[aria-pressed="true"]:hover,
+.rf-tool[aria-expanded="true"]:hover {
+    background-image: linear-gradient(var(--hover), var(--hover));
+}
+
+.rf-tool[aria-pressed="true"]:active,
+.rf-tool[aria-expanded="true"]:active {
+    background-image: linear-gradient(var(--press), var(--press));
+}
+
+.rf-icon {
+    width: 1.15em;
+    height: 1.15em;
+    flex: none;
+}
+
+/* 字的顏色那一顆：圖示底下那條線是游標所在的字現在的顏色 */
+.rf-tool[data-act="color"] .rf-icon path:last-child {
+    stroke: var(--rf-now, currentColor);
+    stroke-width: 3;
+}
+
+/* 工具列下面那一行（打網址、圖片大小）：一行，放不下換行 */
+.rf-row {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+    padding: .25rem;
+    border-bottom: var(--line) solid var(--line-color);
+}
+
+.rf-row[hidden] {
+    display: none;
+}
+
+rich-field[plain] .rf-row {
+    padding-inline: 0;
+}
+
+.rf-url {
+    flex: 1 1 12rem;
+    min-width: 0;
+}
+
+/* 打字的地方：字照內文；空的時候淡淡寫提示字 */
+.rf-edit {
+    position: relative;
+    display: flow-root;
+    flex: 1 1 auto;
+    min-height: calc(var(--line-body) * 6 + 1rem);
+    padding: .5rem .75rem;
+    overflow-wrap: anywhere;
+    outline: none;
+    cursor: text;
+}
+
+rich-field[plain] .rf-edit {
+    padding-inline: 0;
+}
+
+.rf-edit.rf-blank[data-placeholder]::before {
+    content: attr(data-placeholder);
+    position: absolute;
+    color: var(--fg-subtle);
+    pointer-events: none;
+}
+
+.rf-edit a {
+    color: var(--accent);
+}
+
+.rf-edit img {
+    max-width: 100%;
+    height: auto;
+    vertical-align: bottom;
+}
+
+/* 點了的那張圖：一圈強調色 */
+.rf-edit img.rf-chosen {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+/* 字的大小：編輯時是 font size 2、3、5，大小照內文算，外層有大小也不疊上去 */
+.rf-edit font[size="2"],
+.rf-size-small {
+    font-size: calc(var(--text-body) * .8);
+}
+
+.rf-edit font[size="3"] {
+    font-size: var(--text-body);
+}
+
+.rf-edit font[size="5"],
+.rf-size-large {
+    font-size: calc(var(--text-body) * 1.25);
+}
+
+/* 框下面那一行：一直留一行的高度；左邊原因（紅字、警示圖示），右邊字數 */
+.rf-foot {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: .5rem;
+    min-height: var(--line-desc);
+    padding: 0 .75rem .25rem;
+    font-size: var(--text-desc);
+}
+
+rich-field[plain] .rf-foot {
+    padding-inline: 0;
+}
+
+.rf-says {
+    display: flex;
+    align-items: center;
+    gap: .25rem;
+    color: var(--danger);
+}
+
+.rf-says[hidden] {
+    display: none;
+}
+
+.rf-count {
+    margin-inline-start: auto;
+    color: var(--fg-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.rf-count.rf-over {
+    color: var(--danger);
+}
+
+/* 字的大小、顏色的選單：popover 畫在最上層，位置由 Place() 照按鈕算；打勾的那一項前面一個勾、SemiBold */
+.rf-menu {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    min-width: 8rem;
+}
+
+.rf-menu .dropdown-item {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+}
+
+.rf-check {
+    visibility: hidden;
+}
+
+.rf-menu [aria-checked="true"] {
+    font-weight: 600;
+}
+
+.rf-menu [aria-checked="true"] .rf-check {
+    visibility: visible;
+}
+
+.rf-swatch {
+    flex: none;
+    width: .875rem;
+    height: .875rem;
+    border-radius: 2px;
+}
+
+/* <rich-view>：iframe 沒有框、高度跟著內容 */
+rich-view {
+    display: block;
+    min-width: 0;
+}
+
+.rv-frame {
+    display: block;
+    width: 100%;
+    height: var(--line-body);
+    border: 0;
+    background: transparent;
+}

@@ -52,6 +52,9 @@
     --danger-bg: rgba(178, 52, 38, .06);
     --danger-line: rgba(178, 52, 38, .22);
 
+    /* 內文的編輯框可以選的橘色字：白底上的對比 5:1 */
+    --pen-orange: #b45309;
+
     /* 浮層：遮罩與陰影只給浮在頁面上的元件 */
     --backdrop: rgba(20, 22, 24, .28);
     --shadow-float: 0 21px 55px rgba(20, 22, 24, .24);
@@ -353,6 +356,12 @@ small, .small,
     box-shadow: none;
 }
 
+/* 搜尋框的清除鈕「×」：框裡有字就一直在（瀏覽器預設只在焦點、滑鼠移上去時才出現；沒有字時瀏覽器自己收起來） */
+input[type="search"]:enabled:read-write::-webkit-search-cancel-button {
+    opacity: 1;
+    pointer-events: auto;
+}
+
 .form-control.is-invalid,
 .form-select.is-invalid {
     border-color: var(--danger);
@@ -410,6 +419,12 @@ small, .small,
 .input-group > :is(.input-group-text, .form-control, .form-select),
 .input-group > combo-field .cbf-trigger {
     background-color: transparent;
+}
+
+/* 群組裡的按鈕平常不畫底色，外層的框才不會被它蓋掉；滑鼠移上去、按下照樣變深 */
+.input-group > .btn {
+    --bs-btn-bg: transparent;
+    --bs-btn-disabled-bg: transparent;
 }
 
 .input-group:focus-within {
@@ -661,6 +676,10 @@ small, .small,
     --bs-spinner-height: 13px;
     --bs-spinner-border-width: 2px;
 }
+
+/* 送出中的送出鈕（Submit.js）：原本的圖示收起來，最前面是轉圈；不變灰，游標換成等待 */
+[type="submit"][aria-busy="true"] { cursor: progress; }
+[type="submit"][aria-busy="true"] > :is(svg, i[data-lucide]) { display: none; }
 
 
 
@@ -1175,6 +1194,7 @@ small, .small,
     }
 
     .btn,
+    .btn-group-sm > .btn,
     .list-group-item,
     .side-item,
     .side-sub .side-item,

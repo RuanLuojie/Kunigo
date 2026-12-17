@@ -27,11 +27,15 @@ public partial class ServiceDbContext : DbContext
 
     public virtual DbSet<design> designs { get; set; }
 
+    public virtual DbSet<message> messages { get; set; }
+
     public virtual DbSet<pm> pms { get; set; }
 
     public virtual DbSet<request> requests { get; set; }
 
     public virtual DbSet<vw_design> vw_designs { get; set; }
+
+    public virtual DbSet<vw_message> vw_messages { get; set; }
 
     public virtual DbSet<vw_pm> vw_pms { get; set; }
 
@@ -130,6 +134,55 @@ public partial class ServiceDbContext : DbContext
                 .HasConstraintName("design_parent_id_fkey");
 
             entity.HasOne(d => d.request).WithMany(p => p.designs).HasConstraintName("design_request_id_fkey");
+        });
+
+        modelBuilder.Entity<message>(entity =>
+        {
+            entity.HasKey(e => e.id).HasName("message_pkey");
+
+            entity.ToTable("message", "message", tb => tb.HasComment("通訊裡每一件事，一件一列：group＝建一個群組；text＝傳一則字；photo＝傳一張圖片；file＝傳一個文件；card＝傳一組帳密；edit＝改一則的字；delete＝刪一則（把這一列刪掉就是復原）；pin＝釘選一則；unpin＝取消釘選。"));
+
+            entity.HasIndex(e => e.member_ids, "message_members").HasMethod("gin");
+
+            entity.Property(e => e.id).HasComment("這一列的編號；新的比較大。");
+            entity.Property(e => e.account_id).HasComment("做這件事的帳號編號（principal 的 id）：傳的人、建群組的人、改、刪、釘選的人。");
+            entity.Property(e => e.content).HasComment("[photo][file] 檔案的內容。");
+            entity.Property(e => e.content_type).HasComment("[photo][file] 檔案的種類，例 image/png。");
+            entity.Property(e => e.created_at)
+                .HasDefaultValueSql("now()")
+                .HasComment("這件事發生的時刻。");
+            entity.Property(e => e.height).HasComment("[photo] 圖片原本的高，像素。");
+            entity.Property(e => e.member_ids).HasComment("看得到這一列的帳號編號（principal 的 id）：跟一個人的對話是兩個人（跟自己的是自己一個），群組是群組裡的每一個人（含自己，最多 10 個）。[text][photo][file][card] 在群組裡、[edit][delete][pin][unpin] 寫入時照群組或那一則填。");
+            entity.Property(e => e.message_id).HasComment("[edit][delete][pin][unpin] 對哪一則：text、photo、file、card 那一列。");
+            entity.Property(e => e.name).HasComment("[group] 群組名稱，沒取是空字串（畫面上寫每個人的名字）；[photo][file] 檔名；[card] 那一組帳密的名稱。");
+            entity.Property(e => e.reply_id).HasComment("[text][photo][file][card] 回覆哪一則；沒有回覆是空的。");
+            entity.Property(e => e.room_id).HasComment("[text][photo][file][card] 傳到哪一個群組：group 那一列；跟一個人的對話是空的。[edit][delete][pin][unpin] 那一則在哪一個群組，寫入時照那一則填。");
+            entity.Property(e => e.secret).HasComment("[card] 那一組的密碼，用 service 庫的鑰匙鎖住，vw_message 解開。");
+            entity.Property(e => e.secret_plain).HasComment("寫入時放 secret 的原文；寫進來的那一刻由觸發器鎖成 secret、這一欄清空，表裡永遠是空的。");
+            entity.Property(e => e.size).HasComment("[photo][file] 檔案的大小，位元組，最大 20 MB。");
+            entity.Property(e => e.source_id).HasComment("[text][photo][file][card] 轉發來的：原本那一則；不是轉發的是空的。");
+            entity.Property(e => e.text).HasComment("[text] 傳的字；[edit] 改成的字；[card] 那一組的帳號。");
+            entity.Property(e => e.type).HasComment("group＝建一個群組；text＝傳一則字；photo＝傳一張圖片；file＝傳一個文件；card＝傳一組帳密；edit＝改一則的字；delete＝刪一則（把這一列刪掉就是復原）；pin＝釘選一則；unpin＝取消釘選。");
+            entity.Property(e => e.updated_at)
+                .HasDefaultValueSql("now()")
+                .HasComment("最後一次改動的時刻；這張表的列寫了就不改，和 created_at 一樣。");
+            entity.Property(e => e.width).HasComment("[photo] 圖片原本的寬，像素；畫面先照比例留好位置。");
+
+            entity.HasOne(d => d.messageNavigation).WithMany(p => p.InversemessageNavigation)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("message_message_id_fkey");
+
+            entity.HasOne(d => d.reply).WithMany(p => p.Inversereply)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("message_reply_id_fkey");
+
+            entity.HasOne(d => d.room).WithMany(p => p.Inverseroom)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("message_room_id_fkey");
+
+            entity.HasOne(d => d.source).WithMany(p => p.Inversesource)
+                .OnDelete(DeleteBehavior.SetNull)
+                .HasConstraintName("message_source_id_fkey");
         });
 
         modelBuilder.Entity<pm>(entity =>
@@ -269,6 +322,51 @@ public partial class ServiceDbContext : DbContext
             entity.Property(e => e.who).HasComment("[note][reply][agree] 誰：人員的姓名，或客戶填的名字。[book] 誰確認的。");
             entity.Property(e => e.x).HasComment("[note] 指的位置在那個東西的橫向多少；沒有指出位置是空字串。");
             entity.Property(e => e.y).HasComment("[note] 指的位置在那個東西的直向多少；沒有指出位置是空字串。");
+        });
+
+        modelBuilder.Entity<vw_message>(entity =>
+        {
+            entity
+                .ToView("vw_message", "message")
+                .HasAnnotation("Npgsql:StorageParameter:security_invoker", "true");
+
+            entity.Property(e => e.account_id).HasComment("[text][photo][file][card] 傳的人的帳號編號。");
+            entity.Property(e => e.at_text).HasComment("[text][photo][file][card] 傳的時間，台北時間 YYYY-MM-DD HH:MM。");
+            entity.Property(e => e.closed_text).HasComment("[room] 不能再傳訊息時打字框寫的字：跟一個人的對話，那個人的帳號刪除、停用了；還能傳是空字串（新訊息、轉發只列空字串的）。");
+            entity.Property(e => e.content).HasComment("[photo][file] 檔案的內容；清單不讀，看圖片、下載時才讀。");
+            entity.Property(e => e.content_type).HasComment("[photo][file] 檔案的種類。");
+            entity.Property(e => e.created_at).HasComment("[text][photo][file][card] 傳的時刻。");
+            entity.Property(e => e.find_text).HasComment("搜尋比對的字（半形、小寫）：[room] 名稱、群組裡每個人的名字、每一則的字；[text][photo][file][card] 那一則的字、檔名。");
+            entity.Property(e => e.forwarded).HasComment("[text][photo][file][card] 是不是轉發來的。");
+            entity.Property(e => e.height).HasComment("[photo] 圖片原本的高，像素。");
+            entity.Property(e => e.id).HasComment("[room] 群組是 group 那一列的編號，跟一個人的對話是那個人的帳號編號加負號；[text][photo][file][card] 那一則的編號。");
+            entity.Property(e => e.last_at).HasComment("[room] 最後一則的時刻；沒傳過是空的。");
+            entity.Property(e => e.letter).HasComment("頭像寫的字：名稱、傳的人的名字的第一個字。");
+            entity.Property(e => e.mark).HasComment("[room] 對話的版本：最新一列的編號和列數；有人傳、改、刪、釘選就換，畫面拿它判斷要不要重畫；沒有任何一列是空字串。");
+            entity.Property(e => e.member_count).HasComment("[room] 群組有幾個人（含自己）；跟一個人的對話是空的。");
+            entity.Property(e => e.member_names).HasComment("[room] 群組裡自己以外每個人的名字，用「、」接起來；跟一個人的對話是空字串。");
+            entity.Property(e => e.member_text).HasComment("[room] 群組名字後面寫的「N 人」；跟一個人的對話是空字串。");
+            entity.Property(e => e.mine).HasComment("[text][photo][file][card] 是不是登入的那一位傳的（自己傳的才能修改、刪除）。");
+            entity.Property(e => e.name).HasComment("[room] 對話的名稱：那個人的名字，群組的名稱（沒取是其他人的名字用「、」接起來）；[text][photo][file][card] 傳的人的名字。");
+            entity.Property(e => e.peer_id).HasComment("[room] 跟一個人的對話：那個人的帳號編號（跟自己是自己的）；群組是空的。");
+            entity.Property(e => e.pinned_at).HasComment("[text][photo][file][card] 釘選的時刻；沒釘選是空的。");
+            entity.Property(e => e.position).HasComment("[room] 清單的順序，由小到大：跟自己第一，再來照最後一則的時刻新的在前，沒傳過的照名字。");
+            entity.Property(e => e.reply_id).HasComment("[text][photo][file][card] 回覆的那一則的編號。");
+            entity.Property(e => e.reply_name).HasComment("[text][photo][file][card] 回覆的那一則是誰傳的。");
+            entity.Property(e => e.reply_text).HasComment("[text][photo][file][card] 回覆的那一則的字的第一行（圖片、文件是檔名，帳密是名稱和帳號）；那一則刪掉了是「這則訊息已刪除」。");
+            entity.Property(e => e.room_key).HasComment("哪一個對話：p 加那個人的帳號編號（跟自己是自己的），g 加群組的編號。");
+            entity.Property(e => e.room_type).HasComment("[room] one＝跟一個人（含自己），group＝群組。");
+            entity.Property(e => e.secret).HasComment("[card] 那一組的密碼，解開的原文。");
+            entity.Property(e => e.seek_text).HasComment("[room] 找名字比對的字（半形、小寫）：名稱和群組裡每個人的名字；轉發、新訊息的對話框用。");
+            entity.Property(e => e.size_text).HasComment("[photo][file] 檔案大小，例 248 KB、1.2 MB。");
+            entity.Property(e => e.state).HasComment("[room] listed＝平常列在清單上（跟自己、群組、傳過訊息的），hidden＝沒傳過訊息的同事（搜尋名字符合才列）；[text][photo][file][card] pinned＝釘選了，plain＝沒有。");
+            entity.Property(e => e.tail).HasComment("[room] 名稱後面寫的字：跟自己的對話是「（自己）」，其他是空字串。");
+            entity.Property(e => e.text).HasComment("[text] 現在的字（最後一次修改的）；[card] 那一組的帳號。");
+            entity.Property(e => e.title).HasComment("[photo][file] 檔名；[card] 那一組帳密的名稱。");
+            entity.Property(e => e.type).HasComment("room＝一個對話；text＝字；photo＝圖片；file＝文件；card＝帳密。");
+            entity.Property(e => e.updated_at).HasComment("[text][photo][file][card] 那一列最後一次改動的時刻。");
+            entity.Property(e => e.width).HasComment("[photo] 圖片原本的寬，像素。");
+            entity.Property(e => e.word).HasComment("[text][photo][file][card] 拿來引用的字：字、檔名，帳密是名稱和帳號。");
         });
 
         modelBuilder.Entity<vw_pm>(entity =>

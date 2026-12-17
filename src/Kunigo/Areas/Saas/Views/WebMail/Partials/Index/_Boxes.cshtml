@@ -1,12 +1,14 @@
 @model Kunigo.Areas.Saas.Logic.WebMailLogic.Boxes
 @* WebMail 左邊那一欄：自己的公司信箱，底下是固定的五個信件匣，再來是新增資料夾的輸入框，最後是自己開的資料夾；資料夾再多，輸入框的位置都不變。
    信件匣的 data-box 是它的代號、data-name 是它的名稱（搜尋框空的時候寫的字用它）、data-who 是它的清單裡對方叫什麼（排序的選單用它）；現在看的那一個是 active。
-   右邊的數字是資料庫算的：幾封未讀，草稿和垃圾郵件是裡面有幾封。
-   自己開的資料夾右邊有「⋯」：「重新命名」把名稱和編號帶進新增資料夾的輸入框（data-rename 是編號），「刪除」送給站台（data-do 是要做的事）。
+   右邊的數字是資料庫算的：幾封未讀，草稿和垃圾郵件是裡面有幾封；每一顆的名稱（aria-label）是畫面上的名稱接數字。
+   收件匣、垃圾郵件、自己開的資料夾右邊有「⋯」，裡面有「全部標成已讀取」（data-do 是要做的事）；其他的信件匣右邊留一樣寬的空位，數字才對齊。
+   自己開的資料夾：子資料夾排在上一層底下、往右縮一格（--wm-depth 是第幾層）；有子資料夾的前面有三角形（data-twist 是資料夾的編號），按了收起或展開，收起來的底下每一層都不列。
+   它的「⋯」多「新增子資料夾」（data-sub 是資料夾的編號，按了它底下那一份 wmSub 表單出現）、「重新命名」（名稱和編號帶進新增資料夾的輸入框，data-rename 是編號）、「刪除」。
    窄螢幕信件匣收成一列（寫現在這一個），按了展開全部；電腦寬度一直展開（d-md-block）。 *@
 <div class="fw-semibold text-truncate px-2 pt-1" title="@Model.mailbox">@Model.mailbox</div>
 
-<button type="button" class="wm-pick active d-md-none" data-bs-toggle="collapse" data-bs-target="#wmPicks" aria-expanded="false" aria-controls="wmPicks">
+<button type="button" class="wm-pick active d-md-none" data-bs-toggle="collapse" data-bs-target="#wmPicks" aria-expanded="false" aria-controls="wmPicks" aria-label="@($"{Model.name} {Model.count}".Trim())">
     <i data-lucide="@Model.icon" aria-hidden="true"></i>
     <span class="me-auto text-truncate">@Model.name</span>
     <span class="wm-count">@Model.count</span>
@@ -18,11 +20,20 @@
         @foreach (var one in Model.rows)
         {
             <div class="d-flex align-items-center gap-1">
-                <button type="button" id="wm-box-@one.code" data-box="@one.code" data-name="@one.name" data-who="@one.who" class="wm-pick wm-pane flex-fill @one.active" aria-current="@one.current">
+                <button type="button" id="wm-box-@one.code" data-box="@one.code" data-name="@one.name" data-who="@one.who" class="wm-pick wm-pane flex-fill @one.active" aria-current="@one.current" aria-label="@($"{one.name} {one.count}".Trim())">
                     <i data-lucide="@one.icon" aria-hidden="true"></i>
                     <span class="me-auto text-truncate">@one.name</span>
                     <span class="wm-count">@one.count</span>
                 </button>
+                <div class="dropdown" hidden="@(!one.all)">
+                    <button type="button" class="btn btn-outline-secondary border-0" id="wm-more-@one.code" data-bs-toggle="dropdown" aria-expanded="false" title="更多" aria-label="「@one.name」的動作">
+                        <i data-lucide="ellipsis" aria-hidden="true"></i>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><button type="button" class="dropdown-item" data-do="readall" data-box="@one.code">全部標成已讀取</button></li>
+                    </ul>
+                </div>
+                <span class="btn border-0 invisible" aria-hidden="true" hidden="@one.all"><i data-lucide="ellipsis"></i></span>
             </div>
         }
 
@@ -37,8 +48,12 @@
 
         @foreach (var one in Model.folders)
         {
-            <div class="d-flex align-items-center gap-1">
-                <button type="button" id="wm-box-@one.code" data-box="@one.code" data-name="@one.name" data-who="@one.who" class="wm-pick wm-pane flex-fill @one.active" aria-current="@one.current">
+            <div class="wm-folder d-flex align-items-center gap-1" style="--wm-depth: @one.depth">
+                <button type="button" class="wm-twist btn btn-outline-secondary border-0" data-twist="@one.id" aria-expanded="@one.open" hidden="@(!one.kids)" title="收起或展開" aria-label="收起或展開「@one.name」的子資料夾">
+                    <i data-lucide="chevron-down" aria-hidden="true"></i>
+                </button>
+                <span class="wm-twist btn border-0 invisible" aria-hidden="true" hidden="@one.kids"><i data-lucide="chevron-down"></i></span>
+                <button type="button" id="wm-box-@one.code" data-box="@one.code" data-name="@one.name" data-who="@one.who" class="wm-pick wm-pane flex-fill @one.active" aria-current="@one.current" aria-label="@($"{one.name} {one.count}".Trim())">
                     <i data-lucide="@one.icon" aria-hidden="true"></i>
                     <span class="me-auto text-truncate">@one.name</span>
                     <span class="wm-count">@one.count</span>
@@ -48,11 +63,21 @@
                         <i data-lucide="ellipsis" aria-hidden="true"></i>
                     </button>
                     <ul class="dropdown-menu dropdown-menu-end">
+                        <li><button type="button" class="dropdown-item" data-sub="@one.id">新增子資料夾</button></li>
                         <li><button type="button" class="dropdown-item" data-rename="@one.id" data-name="@one.name">重新命名</button></li>
+                        <li><button type="button" class="dropdown-item" data-do="readall" data-box="@one.code">全部標成已讀取</button></li>
                         <li><button type="button" class="dropdown-item" data-do="unfolder" data-id="@one.id">刪除</button></li>
                     </ul>
                 </div>
             </div>
+            <form class="wm-folder wm-sub" data-under="@one.id" autocomplete="off" style="--wm-depth: @(one.depth + 1)" hidden>
+                <input type="hidden" name="parent" value="@one.id" />
+                <div class="input-group flex-nowrap">
+                    <input type="text" class="form-control" name="name" id="wm-sub-@one.id" maxlength="50" placeholder="子資料夾" aria-label="「@one.name」底下的子資料夾名稱，打好按 Enter" aria-describedby="wm-sub-says-@one.id" />
+                    <span class="input-group-text text-body-secondary"><i data-lucide="folder-plus" aria-hidden="true"></i></span>
+                </div>
+                <div class="wm-says sp-warn" id="wm-sub-says-@one.id" role="status"></div>
+            </form>
         }
     </div>
 </div>

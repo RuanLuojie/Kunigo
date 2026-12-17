@@ -29,11 +29,11 @@ public class AuthorizeService(AuthorizeLogic logic)
     public AuthorizeLogic.GatePage LoadJoined(string? secret, string address, string? joinCode) =>
         logic.Join(secret, address, joinCode);
 
-    /// <summary>登出這一張票</summary>
-    /// <param name="employeeNo">登入那一位的 AD</param>
-    /// <param name="ticket">這一次拿著的票的編號</param>
-    public void LoadLoggedOut(string? employeeNo, string ticket) =>
-        logic.Logout(employeeNo, ticket);
+    /// <summary>登出這台瀏覽器拿著的票</summary>
+    /// <param name="secret">票根 Cookie 的值</param>
+    /// <param name="address">這一次請求的 IP</param>
+    public void LoadLoggedOut(string? secret, string address) =>
+        logic.Logout(secret, address);
 
     #endregion
 

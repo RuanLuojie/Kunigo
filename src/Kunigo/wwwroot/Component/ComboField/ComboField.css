@@ -27,6 +27,28 @@ combo-field {
     color: var(--fg-subtle);
 }
 
+/* 觸發鈕是輸入框（search）：前面一個放大鏡，字從放大鏡後面開始 */
+.cbf-field {
+    position: relative;
+    display: block;
+    margin: 0;
+}
+
+.cbf-field > svg {
+    position: absolute;
+    top: 50%;
+    left: 13px;
+    width: 16px;
+    height: 16px;
+    color: var(--fg-subtle);
+    transform: translateY(-50%);
+    pointer-events: none;
+}
+
+.cbf-field > .cbf-trigger {
+    padding-left: calc(13px + 16px + 8px);
+}
+
 /* 放在 input-group 裡：左邊接著前面的圖示，不圓角 */
 .input-group > combo-field:not(:first-child) .cbf-trigger {
     border-top-left-radius: 0;

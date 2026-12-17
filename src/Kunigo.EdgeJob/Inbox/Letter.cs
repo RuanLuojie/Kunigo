@@ -27,8 +27,11 @@ public class Letter
     /// <summary>主旨</summary>
     public string subject { get; set; } = string.Empty;
 
-    /// <summary>內文（純文字）</summary>
+    /// <summary>內文的純文字版；信只有 html 版的是空字串（mail 庫照 html 算）</summary>
     public string body { get; set; } = string.Empty;
+
+    /// <summary>內文的 html 版，信裡的圖換成 data: 網址；信只有純文字版的是空的</summary>
+    public string? html { get; set; }
 
     /// <summary>附件，JSON 陣列，一個一個 {"filename", "content"（base64）, "content_type"}</summary>
     public string files { get; set; } = "[]";
