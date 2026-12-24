@@ -1,0 +1,21 @@
+@* 一格：標題、輸入框，下面一行平常寫這一格填什麼，填錯時換成原因 *@
+@model string
+@{
+    var fault = ViewData.ModelState[ViewData.TemplateInfo.HtmlFieldPrefix]?.Errors.FirstOrDefault()?.ErrorMessage;
+    var wrong = (fault != null).ToString().ToLowerInvariant();
+    var note = $"{Html.IdForModel()}-note";
+}
+
+<label asp-for="@Model" class="col-form-label py-0 h-control-lg d-flex align-items-center text-nowrap">@ViewData["label"]</label>
+<div>
+    <div class="input-group">
+        <span class="input-group-text"><i data-lucide="@ViewData["icon"]"></i></span>
+        <input asp-for="@Model" class="form-control" type="@ViewData["type"]" autocomplete="@ViewData["auto"]" maxlength="@ViewData["max"]"
+               data-role="@ViewData["role"]" data-here="@ViewData["here"]" readonly="@(ViewData["here"] != null)"
+               aria-invalid="@wrong" aria-describedby="@note" required />
+    </div>
+    <p id="@note" class="d-flex align-items-center gap-2 small mt-1 mb-0" data-role="fault" data-error="@wrong">
+        <span class="rounded-circle bg-danger text-white flex-shrink-0" data-role="dot"><i data-lucide="triangle-alert"></i></span>
+        <span class="flex-fill">@(fault ?? ViewData["note"])</span>
+    </p>
+</div>

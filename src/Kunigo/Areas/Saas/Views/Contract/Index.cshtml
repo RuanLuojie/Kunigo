@@ -1,0 +1,43 @@
+@* 合約範本頁：管理員看每一份範本，在面板裡放檔、改名稱，看檔裡讀到哪些欄位 *@
+@model List<Models.Kunigo.vw_contract>
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "合約範本";
+    var groups = new[] { (name: "系統欄位", rows: Model.Where(one => one.kind == "whole").Select(one => one.name).ToList()), (name: "項目欄位", rows: Model.Where(one => one.kind == "each").Select(one => one.name).ToList()), (name: "客戶填寫欄位", rows: new List<string?> { "客戶填：名稱" }) };
+}
+
+<div class="container py-3" id="contract"
+     data-list-url="@Url.Action("List")" data-log-url="@Url.Action("Log")" data-read-url="@Url.Action("Read")" data-file-url="@Url.Action("File")"
+     data-save-url="@Url.Action("Save")" data-act-urls='@Json.Serialize(new { delete = Url.Action("Delete"), restore = Url.Action("Restore") })'>
+    @Html.AntiForgeryToken()
+    <div id="page"></div>
+</div>
+<aside id="panel" class="offcanvas sp-panel" tabindex="-1" aria-label="填資料" data-bs-backdrop="false" data-bs-scroll="true"></aside>
+
+<template id="contractMarks">
+    <fieldset class="sp-group">
+        <legend>可用欄位<span class="sp-cap fw-normal ms-2" role="status">按一下複製，貼進 Word 檔要換上內容的地方</span></legend>
+        <div class="d-flex flex-column gap-2">
+            @foreach (var group in groups)
+            {
+                <div class="d-flex gap-2">
+                    <span class="sp-name">@group.name</span>
+                    <div class="flex-fill d-flex flex-wrap gap-1">
+                        @foreach (var one in group.rows)
+                        {
+                            <button type="button" class="btn btn-sm btn-outline-secondary" data-mark title="複製"><span>@("{{" + one + "}}")</span></button>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+        <ul class="sp-cap mt-2 mb-0 ps-3">
+            <li>項目欄位：寫在 Word 表格的同一列，報價單有幾項就有幾列</li>
+            <li>客戶填寫欄位：「名稱」換成要客戶填的那一格，例：@("{{客戶填：統一編號}}")</li>
+        </ul>
+    </fieldset>
+</template>
+
+@section Scripts {
+    <script src="~/Saas/js/Contract.js" asp-append-version="true"></script>
+}

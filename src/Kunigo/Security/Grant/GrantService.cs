@@ -1,39 +1,35 @@
-using System.Collections.Concurrent;
-using Models.Access;
+using Models.Shared;
 
 namespace Kunigo.Security.Grant;
 
-/// <summary>授權查詢：網址過濾器、畫面元素、側欄、首頁共用</summary>
-/// <remarks>一個請求一個實體（Scoped）：同一請求只查一次 vw_grant。</remarks>
-public class GrantService(GrantStore store)
+/// <summary>授權查詢：網址過濾器、畫面元素、外框、首頁共用；問的都是登入的那一位（連線設定 app.account_id）</summary>
+public class GrantService(GrantLogic logic)
 {
-    /// <summary>本次請求查過的授權列</summary>
-    private readonly ConcurrentDictionary<int, List<vw_grant>> held = new();
-
     #region 授權
 
-    /// <summary>單一帳號的授權列</summary>
-    /// <param name="accountId">帳號編號；未登入為 0</param>
-    public List<vw_grant> LoadGrantList(int accountId) =>
-        held.GetOrAdd(accountId, store.QueryGrantList);
+    /// <summary>授權列：登入那一位的每一列授權和他的首頁</summary>
+    public List<vw_asset_registry> LoadGrantList() =>
+        logic.List();
 
-    /// <summary>這個人在一個畫面不能按的按鈕：代號；沒有是零筆</summary>
-    /// <param name="accountId">帳號編號；未登入為 0</param>
-    /// <param name="controller">控制器</param>
-    /// <param name="action">動作</param>
-    public List<string> LoadDeniedList(int accountId, string? controller, string? action)
-    {
-        var rows = LoadGrantList(accountId);
+    /// <summary>畫面元素無授權：data-asset 代碼</summary>
+    public bool LoadHidden(string? code) =>
+        logic.Hidden(code);
 
-        return GrantLogic.Denied(rows, GrantLogic.Page(rows, controller, action));
-    }
+    /// <summary>登入的那一位在一個畫面不能按的按鈕：代號；沒有是零筆</summary>
+    public List<string> LoadDeniedList(string? controller, string? action) =>
+        logic.Denied(controller, action);
 
-    /// <summary>這個人能不能進這個網址</summary>
-    /// <param name="accountId">帳號編號；未登入為 0</param>
-    /// <param name="controller">控制器；不是控制器的動作是空的</param>
-    /// <param name="action">動作</param>
-    public bool LoadEntry(int accountId, string? controller, string? action) =>
-        store.QueryEntry(accountId, controller, action);
+    /// <summary>按鈕授權：送來的動作裡有沒有他不能按的按鈕</summary>
+    public bool LoadRefused(string? controller, string? action, IEnumerable<string> keys) =>
+        logic.Refused(controller, action, keys);
+
+    /// <summary>外框的目錄：列在功能選單的那幾項</summary>
+    public List<vw_asset_registry> LoadMenu() =>
+        logic.Menu();
+
+    /// <summary>進網址：登入那一位能不能進這個網址</summary>
+    public bool LoadEntry(string? controller, string? action) =>
+        logic.Entry(controller, action);
 
     #endregion
 }

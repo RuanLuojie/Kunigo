@@ -1,0 +1,61 @@
+@* 報價：PM 看一個案件的每一張報價單，開新的、改還沒給客戶的 *@
+@using System.Text.Json
+@using Kunigo.Areas.Saas.Logic
+@model List<Models.Kunigo.vw_pm>
+@{
+    var open = string.Concat((ViewData["case"] as Models.Kunigo.vw_pm)?.quote_new);
+    var fault = string.Concat(ViewData["fault"]);
+    var stop = ((List<Models.Kunigo.vw_contract>)ViewData["templates"]!).Count > 0 ? "" : fault;
+}
+@if (open != "" || Model.Any(one => one.can_edit == true))
+{
+    <div class="d-flex flex-wrap align-items-center gap-2 px-3 py-2 border-bottom" id="pmQuoteBar" hidden="@(open == "" && stop == "")">
+        <button type="button" class="btn btn-outline-secondary text-nowrap" data-quote="open" hidden="@(open == "")" disabled="@(stop != "")">
+            <svg class="sp-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>
+            <span>@open</span>
+        </button>
+        <span class="sp-cap sp-warn mf-warn">@stop</span>
+    </div>
+    <partial name="Partials/Index/_FormDataSheet" model="Model" />
+}
+@foreach (var one in Model)
+{
+    <article class="d-flex flex-column gap-2 px-3 py-3 border-bottom" data-sheet="@one.id">
+        <div class="d-flex flex-wrap align-items-center gap-2 min-h-row">
+            <span class="font-monospace fw-semibold text-nowrap">@one.quote_no</span>
+            <span class="text-nowrap me-auto">@one.state_text</span>
+            <span class="d-flex gap-2" data-quote="acts">
+                <button type="button" class="btn btn-outline-danger text-nowrap" data-quote="ask" hidden="@(one.can_drop != true)"><svg class="sp-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"></path><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path></svg><span>刪除</span></button>
+                <button type="button" class="btn btn-outline-secondary text-nowrap" data-quote="edit" hidden="@(one.can_edit != true)" disabled="@(stop != "")"><svg class="sp-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"></path><path d="m15 5 4 4"></path></svg><span>修改</span></button>
+                @if (one.contract_id is { } contract)
+                {
+                    <a class="btn btn-outline-secondary text-nowrap" href="@Url.Action("Contract", new { sheet = contract })" download>
+                        <svg class="sp-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"></path><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="m7 10 5 5 5-5"></path></svg>
+                        <span>下載合約</span>
+                    </a>
+                }
+            </span>
+            <span class="d-flex flex-wrap align-items-center gap-2" data-quote="sure" hidden>
+                <span>刪掉就拿不回來</span>
+                <button type="button" class="btn btn-outline-secondary text-nowrap" data-quote="keep">取消</button>
+                <button type="button" class="btn btn-outline-danger text-nowrap" data-quote="drop"><svg class="sp-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"></path><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path></svg><span>刪除 @one.quote_no</span></button>
+            </span>
+        </div>
+        <div class="sp-cap sp-warn mf-warn" data-quote="fault" role="alert" hidden></div>
+        <dl class="pm-facts mb-0">
+            <dt>有效期限</dt><dd>@one.valid_text</dd>
+            <dt>給客戶</dt><dd>@one.given_text</dd>
+            <dt>合約範本</dt><dd>@one.template_name</dd>
+            @if (one.applied_text != null)
+            {
+                <dt>送出申請</dt><dd>@one.applied_text</dd>
+            }
+            @foreach (var told in JsonSerializer.Deserialize<List<PmLogic.Told>>(one.answers ?? "[]")!)
+            {
+                <dt>@told.name</dt><dd>@told.value</dd>
+            }
+        </dl>
+        <partial name="_Items" model="@JsonSerializer.Deserialize<List<PmLogic.Item>>(one.items!)" view-data='@new ViewDataDictionary(ViewData) { ["total"] = one.total_text }' />
+    </article>
+}
+<div class="pm-none px-3 py-5 text-center sp-cap" hidden="@(Model.Count > 0)">@(open == "" ? "還沒有報價單；客戶確認樣品之後在這裡開" : "還沒有報價單")</div>

@@ -1,0 +1,14 @@
+@* 在 Cloudflare 的狀態：放上去了、正在放、沒放上去的原因 *@
+@model Models.Shared.vw_firewall
+@switch (Model.state)
+{
+    case "on":
+        <span class="d-flex gap-1"><i data-lucide="check" class="sp-icon sp-done mt-1" aria-hidden="true"></i><span class="text-break">@Model.state_text</span></span>
+        break;
+    case "refused":
+        <span class="d-flex gap-1 sp-warn"><i data-lucide="triangle-alert" class="sp-icon mt-1" aria-hidden="true"></i><span class="text-break">@Model.state_text</span></span>
+        break;
+    default:
+        <span class="text-break">@Model.state_text</span>
+        break;
+}

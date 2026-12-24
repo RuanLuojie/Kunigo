@@ -1,25 +1,26 @@
+using Kunigo.Database;
 using Kunigo.MailJob.Core;
+using Kunigo.Job;
 
 namespace Kunigo.MailJob.Mail;
 
-/// <summary>寄信的入口：mail 庫有信寫進來、管理員要重寄、寄件服務改了（mail_queued）就醒，沒通知也每 60 秒醒一次</summary>
-public class MailWorker(IServiceScopeFactory scopes, Databases databases, RoundWorker.RoundSettings settings, ILogger<MailWorker> logger)
+/// <summary>寄信的入口：有信排進來、管理員要重寄、寄件服務改了就醒來寄，每一輪順便把 Resend 的權杖換新</summary>
+public class MailWorker(IServiceScopeFactory scopes, DatabaseSettings database, RoundWorker.RoundSettings settings, ILogger<MailWorker> logger)
     : RoundWorker(scopes, settings, logger)
 {
-    /// <summary>這一塊的名字</summary>
+    /// <summary>名字：記錄裡寫的這一塊的名稱</summary>
     protected override string Name => "寄信";
 
-    /// <summary>聽 mail 庫的 mail_queued</summary>
-    protected override IEnumerable<(string ConnectionString, string Channel)> Channels =>
-        [(databases.Listening(Databases.Mail), "mail_queued")];
+    /// <summary>要聽的通知：mail_queued</summary>
+    protected override IEnumerable<NoticeSource> Channels =>
+        [new NoticeSource { connection_string = database.Listening("shared"), account_sql = AccountConnection.Sql, channel = "mail_queued" }];
 
-    /// <summary>寄一輪</summary>
-    /// <param name="services">這一輪的 DI 範圍</param>
-    /// <param name="woken">是不是被通知叫醒</param>
-    /// <param name="stoppingToken">程式結束</param>
+    /// <summary>寄一輪：先把快到期的 Resend 權杖換新，再把排著的信寄出去</summary>
     protected override async Task<Round> RunAsync(IServiceProvider services, bool woken, CancellationToken stoppingToken)
     {
-        await services.GetRequiredService<MailService>().SendQueuedAsync(stoppingToken);
+        var mail = services.GetRequiredService<MailService>();
+        await mail.RenewAsync(stoppingToken);
+        await mail.SendQueuedAsync(stoppingToken);
 
         return new Round();
     }

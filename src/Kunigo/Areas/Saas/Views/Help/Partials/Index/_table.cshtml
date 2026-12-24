@@ -1,17 +1,20 @@
-@model Kunigo.Areas.Saas.Core.HelpBlock
-@* 表格：欄位、訊息、按鍵這類一項對一項的 *@
+@* 表格：寫欄位、訊息、按鍵這類一項對一項的 *@
+@model Models.Shared.vw_help
+@{
+    var rows = Model.items!.Chunk(Model.column_count!.Value).ToList();
+}
 <div class="table-responsive mb-3">
     <table class="table table-sm table-bordered mb-0">
         <thead class="table-light">
             <tr>
-                @foreach (var cell in Model.head!)
+                @foreach (var cell in rows[0])
                 {
                     <th scope="col" class="text-nowrap">@cell</th>
                 }
             </tr>
         </thead>
         <tbody>
-            @foreach (var row in Model.rows!)
+            @foreach (var row in rows.Skip(1))
             {
                 <tr>
                     @foreach (var cell in row)

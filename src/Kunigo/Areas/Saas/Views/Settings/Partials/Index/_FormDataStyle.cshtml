@@ -1,0 +1,160 @@
+@* 站台樣式表單：管理員設定站台的標題、標誌、給搜尋引擎和分享看的、主色、登入頁的背景，最上面先看到樣子 *@
+@model List<Models.Shared.vw_site_style>
+@{
+    var now = Model.First(row => row.type == "style");
+    var original = Model.First(row => row.type == "default");
+    var colored = now.wall_color != null;
+}
+<form id="FormDataStyle" method="post" asp-action="SaveStyle" autocomplete="off" novalidate data-preview="@Url.Action("StylePreview")" data-picture="@Url.Action("StylePicture")">
+    <section class="card mb-3 sticky-md-top st-seen" aria-label="預覽">
+        <div class="card-header d-flex flex-wrap align-items-center gap-3 sp-head">
+            <h2 class="fs-body fw-semibold m-0 text-nowrap">預覽</h2>
+            <span class="me-auto sp-cap">按「儲存」之後，每一個人下一次打開頁面就是這樣</span>
+        </div>
+        <div id="stylePreview" class="p-3">
+            <partial name="Partials/Index/_StylePreview" model="now" />
+        </div>
+    </section>
+
+    <section class="card mb-3">
+        <div class="card-header d-flex flex-wrap align-items-center gap-3 sp-head">
+            <h2 class="fs-body fw-semibold m-0 text-nowrap">名稱和標誌</h2>
+        </div>
+        <div class="cp-rows">
+            <div class="cp-row px-3 py-2" data-name="標題">
+                <div class="row g-2 align-items-center">
+                    <div class="col-12 col-md-6">
+                        <label class="d-block" for="styleTitle">標題</label>
+                        <div class="sp-cap">左上角、登入頁、瀏覽器分頁上的名字</div>
+                    </div>
+                    <div class="col-12 col-md-6 d-flex align-items-center gap-2">
+                        <input class="form-control" type="text" maxlength="50" id="styleTitle" name="title" value="@now.title" data-original="@original.title" required />
+                        <button type="button" class="btn btn-outline-secondary text-nowrap" data-back aria-label="標題改回預設">改回預設</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="cp-row px-3 py-2" data-name="標誌">
+                <div class="row g-2 align-items-center">
+                    <div class="col-12 col-md-6">
+                        <div>標誌</div>
+                        <div class="sp-cap" data-says="PNG、JPG、WebP、SVG 放一張，各種大小的圖示自己做好" role="status">PNG、JPG、WebP、SVG 放一張，各種大小的圖示自己做好</div>
+                    </div>
+                    <div class="col-12 col-md-6 d-flex align-items-center justify-content-md-end gap-2">
+                        <input class="form-control" type="text" name="logo" value="@now.logo" data-original="@original.logo" hidden />
+                        <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" data-put="logo" aria-label="標誌的圖檔" hidden />
+                        <button type="button" class="btn btn-outline-secondary d-inline-flex align-items-center gap-1 text-nowrap" data-pick aria-label="選標誌的圖"><i data-lucide="image-up" aria-hidden="true"></i><span>選圖</span></button>
+                        <button type="button" class="btn btn-outline-secondary text-nowrap" data-back aria-label="標誌改回預設">改回預設</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="cp-row px-3 py-2" data-name="客戶頁標誌">
+                <div class="row g-2 align-items-center">
+                    <div class="col-12 col-md-6">
+                        <div>客戶頁標誌</div>
+                        <div class="sp-cap" data-says="Design 和報價單上的；預設用上面的標誌" role="status">Design 和報價單上的；預設用上面的標誌</div>
+                    </div>
+                    <div class="col-12 col-md-6 d-flex align-items-center justify-content-md-end gap-2">
+                        <input class="form-control" type="text" name="client_logo" value="@now.client_logo" data-original="@original.client_logo" hidden />
+                        <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" data-put="logo" aria-label="客戶頁標誌的圖檔" hidden />
+                        <button type="button" class="btn btn-outline-secondary d-inline-flex align-items-center gap-1 text-nowrap" data-pick aria-label="選客戶頁標誌的圖"><i data-lucide="image-up" aria-hidden="true"></i><span>選圖</span></button>
+                        <button type="button" class="btn btn-outline-secondary text-nowrap" data-back aria-label="客戶頁標誌改回預設">改回預設</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="card mb-3">
+        <div class="card-header d-flex flex-wrap align-items-center gap-3 sp-head">
+            <h2 class="fs-body fw-semibold m-0 text-nowrap">顏色和背景</h2>
+        </div>
+        <div class="cp-rows">
+            <div class="cp-row px-3 py-2" data-name="主色">
+                <div class="row g-2 align-items-center">
+                    <div class="col-12 col-md-6">
+                        <label class="d-block" for="styleAccent">主色</label>
+                        <div class="sp-cap">主要按鈕、連結、現在選的那一項</div>
+                    </div>
+                    <div class="col-12 col-md-6 d-flex align-items-center gap-2">
+                        <color-field class="flex-fill" fid="styleAccent" name="accent" label="主色" value="@now.accent" data-original="@original.accent"></color-field>
+                        <button type="button" class="btn btn-outline-secondary text-nowrap" data-back aria-label="主色改回預設">改回預設</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="cp-row px-3 py-2" data-name="登入頁的背景">
+                <div class="row g-2 align-items-center">
+                    <div class="col-12 col-md-6">
+                        <div id="styleWall">登入頁的背景</div>
+                        <div class="sp-cap" data-says="一張圖，或一個純色" role="status">一張圖，或一個純色</div>
+                    </div>
+                    <div class="col-12 col-md-6 d-flex flex-wrap align-items-center gap-2" role="radiogroup" aria-labelledby="styleWall">
+                        <div class="d-flex align-items-center gap-2 w-100">
+                            <label class="form-check st-way m-0 me-auto"><input class="form-check-input" type="radio" name="wall_type" value="picture" checked="@(!colored)" /><span>圖</span></label>
+                            <input class="form-control" type="text" name="wall" value="@now.wall" data-original="@original.wall" hidden />
+                            <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" data-put="wall" aria-label="登入頁背景的圖檔" hidden />
+                            <button type="button" class="btn btn-outline-secondary d-inline-flex align-items-center gap-1 text-nowrap" data-pick aria-label="選登入頁背景的圖"><i data-lucide="image-up" aria-hidden="true"></i><span>選圖</span></button>
+                            <button type="button" class="btn btn-outline-secondary text-nowrap" data-back aria-label="登入頁的背景改回預設">改回預設</button>
+                        </div>
+                        <div class="d-flex align-items-center gap-2 w-100">
+                            <label class="form-check st-way m-0 me-auto"><input class="form-check-input" type="radio" name="wall_type" value="color" checked="@colored" /><span>純色</span></label>
+                            <fieldset class="st-color" disabled="@(!colored)"><color-field fid="styleWallColor" name="wall_color" label="登入頁背景的顏色" value="@(now.wall_color ?? "#f2f2f1")"></color-field></fieldset>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="card mb-3">
+        <div class="card-header d-flex flex-wrap align-items-center gap-3 sp-head">
+            <h2 class="fs-body fw-semibold m-0 text-nowrap">搜尋引擎和分享</h2>
+        </div>
+        <div class="cp-rows">
+            <div class="cp-row px-3 py-2" data-name="描述">
+                <div class="row g-2 align-items-center">
+                    <div class="col-12 col-md-6">
+                        <label class="d-block" for="styleDescription">描述</label>
+                        <div class="sp-cap">搜尋結果，和把站台網址貼到 LINE 時的那一段</div>
+                    </div>
+                    <div class="col-12 col-md-6 d-flex align-items-center gap-2">
+                        <textarea class="form-control" rows="3" maxlength="200" id="styleDescription" name="description" data-original="@original.description">@now.description</textarea>
+                        <button type="button" class="btn btn-outline-secondary text-nowrap" data-back aria-label="描述改回預設">改回預設</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="cp-row px-3 py-2" data-name="分享時的圖">
+                <div class="row g-2 align-items-center">
+                    <div class="col-12 col-md-6">
+                        <div>分享時的圖</div>
+                        <div class="sp-cap" data-says="裁成 1200 × 630；預設用標誌" role="status">裁成 1200 × 630；預設用標誌</div>
+                    </div>
+                    <div class="col-12 col-md-6 d-flex align-items-center justify-content-md-end gap-2">
+                        <input class="form-control" type="text" name="share" value="@now.share" data-original="@original.share" hidden />
+                        <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" data-put="share" aria-label="分享時的圖檔" hidden />
+                        <button type="button" class="btn btn-outline-secondary d-inline-flex align-items-center gap-1 text-nowrap" data-pick aria-label="選分享時的圖"><i data-lucide="image-up" aria-hidden="true"></i><span>選圖</span></button>
+                        <button type="button" class="btn btn-outline-secondary text-nowrap" data-back aria-label="分享時的圖改回預設">改回預設</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="cp-row px-3 py-2" data-name="搜尋引擎收錄">
+                <div class="row g-2 align-items-center">
+                    <div class="col-12 col-md-6">
+                        <label class="d-block" for="styleListed">搜尋引擎收錄</label>
+                        <div class="sp-cap"><span data-when="on">Google 這類搜尋引擎找得到登入頁，其他頁和給客戶的網址都找不到</span><span data-when="off">Google 這類搜尋引擎找不到這個站台</span></div>
+                    </div>
+                    <div class="col-12 col-md-6 d-flex align-items-center gap-2">
+                        <label class="form-check form-switch sp-switch m-0">
+                            <input class="form-check-input" type="checkbox" role="switch" id="styleListed" name="is_listed" value="true" checked="@(now.is_listed == true)" data-original="@(original.is_listed == true ? "true" : "false")" />
+                        </label>
+                        <button type="button" class="btn btn-outline-secondary text-nowrap" data-back aria-label="搜尋引擎收錄改回預設">改回預設</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+</form>

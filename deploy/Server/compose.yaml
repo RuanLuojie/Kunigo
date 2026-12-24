@@ -1,0 +1,89 @@
+# 用 Docker 跑 Kunigo：在這個檔所在的資料夾執行 docker compose up -d
+# 跑的是旁邊的 bin、database，跟不用 Docker 的是同一份；設定檔在 settings，資料庫的資料在 run/Postgres
+# 只有這台電腦連得到：http://localhost:5080；5080 有別的程式在用，在旁邊新增 .env，寫一行 PORT=<別的埠>
+name: kunigo
+
+x-dotnet: &dotnet
+  image: mcr.microsoft.com/dotnet/aspnet:10.0@sha256:48d998547a4ababd526e52f9d11420393ca8671648025978813ec7f46feae8b4
+  working_dir: /kunigo
+  user: "1654"
+  init: true
+  depends_on:
+    setup:
+      condition: service_completed_successfully
+  restart: unless-stopped
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
+    init: true
+    # 關掉前要把資料寫進硬碟，硬碟慢時要幾分鐘；沒寫完就關，下次啟動要先修復
+    stop_grace_period: 10m
+    environment:
+      # 最高權限的帳號只在這個容器裡面用，不用密碼；從外面連的密碼每次都是亂數，沒有人知道
+      POSTGRES_PASSWORD_FILE: /proc/sys/kernel/random/uuid
+      # 建資料夾時硬碟慢，等到 10 分鐘
+      PGCTLTIMEOUT: "600"
+      # 查完就把記憶體還給電腦；不然每條連線用久了各佔 200 MB
+      MALLOC_TRIM_THRESHOLD_: "8388608"
+      MALLOC_MMAP_THRESHOLD_: "4194304"
+    volumes:
+      - ./run/Postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-h", "127.0.0.1"]
+      interval: 5s
+      start_period: 60m
+      start_interval: 2s
+      retries: 3
+    restart: unless-stopped
+
+  # 建資料庫、換新版時更新資料庫；都做過了就什麼都不動
+  setup:
+    image: pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
+    network_mode: service:postgres
+    working_dir: /kunigo
+    entrypoint: ["psql", "-h", "localhost", "-U", "postgres"]
+    command: ["-f", "database/Postgres/init.sql", "-f", "database/Postgres/update.sql"]
+    # 這個映像檔給資料庫留的那一格：只有 postgres 用得到，這裡放記憶體，不多留一格空的
+    tmpfs: /var/lib/postgresql/data
+    volumes:
+      - ./database:/kunigo/database:ro
+      - ./settings:/kunigo/settings
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  site:
+    <<: *dotnet
+    command: ["dotnet", "bin/Kunigo/Kunigo.dll"]
+    environment: &where
+      Database__Host: postgres
+      Database__Port: "5432"
+      Site__Host: "*"
+      Site__Port: ${PORT:-5080}
+      ASPNETCORE_HTTP_PORTS: ""
+    volumes:
+      - ./bin/Kunigo:/kunigo/bin/Kunigo:ro
+      - ./settings/Kunigo:/kunigo/settings/Kunigo:ro
+    # 接網域的程式跑在容器裡時，在 compose.override.yaml 加上它的網路
+    networks:
+      default:
+    ports:
+      - "127.0.0.1:${PORT:-5080}:${PORT:-5080}"
+
+  mailjob:
+    <<: *dotnet
+    command: ["dotnet", "bin/Kunigo.MailJob/Kunigo.MailJob.dll"]
+    environment: *where
+    volumes:
+      - ./bin/Kunigo.MailJob:/kunigo/bin/Kunigo.MailJob:ro
+      - ./settings/Kunigo.MailJob:/kunigo/settings/Kunigo.MailJob:ro
+
+  edgejob:
+    <<: *dotnet
+    command: ["dotnet", "bin/Kunigo.EdgeJob/Kunigo.EdgeJob.dll"]
+    environment: *where
+    volumes:
+      - ./bin/Kunigo.EdgeJob:/kunigo/bin/Kunigo.EdgeJob:ro
+      - ./settings/Kunigo.EdgeJob:/kunigo/settings/Kunigo.EdgeJob:ro

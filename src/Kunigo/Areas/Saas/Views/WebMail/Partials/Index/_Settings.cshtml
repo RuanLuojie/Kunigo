@@ -1,8 +1,8 @@
-@model Kunigo.Areas.Saas.Logic.WebMailLogic.Settings
-@* WebMail 設定：清單和讀信兩欄合成的一整塊，排法照 Gmail 的設定頁。最上面一列左邊寫「WebMail 設定」、右邊「關閉」（窄螢幕整個畫面是設定，改成左邊一顆「返回」；data-unset 的按了回到信件清單和讀信）。
-   下一列是「簽名」「規則」兩個分頁，跟信件清單的「全部」「未讀取」同一種，從齒輪打開時選「簽名」，從一封信的「用寄件者建立規則」打開時選「規則」（Model.rule）；選了哪一個，底下就是那一頁（data-page 是哪一頁）。
-   每一頁一個設定一列（wm-set-row），列和列之間一條細線；左欄是名稱、底下一行小字說明，右欄是內容；窄螢幕名稱和說明在上、內容在下。
-   簽名是 _FormDataSignature；規則那一塊（wmRules，裡面是 _Rules）開表單、建立、儲存、取消、刪除時跟站台重新要。 *@
+@* 設定：讓公司人員改簽名和收信規則 *@
+@model Models.Shared.vw_mail
+@{
+    var rule = string.Concat(ViewData["open"]) == "new";
+}
 <div class="wm-pane flex-fill d-flex flex-column">
     <div class="border-bottom flex-shrink-0">
         <div class="p-2">
@@ -19,9 +19,9 @@
             </div>
         </div>
         <div class="d-flex flex-wrap align-items-center gap-1 px-2 pb-2" role="radiogroup" aria-label="設定的分頁">
-            <input type="radio" class="btn-check" name="page" id="wmPageSign" value="sign" checked="@(!Model.rule)" />
+            <input type="radio" class="btn-check" name="page" id="wmPageSign" value="sign" checked="@(!rule)" />
             <label class="btn wm-only text-nowrap" for="wmPageSign">簽名</label>
-            <input type="radio" class="btn-check" name="page" id="wmPageRule" value="rule" checked="@Model.rule" />
+            <input type="radio" class="btn-check" name="page" id="wmPageRule" value="rule" checked="@rule" />
             <label class="btn wm-only text-nowrap" for="wmPageRule">規則</label>
         </div>
     </div>
@@ -46,7 +46,7 @@
                     <p class="sp-cap m-0" id="wmRuleDesc">信進收件匣時照順序比對，符合的都做</p>
                 </div>
                 <div class="wm-set-body" id="wmRules">
-                    <partial name="Partials/Index/_Rules" model="Model.rules" />
+                    <partial name="Partials/Index/_Rules" model="@((List<Models.Shared.vw_mail>)ViewData["rules"]!)" />
                 </div>
             </div>
         </div>

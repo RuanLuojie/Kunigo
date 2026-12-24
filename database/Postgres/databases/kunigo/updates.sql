@@ -1,0 +1,6 @@
+-- kunigo 庫的表從舊版改到這一版：改過表的每一版一個檔 updates/<版本>.sql，照版本由小到大排，:was 是這一庫現在的版本
+-- 一版寫這四行：
+--   SELECT :'was'::integer[] < ARRAY[0,2,0] AS is_older \gset
+--   \if :is_older
+--   \ir updates/0.2.0.sql
+--   \endif

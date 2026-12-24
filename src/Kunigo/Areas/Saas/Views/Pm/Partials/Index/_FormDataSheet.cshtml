@@ -1,0 +1,80 @@
+@* 報價單的表單：PM 開一張新的，或改還沒給客戶的那一張 *@
+@using System.Text.Json
+@using Kunigo.Areas.Saas.Logic
+@model List<Models.Kunigo.vw_pm>
+@{
+    var row = (Models.Kunigo.vw_pm)ViewData["case"]!;
+    var templates = (List<Models.Kunigo.vw_contract>)ViewData["templates"]!;
+    var template = templates.Count == 1 ? templates[0].id : row.template_id;
+    var held = Model.FirstOrDefault(one => one.can_edit == true);
+}
+<div class="pm-form border-bottom" id="FormDataSheet" role="group" aria-label="@(held?.quote_no ?? row.quote_new)" hidden
+     data-sheet="@(held?.id ?? "0")" data-start='@Json.Serialize(JsonSerializer.Deserialize<List<PmLogic.Item>>(row.items ?? "[]")!.Select(one => new { id = held == null ? null : one.id, one.name, one.quantity, one.price }))' data-valid="@row.valid_text" data-template="@string.Concat(template)">
+    <div class="sticky-top bg-body px-3 py-2 border-bottom">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <h3 class="fs-body fw-semibold mb-0">@(held == null ? row.quote_new : "修改 " + held.quote_no)</h3>
+            <span class="d-flex align-items-center gap-2 sp-cap" data-role="draft" hidden><span>這是上次沒存的內容</span><button type="button" class="btn btn-link btn-sm p-0" data-quote="origin">還原</button></span>
+            <span class="d-flex gap-2 ms-auto">
+                <button type="button" class="btn btn-outline-secondary text-nowrap" data-quote="shut">取消</button>
+                <button type="button" class="btn btn-primary text-nowrap" data-quote="save"><svg class="sp-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"></path><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"></path><path d="M7 3v4a1 1 0 0 0 1 1h7"></path></svg><span>儲存</span></button>
+            </span>
+        </div>
+        <div><p class="sp-cap sp-warn mf-warn mb-0 pt-1" data-fault="" role="alert"></p></div>
+    </div>
+    <div class="d-flex flex-column gap-3 p-3">
+    <div class="d-flex flex-column gap-2">
+        <div class="pm-item pm-head sp-cap" aria-hidden="true"><span></span><span></span><span>項目</span><span class="text-end">數量</span><span class="text-end">單價</span><span class="text-end">小計</span><span></span></div>
+        <ol class="list-unstyled d-flex flex-column gap-2 mb-0" id="pmItems"></ol>
+        <p class="sp-cap sp-warn mf-warn mb-0" data-fault="items" role="alert"></p>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <button type="button" class="btn btn-outline-secondary text-nowrap" data-quote="add">
+                <svg class="sp-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="M12 5v14"></path></svg>
+                <span>加一項</span>
+            </button>
+            <span class="sp-cap" data-role="gone" role="status"></span>
+            <button type="button" class="btn btn-link btn-sm p-0" data-quote="back" hidden>復原</button>
+            <span class="ms-auto d-flex align-items-baseline gap-3"><span class="fw-semibold text-nowrap">合計（新台幣元）</span><output class="font-monospace fw-semibold" id="pmTotal">—</output></span>
+        </div>
+    </div>
+    <div class="pm-pairs">
+        <label for="pmValid">有效期限</label>
+        <div>
+            <date-time-field id="pmUntil" fid="pmValid" time="off" value="@row.valid_text"></date-time-field>
+            <p class="sp-cap sp-warn mf-warn mb-0" data-fault="valid_until" role="alert"></p>
+        </div>
+        @if (templates.Count > 1)
+        {
+            <label for="pmTemplatePick">合約範本</label>
+            <div>
+                <combo-field id="pmTemplate" fid="pmTemplatePick" label="合約範本" empty="選一份">
+                    @foreach (var one in templates)
+                    {
+                        <option value="@one.id">@one.name</option>
+                    }
+                </combo-field>
+                <p class="sp-cap sp-warn mf-warn mb-0" data-fault="template_id" role="alert"></p>
+            </div>
+        }
+    </div>
+    </div>
+</div>
+<template id="pmItem">
+    <li class="pm-item">
+        <div class="pm-row">
+            <button type="button" class="btn btn-outline-secondary border-0 square-control-lg pm-grip" data-quote="grip" aria-label="改順序，按上下鍵移動" title="拖曳改順序">
+                <svg class="sp-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="12" r="1"></circle><circle cx="9" cy="5" r="1"></circle><circle cx="9" cy="19" r="1"></circle><circle cx="15" cy="12" r="1"></circle><circle cx="15" cy="5" r="1"></circle><circle cx="15" cy="19" r="1"></circle></svg>
+            </button>
+            <span class="pm-no sp-cap font-monospace"></span>
+            <input type="text" class="form-control" data-cell="name" aria-label="項目" autocomplete="off" />
+            <button type="button" class="btn btn-outline-secondary border-0 square-control-lg pm-drop" data-quote="away" aria-label="刪除項目" title="刪除項目">
+                <svg class="sp-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"></path><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path></svg>
+            </button>
+        </div>
+        <div class="pm-row">
+            <label class="pm-cell"><span class="sp-cap">數量</span><input type="text" inputmode="numeric" class="form-control font-monospace text-end" data-cell="quantity" aria-label="數量" autocomplete="off" /></label>
+            <label class="pm-cell pm-wide"><span class="sp-cap">單價</span><input type="text" inputmode="numeric" class="form-control font-monospace text-end" data-cell="price" aria-label="單價" autocomplete="off" /></label>
+            <span class="pm-cell pm-wide"><span class="sp-cap">小計</span><output class="pm-amount font-monospace text-end">—</output></span>
+        </div>
+        <p class="pm-fault sp-cap sp-warn mf-warn mb-0" role="alert"></p>
+    </li>
+</template>

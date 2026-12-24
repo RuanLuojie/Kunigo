@@ -1,47 +1,102 @@
 using Microsoft.AspNetCore.Mvc;
+using Models.Kunigo;
 using Kunigo.Areas.Saas.Core;
 using Kunigo.Areas.Saas.Logic;
 using Kunigo.Areas.Saas.Service;
-using Kunigo.Security.Grant;
 
 namespace Kunigo.Areas.Saas.Controllers;
 
-/// <summary>Design：客戶在報價之前看自己的樣品、說哪裡要改、確認；公司的人看同一頁</summary>
-/// <remarks>不用登入：客戶照網址裡的代號認（key）；公司的人照案件的編號（case），要進得了案件那一頁。
-/// 樣品放在隔離的一格裡，拿它的檔時瀏覽器不帶登入，所以公司的人也用一個代號拿。</remarks>
-public class DesignController(DesignService sev, GrantService grant) : BaseController
+/// <summary>樣品確認：客戶在報價前看自己的樣品、說哪裡要改、確認；公司的人在同一頁回覆、標為已修改</summary>
+public class DesignController(DesignService sev) : BaseController
 {
-    /// <summary>公司的人的 AD；沒登入、進不了案件那一頁的是空字串</summary>
-    private string StaffNo => AccountId != 0 && grant.LoadEntry(AccountId, "Pm", "Index") ? EmployeeNo : "";
-
-    /// <summary>打開 Design</summary>
-    /// <param name="sent">誰在看哪一個案件、第幾版</param>
+    /// <summary>開啟頁面：客戶用網址、公司的人從案件看同一份樣品</summary>
     [HttpGet]
-    public IActionResult Index(DesignLogic.Sent sent) =>
-        Shown("Index", sev.LoadPage(sent, StaffNo));
+    public IActionResult Index(string? key, int? @case, int? v)
+    {
+        if (sev.LoadEntered(key, @case, EmployeeNo, AccountId) is not { } seat || sev.LoadReview(seat) is not { } row)
+        {
+            return View("Gone");
+        }
 
-    /// <summary>最上面那一列的右半：版本和確認</summary>
-    /// <param name="sent">誰在看哪一個案件</param>
+        ViewData["seat"] = seat;
+        ViewData["frame"] = sev.LoadFrame(seat);
+        ViewData["priced"] = sev.LoadPriced(seat);
+        ViewData["brand"] = sev.LoadBrand();
+        ViewData["at"] = v;
+
+        return View("Index", row);
+    }
+
+    /// <summary>查詢版本與確認狀態：讓看的人換版本、看出每一頁跟上一版哪裡不同、知道確認到哪一版</summary>
     [HttpGet]
-    public IActionResult Top(DesignLogic.Sent sent) =>
-        Shown("Partials/Index/_Top", sev.LoadTop(sent, StaffNo, Url.Action("File")!));
+    public IActionResult Top(string? key)
+    {
+        var seat = sev.LoadSeat(key);
+        var versions = sev.LoadVersions(seat);
 
-    /// <summary>每一則留言</summary>
-    /// <param name="sent">誰在看哪一個案件</param>
+        if (versions.Count == 0)
+        {
+            return View("Gone");
+        }
+
+        var pages = sev.LoadPages(versions);
+        ViewData["seat"] = seat;
+        ViewData["pages"] = pages;
+        ViewData["unseen"] = sev.LoadUnseen(seat!, pages[0]);
+        ViewData["book"] = sev.LoadBook(seat);
+        ViewData["review"] = sev.LoadReview(seat);
+
+        return View("Partials/Index/_Top", versions);
+    }
+
+    /// <summary>查詢留言：讓客戶和公司的人看每一則留言、回覆和是否已修改</summary>
     [HttpGet]
-    public IActionResult Notes(DesignLogic.Sent sent) =>
-        Shown("Partials/Index/_Notes", sev.LoadNotes(sent, StaffNo, Url.Action("File")!));
+    public IActionResult Notes(string? key, string? me)
+    {
+        if (sev.LoadSeat(key) is not { } seat)
+        {
+            return View("Gone");
+        }
 
-    /// <summary>樣品裡的一個檔；每一個回答都帶隔離的標頭，直接打開這個網址，裡面的程式也碰不到站台</summary>
-    /// <param name="id">誰在看的代號</param>
-    /// <param name="no">第幾版</param>
-    /// <param name="path">樣品裡的路徑</param>
+        ViewData["seat"] = seat;
+        ViewData["me"] = seat.actor_no ?? me;
+        ViewData["book"] = sev.LoadBook(seat);
+        ViewData["replies"] = sev.LoadReplies(seat);
+
+        return View("Partials/Index/_Notes", sev.LoadNotes(seat));
+    }
+
+    /// <summary>開啟報價單：客戶在同一個網址上看給他的那一張和申請表單</summary>
+    [HttpGet]
+    public IActionResult Quote(string? key)
+    {
+        var seat = sev.LoadSeat(key);
+
+        if (!sev.LoadPriced(seat) || sev.LoadReview(seat) is not { } row)
+        {
+            return View("Gone");
+        }
+
+        var sheet = sev.LoadSheet(row.quote_id);
+        ViewData["seat"] = seat;
+        ViewData["sheet"] = sheet;
+        ViewData["asks"] = sev.LoadAsks(sheet?.file_id);
+        ViewData["brand"] = sev.LoadBrand();
+
+        return View("Partials/Index/_Quote", row);
+    }
+
+    /// <summary>送出申請：客戶同意這張報價單，案件成為訂單、合約自己產生</summary>
+    [HttpPost]
+    public IActionResult Apply(string? key, [Bind("parent_id,answers")] quotation row) =>
+        Json(sev.LoadApplied(key, row));
+
+    /// <summary>讀取樣品檔案：讓中間那一格照原樣顯示樣品，樣品裡的程式碰不到站台</summary>
     [HttpGet]
     public IActionResult Site(string id, int no, string? path)
     {
         var one = sev.LoadSite(id, no, path ?? "", Request.Query.ContainsKey("page"), Url.Action("Site", new { id = "" })!.TrimEnd('/'));
 
-        // 樣品自己也可能用框放別的頁：放在隔離的框裡時，同站的規則擋掉的是它自己
         Response.Headers.Remove("X-Frame-Options");
         Response.Headers.ContentSecurityPolicy = "sandbox allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox";
         Response.Headers.AccessControlAllowOrigin = "*";
@@ -51,48 +106,53 @@ public class DesignController(DesignService sev, GrantService grant) : BaseContr
         return File(one.body, one.type);
     }
 
-    /// <summary>下載留言附的一個檔，或一個不是網頁、圖片的樣品</summary>
-    /// <param name="sent">誰在看哪一個案件</param>
-    /// <param name="id">那個檔的編號</param>
+    /// <summary>下載附件：讓看的人拿到留言附的檔，或不能在頁面上看的樣品</summary>
     [HttpGet]
-    public IActionResult File([FromQuery] DesignLogic.Sent sent, [FromRoute] string id) =>
-        new[] { sev.LoadFile(sent, id, StaffNo) }.OfType<PmLogic.Upload>().Select(one => (IActionResult)File(one.content, one.type, one.name)).DefaultIfEmpty(NotFound()).First();
+    public new IActionResult File(string? key, [FromRoute] string id) =>
+        sev.LoadFile(key, id) is { content: { } content } one ? File(content, one.content_type!, one.name) : NotFound();
 
-    /// <summary>寫一則留言、回覆一則、修改自己寫的</summary>
-    /// <param name="sent">誰在看哪一個案件、寫什麼、寫在哪裡</param>
-    /// <param name="file">附的檔</param>
-    /// <param name="cancellationToken">請求取消</param>
+    /// <summary>新增留言：客戶、公司的人指出某一頁的某個地方要怎麼改</summary>
     [HttpPost]
-    public async Task<IActionResult> Write([FromForm] DesignLogic.Sent sent, List<IFormFile> file, CancellationToken cancellationToken) =>
-        Json(await sev.LoadWritten(sent, file, StaffNo, cancellationToken));
+    public async Task<IActionResult> Note(string? key, [Bind("version,guest,name,body,page,screen,spot,x,y")] design row, List<IFormFile> file, CancellationToken cancellationToken) =>
+        Json(await sev.LoadNoted(key, row, file, cancellationToken));
 
-    /// <summary>刪除自己寫的一則</summary>
-    /// <param name="sent">誰在看哪一個案件、哪一則</param>
+    /// <summary>回覆留言：在一則留言底下接著討論</summary>
     [HttpPost]
-    public IActionResult Drop([FromForm] DesignLogic.Sent sent) =>
-        Json(sev.LoadDropped(sent, StaffNo, "drop"));
+    public async Task<IActionResult> Reply(string? key, [Bind("parent_id,guest,name,body")] design row, List<IFormFile> file, CancellationToken cancellationToken) =>
+        Json(await sev.LoadReplied(key, row, file, cancellationToken));
 
-    /// <summary>復原剛刪除的一則</summary>
-    /// <param name="sent">誰在看哪一個案件、哪一則</param>
+    /// <summary>修改留言：寫的人改自己寫的留言或回覆</summary>
     [HttpPost]
-    public IActionResult Back([FromForm] DesignLogic.Sent sent) =>
-        Json(sev.LoadDropped(sent, StaffNo, "back"));
+    public IActionResult Edit(string? key, [Bind("parent_id,guest,name,body")] design row) =>
+        Json(sev.LoadEdited(key, row));
 
-    /// <summary>公司的人標改好了，或標回還沒改好</summary>
-    /// <param name="sent">誰在看哪一個案件、哪一則、標成哪一種</param>
+    /// <summary>刪除留言：寫的人拿掉自己寫的一則</summary>
     [HttpPost]
-    public IActionResult Done([FromForm] DesignLogic.Sent sent) =>
-        Json(sev.LoadDone(sent, StaffNo));
+    public IActionResult Drop(string? key, [Bind("parent_id,guest")] design row) =>
+        Json(sev.LoadDropped(key, row));
 
-    /// <summary>客戶確認這一版，或取消確認</summary>
-    /// <param name="sent">誰在看哪一個案件、確認第幾版、誰確認的</param>
+    /// <summary>復原刪除留言：寫的人拿回剛刪除的一則</summary>
     [HttpPost]
-    public IActionResult Agree([FromForm] DesignLogic.Sent sent) =>
-        Json(sev.LoadAgreed(sent, StaffNo));
+    public IActionResult Back(string? key, [Bind("parent_id,guest")] design row) =>
+        Json(sev.LoadBack(key, row));
 
-    /// <summary>有東西就畫那一支，沒有就是「這個網址不能用了」</summary>
-    /// <param name="view">哪一支畫面</param>
-    /// <param name="model">要畫的；網址不能用是空的</param>
-    private ViewResult Shown(string view, object? model) =>
-        model == null ? View("Gone") : View(view, model);
+    /// <summary>標記留言完成：公司的人讓客戶知道這一則已經改好</summary>
+    [HttpPost]
+    public IActionResult Done(string? key, [Bind("parent_id")] design row) =>
+        Json(sev.LoadDone(key, row));
+
+    /// <summary>取消留言完成：公司的人收回標錯的已修改</summary>
+    [HttpPost]
+    public IActionResult Undone(string? key, [Bind("parent_id")] design row) =>
+        Json(sev.LoadUndone(key, row));
+
+    /// <summary>確認樣品：客戶告訴公司這一版可以了</summary>
+    [HttpPost]
+    public IActionResult Agree(string? key, [Bind("version,name")] design row) =>
+        Json(sev.LoadAgreed(key, row));
+
+    /// <summary>取消確認樣品：客戶收回對這一版的確認</summary>
+    [HttpPost]
+    public IActionResult Cancel(string? key) =>
+        Json(sev.LoadCancelled(key));
 }

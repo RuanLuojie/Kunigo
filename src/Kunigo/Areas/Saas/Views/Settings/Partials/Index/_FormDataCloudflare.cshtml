@@ -1,71 +1,49 @@
-@model Kunigo.Areas.Saas.Logic.SettingsLogic.CloudflareForm
-@* Cloudflare 的表單：一把 API 權杖；帳號、IP 清單、兩條規則是用權杖從 Cloudflare 讀回來的下拉選單，權杖或帳號換了就重新讀。 *@
+@* Cloudflare 表單：管理員看連接的帳號、停用或重新連接，下面列出 Cloudflare 套用項目 *@
+@model Models.Shared.vw_connection
 <form id="FormDataCloudflare" method="post" asp-action="SaveCloudflare" autocomplete="off">
-    <div class="d-flex flex-wrap align-items-baseline column-gap-3 mb-3">
-        <h1 class="fs-body fw-semibold m-0">@Model.service.name</h1>
-        <span class="sp-cap">@Model.service.note</span>
-    </div>
-
     <section class="card mb-3">
         <div class="card-header d-flex flex-wrap align-items-center gap-3 sp-head">
             <h2 class="fs-body fw-semibold m-0 text-nowrap">連接</h2>
-            <span class="me-auto sp-cap">Kunigo 用一把 API 權杖操作 Cloudflare</span>
         </div>
         <div class="cp-rows">
+            <div class="cp-row px-3 py-2">
+                <div class="row g-2 align-items-center">
+                    <div class="col-12 col-md-7">
+                        <div>帳號</div>
+                        <div class="sp-cap">要換一個 Cloudflare 帳號時重新連接</div>
+                    </div>
+                    <div class="col-12 col-md-5 d-flex flex-wrap align-items-center gap-2">
+                        <span class="me-auto text-break">@(Model.cf_account_name ?? "未連接")</span>
+                        <button type="button" class="btn btn-outline-secondary d-inline-flex align-items-center gap-1 text-nowrap" data-post="@Url.Action("Connect", new { type = "cloudflare", id = 0 })">
+                            <i data-lucide="plug" aria-hidden="true"></i><span>@(Model.cf_account_name == null ? "連接" : "重新連接")</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
             <div class="cp-row px-3 py-2" data-name="啟用">
                 <div class="row g-2 align-items-center">
                     <div class="col-12 col-md-7">
                         <label class="d-block" for="cfActive">啟用</label>
-                        <div class="sp-cap"><span data-when="on">黑名單同步和公司信箱轉寄運作中</span><span data-when="off">停用：黑名單只由站台阻擋，公司信箱轉寄不再更新</span></div>
+                        <div class="sp-cap"><span data-when="on">黑名單、防火牆規則和公司信箱轉寄會放上 Cloudflare</span><span data-when="off">停用：只由 Kunigo 擋，公司信箱轉寄不再更新</span></div>
                     </div>
                     <div class="col-12 col-md-5">
                         <label class="form-check form-switch sp-switch m-0">
-                            <input class="form-check-input" type="checkbox" role="switch" id="cfActive" name="is_active" value="true" checked="@Model.row.is_active" />
+                            <input class="form-check-input" type="checkbox" role="switch" id="cfActive" name="is_active" value="true" checked="@Model.is_active" />
                         </label>
-                    </div>
-                </div>
-            </div>
-
-            <div class="cp-row px-3 py-2" data-name="API 權杖">
-                <div class="row g-2 align-items-center">
-                    <div class="col-12 col-md-7">
-                        <label class="d-block" for="cfSecret">API 權杖</label>
-                        <div class="sp-cap">儲存後不再顯示</div>
-                    </div>
-                    <div class="col-12 col-md-5">
-                        <input class="form-control" type="password" autocomplete="new-password" maxlength="500" id="cfSecret" name="secret" data-refresh="#cfOptions"
-                               placeholder="@(new[] { null, "已設定，要更換才填" }[Convert.ToInt32(Model.row.has_secret)])" />
-                    </div>
-                </div>
-            </div>
-
-            <div class="cp-row px-3 py-2">
-                <div class="row g-2 align-items-center">
-                    <div class="col-12 col-md-7">
-                        <div>權杖要勾選的權限</div>
-                        <div class="sp-cap">在 Cloudflare › My Profile › API Tokens › Create Token 建立權杖時，照這八列勾選</div>
-                    </div>
-                    <div class="col-12 col-md-5">
-                        <table class="cp-table">
-                            <tbody>
-                                <tr><td>Account</td><td>Account Settings</td><td>Read</td></tr>
-                                <tr><td>Account</td><td>Account Filter Lists</td><td>Edit</td></tr>
-                                <tr><td>Account</td><td>Email Routing Addresses</td><td>Edit</td></tr>
-                                <tr><td>Account</td><td>Workers Scripts</td><td>Edit</td></tr>
-                                <tr><td>Account</td><td>Workers KV Storage</td><td>Edit</td></tr>
-                                <tr><td>Zone</td><td>Zone</td><td>Read</td></tr>
-                                <tr><td>Zone</td><td>Zone WAF</td><td>Edit</td></tr>
-                                <tr><td>Zone</td><td>Email Routing Rules</td><td>Edit</td></tr>
-                            </tbody>
-                        </table>
                     </div>
                 </div>
             </div>
         </div>
     </section>
 
-    @* 四個下拉選單：表單一放上畫面就帶著表單現在的值跟站台要一次，權杖或帳號換了再要一次 *@
-    <section class="card mb-3 cp-reads" id="cfOptions" data-swap="@Url.Action("CloudflareOptions")" data-send aria-busy="true">
-        @await Html.PartialAsync("Partials/Index/_CloudflareOptions", Model.options)
+    <section class="card mb-3">
+        <div class="card-header d-flex flex-wrap align-items-center gap-3 sp-head">
+            <h2 class="fs-body fw-semibold m-0 text-nowrap">Cloudflare 套用項目</h2>
+            <span class="me-auto sp-cap">Kunigo 自己放、自己更新</span>
+        </div>
+        <div data-live="@Url.Action("Works")">
+            @await Html.PartialAsync("Partials/Index/_Works", (List<Models.Shared.vw_firewall>)ViewData["works"]!)
+        </div>
     </section>
 </form>

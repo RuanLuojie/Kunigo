@@ -1,16 +1,14 @@
+@* 頁籤：一格一個圖示、名稱和數字，切換同一頁的幾塊 *@
 @{
     Layout = null;
     var label = Convert.ToString(ViewData["TabsLabel"]);
-    var tabs = ViewData["Tabs"] as IEnumerable<(string href, string title, string icon, string before, string value, string after, bool current)>
-        ?? Enumerable.Empty<(string href, string title, string icon, string before, string value, string after, bool current)>();
+    var tabs = (IEnumerable<(string href, string title, string icon, string before, string value, string after, bool current)>)ViewData["Tabs"]!;
 }
 
-@* 頁籤（Shared-Tabs）：一格一個圖示、名稱、等寬的數字；選中的深色字 SemiBold、底下一條深色線；說明放在提示框。
-   ViewData：TabsLabel、Tabs（每一格的 href、title、icon、before、value、after、current）。 *@
 <nav class="nav nav-underline column-gap-4 row-gap-0 px-3 border-bottom bg-body flex-shrink-0" aria-label="@label">
     @foreach (var tab in tabs)
     {
-        <a class="nav-link d-inline-flex align-items-center gap-2 h-row @(new[] { "", "active" }[Convert.ToInt32(tab.current)])" href="@tab.href" title="@tab.title" data-bs-toggle="tooltip" aria-current="@(new[] { "false", "page" }[Convert.ToInt32(tab.current)])">
+        <a class="nav-link d-inline-flex align-items-center gap-2 h-row @(tab.current ? "active" : "")" href="@tab.href" title="@tab.title" data-bs-toggle="tooltip" aria-current="@(tab.current ? "page" : "false")">
             <i data-lucide="@tab.icon" aria-hidden="true"></i>@tab.before <span class="font-monospace">@tab.value</span> @tab.after
         </a>
     }

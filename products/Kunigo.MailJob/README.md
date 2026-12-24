@@ -4,20 +4,10 @@
 
 ## 設定
 
-`.env` 只放怎麼連到 mail 庫（環境變數），用 `kunigo` 帳號：
+`settings/Kunigo.MailJob/settings.json`：資料庫在哪裡、這支程式自己的帳號 `mailjob` 的密碼；建資料庫時自動寫好，每一格的意思看旁邊的 `settings.example.json`。
 
-```
-ConnectionStrings__Mail=Host=localhost;Port=5432;Database=mail;Username=kunigo;Password=…
-```
-
-寄件服務的種類、順序、主機、帳號、密碼或 API 金鑰都在 mail 庫的 `sender.sender`，一個寄件服務一列，存了就生效。一個都沒設時信照樣排著，設好就寄。
+寄件服務的種類、順序、主機、帳號、密碼、Resend 的權杖都在 shared 庫的 `sender.sender`，一個寄件服務一列，存了就生效。一個都沒設時信照樣排著，設好就寄。
 
 ## 執行
 
-整套一起跑（資料庫、站台、寄信、資安）：照專案根目錄的 README。
-
-本機：連線字串放 `dotnet user-secrets`（專案 `src/Kunigo.MailJob`），然後
-
-```
-dotnet run --project src/Kunigo.MailJob
-```
+照專案根目錄的 `README.md`。

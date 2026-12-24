@@ -1,0 +1,14 @@
+@* 給客戶看的頁的樣式：瀏覽器分頁圖示、主色算出來的顏色，和把網址貼到別處時出現的公司名稱、標誌 *@
+@inject Kunigo.Areas.Saas.Service.SiteStyleService style
+@{
+    Layout = null;
+    var site = style.LoadStyle();
+}
+<meta property="og:type" content="website" />
+<meta property="og:title" content="@site.company" />
+<meta property="og:description" content="樣品和報價單" />
+<meta property="og:image" content="@($"{Context.Request.Scheme}://{Context.Request.Host}{site.client_large_url}")" />
+<link rel="icon" href="@site.client_icon_url" sizes="48x48" />
+<link rel="icon" href="@site.client_tab_url" type="image/svg+xml" />
+<link rel="stylesheet" href="~/Saas/css/Font.css" asp-append-version="true" data-font />
+<style>:root{@Html.Raw(site.theme)}</style>

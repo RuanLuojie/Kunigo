@@ -3,20 +3,24 @@
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
+    <UseAppHost>false</UseAppHost>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>Kunigo.MailJob</RootNamespace>
     <AssemblyName>Kunigo.MailJob</AssemblyName>
     <!-- 實體名稱取自資料表名稱，資料庫的命名是全小寫；CS8981 對每個產出的實體都會成立。 -->
     <NoWarn>$(NoWarn);CS8981</NoWarn>
-    <!-- 本機的連線字串放 dotnet user-secrets；正式機由 compose 的環境變數帶 -->
-    <UserSecretsId>b3e71d0c-5a2f-4c8e-9d16-7f4a2c90e15b</UserSecretsId>
   </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Kunigo.Database\Kunigo.Database.csproj" />
+    <ProjectReference Include="..\Kunigo.Job\Kunigo.Job.csproj" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="MailKit" Version="5.1.0" />
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.16" />
     <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.16" />
-    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="9.0.4" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
   </ItemGroup>
 
 </Project>

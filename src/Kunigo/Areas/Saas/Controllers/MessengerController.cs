@@ -1,47 +1,73 @@
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc;
+using Models.Kunigo;
 using Kunigo.Areas.Saas.Core;
-using Kunigo.Areas.Saas.Logic;
 using Kunigo.Areas.Saas.Service;
 
 namespace Kunigo.Areas.Saas.Controllers;
 
-/// <summary>通訊：跟同事傳訊息，跟自己的對話當備忘錄用</summary>
+/// <summary>通訊：讓人員跟同事傳訊息，跟自己的對話當備忘錄</summary>
 public class MessengerController(MessengerService sev, IHostApplicationLifetime life) : BaseController
 {
-    /// <summary>打開通訊：頁面只畫外框和空的容器，清單、對話、文件、釘選打開後跟下面幾個要</summary>
+    /// <summary>開啟頁面：給人員通訊的外框，清單、對話、工具欄打開後各自來拿</summary>
     [HttpGet]
-    public IActionResult Index() => View(sev.LoadPage(AccountId));
+    public IActionResult Index()
+    {
+        ViewData["keyed"] = sev.LoadKeyed();
+        
+        return View(sev.LoadPage(AccountId));
+    }
 
-    /// <summary>左邊的清單：找對話、換顯示的種類</summary>
+    /// <summary>查詢對話清單：讓人員找對話、換顯示的種類</summary>
     [HttpGet]
-    public IActionResult Rooms(MessengerLogic.RoomsInput input) =>
-        PartialView("Partials/Index/_Rooms", sev.LoadRooms(input));
+    public IActionResult Rooms([StringLength(200)] string? find, string? now, string kind = "all")
+    {
+        ViewData["find"] = find;
+        ViewData["now"] = now;
+        
+        return PartialView("Partials/Index/_Rooms", sev.LoadRooms(find, kind, now));
+    }
 
-    /// <summary>中間的對話：看一個對話的每一則</summary>
+    /// <summary>查詢對話內容：讓人員看一個對話，往上捲看更早的</summary>
     [HttpGet]
-    public IActionResult Talk(string? room) =>
-        PartialView("Partials/Index/_Talk", sev.LoadTalk(room));
+    public IActionResult Talk(string? room, long? seek, int count = 100)
+    {
+        ViewData["room"] = sev.LoadRoom(room);
+        
+        return PartialView("Partials/Index/_Talk", sev.LoadTalk(room, count, seek));
+    }
 
-    /// <summary>工具欄的釘選：回頭找重要的那幾則</summary>
+    /// <summary>查詢釘選訊息：讓人員回頭找這個對話釘選的訊息</summary>
     [HttpGet]
     public IActionResult Pins(string? room) =>
         PartialView("Partials/Index/_Pins", sev.LoadPins(room));
 
-    /// <summary>工具欄的文件：找這個對話傳過的圖片、文件</summary>
+    /// <summary>查詢文件：讓人員找這個對話傳過的圖片和文件</summary>
     [HttpGet]
-    public IActionResult Files(MessengerLogic.FilesInput input) =>
-        PartialView("Partials/Index/_Files", sev.LoadFiles(input));
+    public IActionResult Files(string? room, [StringLength(200)] string? find, string? shelf)
+    {
+        ViewData["find"] = find;
+        ViewData["shelf"] = shelf;
+        
+        return PartialView("Partials/Index/_Files", sev.LoadFiles(room, find, shelf));
+    }
 
-    /// <summary>轉發、新訊息的對話框：找要傳給誰</summary>
+    /// <summary>查詢傳送對象：讓人員在轉發、新訊息時找要傳給誰</summary>
     [HttpGet]
-    public IActionResult Targets(MessengerLogic.TargetsInput input) =>
-        PartialView("Partials/Index/_Targets", sev.LoadTargets(input));
+    public IActionResult Targets([StringLength(200)] string? find, bool people, List<int> chosen)
+    {
+        ViewData["find"] = find;
+        ViewData["people"] = people;
+        ViewData["chosen"] = chosen;
+        
+        return PartialView("Partials/Index/_Targets", sev.LoadTargets(find, people));
+    }
 
-    /// <summary>每個對話的版本：沒收到即時更新時，畫面定時拿來比</summary>
+    /// <summary>查詢對話版本：讓畫面沒收到即時更新時比對哪幾個對話要重畫</summary>
     [HttpGet]
     public IActionResult Marks() => Json(sev.LoadMarks());
 
-    /// <summary>即時更新：別人傳、改、刪、釘選時，把有變動的對話推給畫面（Server-Sent Events）</summary>
+    /// <summary>接收即時更新：別人傳、改、刪、釘選時，把有變動的對話推給開著通訊的畫面</summary>
     [HttpGet]
     public async Task Stream()
     {
@@ -60,78 +86,75 @@ public class MessengerController(MessengerService sev, IHostApplicationLifetime 
         }
         catch (OperationCanceledException)
         {
-            // 瀏覽器關了、站台關閉：收掉這一條
         }
     }
 
-    /// <summary>看圖片、下載文件：save 是 1 時存成檔案</summary>
+    /// <summary>讀取附件：讓人員看圖片、下載文件</summary>
     [HttpGet]
     public IActionResult Attachment(long id, string? save) =>
-        new[] { sev.LoadFile(id) }.OfType<MessengerLogic.FileData>()
-            .Select(file => save == "1" ? (IActionResult)File(file.content, file.kind, file.name) : File(file.content, file.kind))
-            .DefaultIfEmpty(NotFound()).First();
+        sev.LoadFile(id) is { content: { } content } row ? File(content, row.content_type!, save == "1" ? row.title : null) : NotFound();
 
-    /// <summary>複製傳來的帳密：按了才拿帳號和密碼</summary>
+    /// <summary>讀取收到的帳密：讓人員按了複製時才拿到帳號和密碼</summary>
     [HttpGet]
     public IActionResult Secret(long id) => Json(sev.LoadSecret(id));
 
-    /// <summary>保險箱：交給瀏覽器解開</summary>
+    /// <summary>讀取保險箱：把登入那一位加密的保險箱交給他的瀏覽器解開</summary>
     [HttpGet]
-    public IActionResult Vault() => Json(sev.LoadVault(AccountId));
+    public IActionResult Vault() => Json(sev.LoadVault());
 
-    /// <summary>傳一則字：把話傳給對方</summary>
+    /// <summary>傳送文字：讓人員把話傳給對方</summary>
     [HttpPost]
-    public IActionResult Send(MessengerLogic.SendInput input) => Json(sev.LoadSent(input, AccountId));
+    public IActionResult Send([Bind("text,reply_id")] message row, string? room) => Json(sev.LoadSent(row, room, AccountId));
 
-    /// <summary>附上一個檔：把檔傳給對方</summary>
+    /// <summary>傳送檔案：讓人員把檔案傳給對方</summary>
     [HttpPost]
-    public IActionResult Attach(MessengerLogic.AttachInput input, IFormFile? file) => Json(sev.LoadAttached(input, file, AccountId));
+    public IActionResult Attach([Bind("width,height,reply_id")] message row, string? room, IFormFile? file) => Json(sev.LoadAttached(row, room, file, AccountId));
 
-    /// <summary>傳一組帳密：把保險箱裡的一組交給對方</summary>
+    /// <summary>傳送帳密：讓人員把保險箱裡的一組帳密交給對方</summary>
     [HttpPost]
-    public IActionResult Card(MessengerLogic.CardInput input) => Json(sev.LoadCarded(input, AccountId));
+    public IActionResult Card([Bind("name,text,secret_plain")] message row, string? room) => Json(sev.LoadCarded(row, room, AccountId));
 
-    /// <summary>轉發一則：把一則傳到別的對話</summary>
+    /// <summary>轉發訊息：讓人員把一則訊息傳到別的對話</summary>
     [HttpPost]
-    public IActionResult Forward(MessengerLogic.ForwardInput input) => Json(sev.LoadForwarded(input, AccountId));
+    public IActionResult Forward([Bind("source_id")] message row, string? room) => Json(sev.LoadForwarded(row, room, AccountId));
 
-    /// <summary>修改一則：改自己傳錯的字</summary>
+    /// <summary>修改訊息：讓人員改自己傳錯的字</summary>
     [HttpPost]
-    public IActionResult Edit(MessengerLogic.EditInput input) => Json(sev.LoadEdited(input, AccountId));
+    public IActionResult Edit([Bind("message_id,text")] message row) => Json(sev.LoadEdited(row, AccountId));
 
-    /// <summary>刪除一則：拿掉自己傳的</summary>
+    /// <summary>刪除訊息：讓人員拿掉自己傳的一則</summary>
     [HttpPost]
-    public IActionResult Delete(long? id) => Json(sev.LoadDeleted(id, AccountId));
+    public IActionResult Delete(long id) => Json(sev.LoadDeleted(id, AccountId));
 
-    /// <summary>復原刪除：刪錯了拿回來</summary>
+    /// <summary>復原刪除訊息：讓人員在 10 秒內拿回刪掉的訊息</summary>
     [HttpPost]
-    public IActionResult Restore(long? id) => Json(sev.LoadRestored(id));
+    public IActionResult Restore(long id) => Json(sev.LoadRestored(id));
 
-    /// <summary>釘選：把重要的留在工具欄</summary>
+    /// <summary>釘選訊息：讓人員把重要的訊息留在工具欄</summary>
     [HttpPost]
-    public IActionResult Pin(long? id) => Json(sev.LoadPinned(id, true, AccountId));
+    public IActionResult Pin(long id) => Json(sev.LoadPinned(id, AccountId));
 
-    /// <summary>取消釘選：工具欄拿掉那一則</summary>
+    /// <summary>取消釘選訊息：讓人員把訊息從工具欄拿掉</summary>
     [HttpPost]
-    public IActionResult Unpin(long? id) => Json(sev.LoadPinned(id, false, AccountId));
+    public IActionResult Unpin(long id) => Json(sev.LoadUnpinned(id, AccountId));
 
-    /// <summary>建保險箱：第一次設定鑰匙</summary>
+    /// <summary>建立保險箱：讓人員第一次設定鑰匙</summary>
     [HttpPost]
-    public IActionResult VaultCreate(MessengerLogic.VaultKeyInput input) => Json(sev.LoadVaultCreated(input, AccountId));
+    public IActionResult VaultCreate([Bind("salt,iv,cipher")] vault_entry row) => Json(sev.LoadVaultCreated(row, AccountId));
 
-    /// <summary>新增、編輯一組帳密</summary>
+    /// <summary>儲存帳密：讓人員在保險箱新增、編輯一組帳密</summary>
     [HttpPost]
-    public IActionResult VaultSave(MessengerLogic.VaultItemInput input) => Json(sev.LoadVaultSaved(input, AccountId));
+    public IActionResult VaultSave([Bind("item_id,iv,cipher")] vault_entry row) => Json(sev.LoadVaultSaved(row, AccountId));
 
-    /// <summary>刪除一組帳密</summary>
+    /// <summary>刪除帳密：讓人員拿掉保險箱裡的一組帳密</summary>
     [HttpPost]
-    public IActionResult VaultRemove(int? id) => Json(sev.LoadVaultRemoved(id, AccountId));
+    public IActionResult VaultRemove(int id) => Json(sev.LoadVaultRemoved(id, AccountId));
 
-    /// <summary>復原刪除的帳密：刪錯了拿回來</summary>
+    /// <summary>復原刪除帳密：讓人員在 10 秒內拿回刪掉的帳密</summary>
     [HttpPost]
-    public IActionResult VaultRestore(int? id) => Json(sev.LoadVaultRestored(id));
+    public IActionResult VaultRestore(int id) => Json(sev.LoadVaultRestored(id));
 
-    /// <summary>新訊息：開跟一個人的對話或建群組</summary>
+    /// <summary>建立對話：讓人員開跟一個人的對話或建群組</summary>
     [HttpPost]
-    public IActionResult Group(MessengerLogic.GroupInput input) => Json(sev.LoadGroup(input, AccountId));
+    public IActionResult Group([Bind("name,member_ids")] message row) => Json(sev.LoadGroup(row, AccountId));
 }

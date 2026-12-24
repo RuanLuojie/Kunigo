@@ -1,0 +1,15 @@
+@* 版本：一種信和它的整封信存過的每一版，新的在上面 *@
+@model List<Models.Shared.vw_message_template>
+@foreach (var part in new[] { (name: "信件內容", source: "letter"), (name: "整體設定", source: "style") })
+{
+    <section aria-label="@part.name">
+        <h3 class="sp-cap fw-normal px-3 pt-3 pb-1">@part.name</h3>
+        @foreach (var one in Model.Where(row => row.source == part.source))
+        {
+            <button type="button" class="mt-one" data-source="@one.source" data-code="@one.code" data-title="@one.title" data-preview="@one.preview" data-heading="@one.heading" data-blocks="@one.blocks" data-style="@one.style">
+                <span class="d-flex align-items-baseline gap-2"><span class="flex-fill text-truncate">@one.saver_text</span><span class="sp-cap text-nowrap">@(one.is_current == true ? "現在用的" : "")</span></span>
+                <span class="d-block sp-cap font-monospace">@one.saved_text</span>
+            </button>
+        }
+    </section>
+}

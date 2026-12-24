@@ -1,28 +1,23 @@
+@* 組織與人員頁：管理員在人員、角色、部門三頁查和改資料 *@
 @model string
 @{
     Layout = "_Layout";
     ViewData["Title"] = new Dictionary<string, string> { ["people"] = "人員", ["roles"] = "角色", ["depts"] = "部門" }[Model];
+    // 停用、刪除這類按鈕：一種一顆，按了送到同一個動作、帶是哪一種
+    var stops = (List<Models.Shared.vw_principal>)ViewData["stops"]!;
+    var acts = new Dictionary<string, string?> { ["ready"] = Url.Action("Ready"), ["join"] = Url.Action("Join"), ["password"] = Url.Action("Password"), ["restore"] = Url.Action("Restore") };
+    stops.ForEach(one => acts[one.code!] = Url.Action("Stop", new { stop = one.code }));
 }
 
-@section Styles {
-    <link rel="stylesheet" href="~/lib/datatables/dist/css/dataTables.bootstrap5.min.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/Component/StandardPage/StandardPage.css" asp-append-version="true" />
-}
-
-@* 組織與人員：人員、角色、部門三頁是同一張畫面（公版），只差讀哪一種資料（Model：people、roles、depts）。
-   查詢區、資料表、面板裡的表單都由公版的程式畫，資料一次只跟站台要畫面上那一頁。 *@
 <div class="container py-3" id="org" data-kind="@Model"
      data-options-url="@Url.Action("Options")" data-list-url="@Url.Action("List")" data-log-url="@Url.Action("Log")"
-     data-save-url="@Url.Action("Save")" data-act-url="@Url.Action("Act")">
+     data-save-url="@Url.Action("Save")" data-both-url="@Url.Action("SaveReady")" data-act-urls='@Json.Serialize(acts)'
+     data-stops='@Json.Serialize(stops.Select(one => new { one.code, one.name, one.state, one.icon, one.warn }))'>
     @Html.AntiForgeryToken()
     <div id="page"></div>
 </div>
-@* 填資料的面板：新增、修改的表單開在這裡；程式把它搬到內容區旁邊 *@
 <aside id="panel" class="offcanvas sp-panel" tabindex="-1" aria-label="填資料" data-bs-backdrop="false" data-bs-scroll="true"></aside>
 
 @section Scripts {
-    <script src="~/lib/datatables/dist/js/dataTables.min.js" asp-append-version="true"></script>
-    <script src="~/lib/datatables/dist/js/dataTables.bootstrap5.min.js" asp-append-version="true"></script>
-    <script src="~/Component/StandardPage/StandardPage.js" asp-append-version="true"></script>
     <script src="~/Saas/js/Org.js" asp-append-version="true"></script>
 }

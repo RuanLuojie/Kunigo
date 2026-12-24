@@ -1,3 +1,4 @@
+@* 目錄管理頁：管理員在左邊目錄樹排功能選單，在右邊改選到那一項的設定 *@
 @{
     Layout = "_Layout";
     ViewData["Title"] = "目錄管理";
@@ -13,11 +14,8 @@
     <span id="catCount" class="cat-count text-truncate text-body-secondary"></span>
 }
 
-@* 目錄管理：左邊目錄樹（搜尋、每個目錄和畫面、新增），右邊選到的那一項的設定，改了一格就存；最下面一行寫剛才做了什麼。
-   目錄樹和設定各是 Partials/Index 底下的一支部分視圖，打開時和之後換內容都跟站台要同一支。
-   電腦上兩欄各自捲；手機上設定在上、目錄樹在下，一起捲，中間一條細線。 *@
 <div id="catalog" class="d-flex flex-column cat-fill bg-body" data-tree-url="@Url.Action("Tree")" data-item-url="@Url.Action("Item")"
-     data-save-url="@Url.Action("Save")" data-act-url="@Url.Action("Act")" data-plain="改了就存起來" data-lost="連不上站台，等一下再試一次">
+     data-save-url="@Url.Action("Save")" data-act-urls='@Json.Serialize(new Dictionary<string, string?> { ["add-folder"] = Url.Action("AddFolder"), ["add-page"] = Url.Action("AddPage"), ["up"] = Url.Action("Up"), ["down"] = Url.Action("Down"), ["drop"] = Url.Action("Drop"), ["give"] = Url.Action("Give"), ["take"] = Url.Action("Take"), ["remove"] = Url.Action("Remove") })' data-plain="改了就存起來">
     @Html.AntiForgeryToken()
 
     <div class="cat-fill overflow-auto d-lg-flex">
@@ -37,17 +35,14 @@
     <partial name="_Status" view-data='@(new ViewDataDictionary(ViewData) { ["Text"] = "改了就存起來" })' />
 </div>
 
-@* 原地新增的那一列：加在新的目錄、畫面會出現的位置 *@
 <template id="catNew">
     <div class="cat-new py-1 pe-1">
         <input type="text" class="form-control" maxlength="100" autocomplete="off" />
     </div>
 </template>
 
-<partial name="_Confirm" />
-
 @section Scripts {
     <script src="~/Component/StatusBar/StatusBar.js" asp-append-version="true"></script>
-    <script src="~/Component/ConfirmDialog/ConfirmDialog.js" asp-append-version="true"></script>
+    <script src="~/lib/lucide/tags.js"></script>
     <script src="~/Saas/js/Catalog.js" asp-append-version="true"></script>
 }

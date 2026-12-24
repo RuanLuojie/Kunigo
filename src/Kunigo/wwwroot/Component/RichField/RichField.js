@@ -1,32 +1,4 @@
-// RichField.js｜<rich-field>：全站共用的有格式的編輯框（例：寫信的內文、簽名）；<rich-view>：照格式顯示一段 html（例：看信、原信）
-//
-// <rich-field>
-// 框上面一列工具：粗體、斜體、底線｜字的大小、字的顏色｜項目符號、編號｜連結、圖片｜清除格式；一列放不下就往右捲。
-// 選一段字再按就套到那段字，沒選字時套到接著打的字；Ctrl+B、Ctrl+I、Ctrl+U 也可以；游標所在的字是粗體、斜體、底線、清單、連結時那一顆亮著。
-// 工具列是一個 tab 停點：← → 在工具之間移動，Home、End 到頭尾；字的大小、顏色是選單，↑ ↓ 移動、Enter 選、Esc 收起。
-// 字的大小三種：小、一般、大；顏色七種：黑、灰、紅、橘、綠、藍、紫，值取站台的代幣。
-// 連結：按「連結」工具列下面一行打網址（http、https、mailto 開頭；www. 開頭的自動補 https://），Enter 或「套用」套上，Esc 收起；
-//       游標在連結上時那一行帶著現在的網址，可以改，也可以「移除連結」；沒選字時插入一段寫著網址的連結。
-// 圖片：按「圖片」選一個圖檔（PNG、JPG、GIF），或直接貼上、拖進框裡；比 960px 寬的 PNG、JPG 先縮成 960px 寬；一張最多 1MB，縮好還超過寫「圖片一張最多 1MB」，不插入；
-//       插在游標的位置，寬度最多跟框一樣寬；點一張圖，工具列下面一行是「小」「中」「大」「原始大小」、「單獨一行」「字在右邊」和「移除圖片」；
-//       字在右邊：圖靠左（align="left"，信箱都認得），後面的字排在圖的右邊。
-// 貼上、拖進來的字只留粗體、斜體、底線、字的大小和顏色、連結、清單、圖片，其他樣式拿掉；剪貼簿裡同時有字和圖時貼上的是字；
-//       裡面的圖從它的網址拿來放進框裡，拿不到的不貼，寫「有 N 張圖片拿不到，請另存成檔案，再按「圖片」插入」。
-//
-// 用法：
-//   <rich-field name="body" fid="wm-body" label="內文" value="<div>…</div>"></rich-field>
-//   fid 是打字那一格的 id（<label for> 對它，點標籤游標進框裡）；label 是它的名字（讀螢幕的人聽到的）。
-//   value 是一開始的內容（html）；placeholder 是框裡沒有字時淡淡寫的字；describedby 是說明的 id，接在框的 aria-describedby。
-//   maxlength：最多幾個字（看得到的字，換行、圖片不算），框下面寫「已打 / 最多」，超過時變紅、寫「最多 N 個字」。
-//   plain：沒有外框（例：寫信的內文，和上面的欄位一樣只有線）。
-//
-// 值：跟著送出的是藏起來的 input（name 照標記上的），值是整理過的 html：只留上面那幾種格式，圖片是 data: 網址；沒有字也沒有圖時是空字串。
-//     element.value 可讀可寫，內容變了發 input；element.name 是標記上的 name，element.form 是所在的表單。
-//     RichField.Clean(html) 把一段 html 整理成只留那幾種格式（貼上、讀進來時都用它）。
-//
-// <rich-view>
-// 把 html 放進一個不能跑程式的 iframe 裡顯示：信裡的程式不跑、表單不能送，點連結在新分頁打開；高度跟著內容，字照站台的樣子。
-// 用法：<rich-view html="<div>…</div>" label="內文"></rich-view>；html 是空的時候什麼都不畫。
+// <rich-field>：全站共用的有格式的編輯框（例：寫信的內文、簽名）
 class RichField extends HTMLElement {
     // 字的大小：編輯時是 <font size>（瀏覽器的格式指令會把外層的大小拆開，不會一層包一層），存出去換成 span 的 font-size（跟外層比的倍數）
     static sizes = [
@@ -54,7 +26,7 @@ class RichField extends HTMLElement {
         { label: '原始大小', width: 0 },
     ];
 
-    // 圖片：一張最多 1MB，只收 PNG、JPG、GIF；比 widest 寬的 PNG、JPG 先縮成這麼寬
+    // 圖片：一張最多 1MB，只收 PNG、JPG、GIF；最長那一邊超過 widest 的 PNG、JPG 先縮小
     static most = 1024 * 1024;
     static widest = 960;
     static kinds = ['image/png', 'image/jpeg', 'image/gif'];
@@ -67,7 +39,7 @@ class RichField extends HTMLElement {
         'form', 'header', 'main', 'nav', 'pre', 'section', 'summary', 'table', 'tbody', 'thead', 'tfoot', 'tr', 'caption', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6']);
     static kept = new Set(['p', 'div', 'ul', 'ol', 'li']);
 
-    // 一個 lucide 圖示
+    // 圖示：一個 lucide 圖示
     static Icon(name, more) {
         const svg = window.lucide.createElement(window.lucide[name]);
         svg.setAttribute('aria-hidden', 'true');
@@ -75,7 +47,7 @@ class RichField extends HTMLElement {
         return svg.outerHTML;
     }
 
-    // 一個顏色換成 #rrggbb；不是顏色、透明的是空字串
+    // 顏色碼：一個顏色換成 #rrggbb，不是顏色、透明的是空字串
     static Hex(value) {
         const text = String(value || '').trim();
         if (text === '' || /^(inherit|initial|unset|revert|currentcolor|transparent)/i.test(text)) return '';
@@ -87,7 +59,7 @@ class RichField extends HTMLElement {
         return got === '#010203' && text.toLowerCase() !== '#010203' ? '' : got;
     }
 
-    // 樣式寫的字的大小換成三種之一；沒寫是空字串（跟外層一樣）
+    // 字的大小：樣式寫的大小換成三種之一，沒寫是空字串（跟外層一樣）
     static Size(css, attr, tag) {
         if (/^h[1-3]$/.test(tag)) return 'large';
         if (attr) return /^[+-]/.test(attr) ? '' : ['', 'small', 'small', 'normal', 'normal', 'large', 'large', 'large'][Number(attr)] || '';
@@ -98,7 +70,6 @@ class RichField extends HTMLElement {
         if (/^(large|x-large|xx-large|xxx-large|larger)$/.test(text)) return 'large';
         const number = parseFloat(text);
         if (!(number > 0)) return '';
-        // 跟外層比的（em、%）照倍數分；實際大小（px、pt）照一般內文 13.75px 左右分
         const scale = /r?em$/.test(text) ? number : /%$/.test(text) ? number / 100 : 0;
         const px = /px$/.test(text) ? number : /pt$/.test(text) ? number * 4 / 3 : 0;
         if (scale) return scale <= .9 ? 'small' : scale >= 1.15 ? 'large' : 'normal';
@@ -211,16 +182,14 @@ class RichField extends HTMLElement {
         return into.innerHTML;
     }
 
+    // 放進畫面：畫出來，開始聽游標、點外面、捲動、視窗大小
     connectedCallback() {
         if (!this.edit) this.Draw();
 
-        // 游標移動時記住位置（按工具時放回去），工具的亮暗跟著游標所在的字
         this.moved = this.moved || (() => this.Moved());
-        // 點到、焦點移到選單外面就收起選單；畫面捲動、改大小時選單跟著按鈕走
-        this.away = this.away || ((event) => [this.open].filter((menu) => menu && !menu.contains(event.target) && !this.Button(menu).contains(event.target)).forEach(() => this.Shut(false)));
-        this.follow = this.follow || (() => [this.open].filter(Boolean).forEach((menu) => this.Place(menu)));
-        // 點對著這一格的標籤：游標進框裡
-        this.named = this.named || ((event) => [event.target.closest('label[for="' + this.edit.id + '"]')].filter(Boolean).forEach(() => this.edit.focus()));
+        this.away = this.away || ((event) => { if (this.open && !this.open.contains(event.target) && !this.Button(this.open).contains(event.target)) this.Shut(false); });
+        this.follow = this.follow || (() => { if (this.open) this.Place(this.open); });
+        this.named = this.named || ((event) => { if (event.target.closest('label[for="' + this.edit.id + '"]')) this.edit.focus(); });
         document.addEventListener('selectionchange', this.moved);
         document.addEventListener('mousedown', this.away);
         document.addEventListener('focusin', this.away);
@@ -229,6 +198,7 @@ class RichField extends HTMLElement {
         window.addEventListener('resize', this.follow);
     }
 
+    // 拿出畫面：收起選單，不再聽游標、點外面、捲動、視窗大小
     disconnectedCallback() {
         this.Shut(false);
         document.removeEventListener('selectionchange', this.moved);
@@ -249,7 +219,6 @@ class RichField extends HTMLElement {
         const gap = '<span class="rf-gap" aria-hidden="true"></span>';
         this.most = Number(this.getAttribute('maxlength')) || 0;
 
-        // 顏色照代幣算成實際的值
         const root = getComputedStyle(document.documentElement);
         this.colors = RichField.colors.map((one) => ({ label: one.label, hex: RichField.Hex(root.getPropertyValue(one.token)) || '#000000' }));
 
@@ -281,7 +250,7 @@ class RichField extends HTMLElement {
                     <div class="btn-group btn-group-sm" role="group" aria-label="圖片大小">
                         ${RichField.widths.map((one) => '<button type="button" class="btn btn-outline-secondary text-nowrap" data-act="width" data-width="' + one.width + '" aria-pressed="false">' + one.label + '</button>').join('')}
                     </div>
-                    <div class="btn-group btn-group-sm" role="group" aria-label="圖片和字怎麼排">
+                    <div class="btn-group btn-group-sm" role="group" aria-label="圖文排列">
                         <button type="button" class="btn btn-outline-secondary text-nowrap" data-act="align" data-align="" aria-pressed="false">單獨一行</button>
                         <button type="button" class="btn btn-outline-secondary text-nowrap" data-act="align" data-align="left" aria-pressed="false">字在右邊</button>
                     </div>
@@ -296,10 +265,10 @@ class RichField extends HTMLElement {
                 <input type="hidden" />
                 <input type="file" class="d-none" accept="${RichField.kinds.join(',')}" tabindex="-1" aria-hidden="true" />
             </div>
-            <div class="dropdown-menu rf-menu" popover="manual" role="menu" data-menu="size" aria-label="字的大小">
+            <div class="float-menu rf-menu" popover="manual" role="menu" data-menu="size" aria-label="字的大小">
                 ${RichField.sizes.map((one) => '<button type="button" class="dropdown-item" role="menuitemradio" aria-checked="false" tabindex="-1" data-size="' + one.name + '">' + Icon('Check', 'rf-check') + '<span class="rf-size-' + one.name + '">' + one.label + '</span></button>').join('')}
             </div>
-            <div class="dropdown-menu rf-menu" popover="manual" role="menu" data-menu="color" aria-label="字的顏色">
+            <div class="float-menu rf-menu" popover="manual" role="menu" data-menu="color" aria-label="字的顏色">
                 ${this.colors.map((one) => '<button type="button" class="dropdown-item" role="menuitemradio" aria-checked="false" tabindex="-1" data-color="' + one.hex + '">' + Icon('Check', 'rf-check') + '<span class="rf-swatch" style="background:' + one.hex + '"></span><span>' + one.label + '</span></button>').join('')}
             </div>`;
 
@@ -312,31 +281,33 @@ class RichField extends HTMLElement {
         this.kept.name = this.getAttribute('name') || '';
         this.tools = [...this.bar.querySelectorAll('.rf-tool')];
         this.tools[0].tabIndex = 0;
-        [this.getAttribute('placeholder')].filter(Boolean).forEach((text) => { this.edit.dataset.placeholder = text; });
-        [this.getAttribute('describedby')].filter(Boolean).forEach((ids) => this.edit.setAttribute('aria-describedby', ids));
+        if (this.hasAttribute('placeholder')) this.edit.dataset.placeholder = this.getAttribute('placeholder');
+        if (this.hasAttribute('describedby')) this.edit.setAttribute('aria-describedby', this.getAttribute('describedby'));
 
-        // 一開始的內容；value 屬性讀完就拿掉（圖片的 data: 網址很長，不留兩份）
         this.Put(this.getAttribute('value') || '');
         this.removeAttribute('value');
 
-        // 打字的段落用 div（跟寄出去的信一樣）；粗體、顏色這些寫成標籤，不寫成樣式
         this.edit.addEventListener('focus', () => {
             document.execCommand('defaultParagraphSeparator', false, 'div');
             document.execCommand('styleWithCSS', false, false);
         });
 
-        // 按工具不把游標從框裡拿走：滑鼠按下時不搶焦點（打網址那一格除外）
-        this.box.addEventListener('mousedown', (event) => [event.target.closest('button')].filter(Boolean).forEach(() => event.preventDefault()));
+        this.box.addEventListener('mousedown', (event) => { if (event.target.closest('button')) event.preventDefault(); });
         this.querySelectorAll('.rf-menu').forEach((menu) => menu.addEventListener('mousedown', (event) => event.preventDefault()));
 
-        this.box.addEventListener('click', (event) => [event.target.closest('button[data-act]')].filter(Boolean).forEach((one) => this.Act(one)));
+        this.box.addEventListener('click', (event) => {
+            const one = event.target.closest('button[data-act]');
+            if (one) this.Act(one);
+        });
         this.querySelectorAll('.rf-menu').forEach((menu) => {
-            menu.addEventListener('click', (event) => [event.target.closest('.dropdown-item')].filter(Boolean).forEach((one) => this.Choose(menu, one)));
+            menu.addEventListener('click', (event) => {
+                const one = event.target.closest('.dropdown-item');
+                if (one) this.Choose(menu, one);
+            });
             menu.addEventListener('keydown', (event) => this.MenuKey(menu, event));
         });
         this.bar.addEventListener('keydown', (event) => this.BarKey(event));
 
-        // 打字、格式指令改了內容：藏起來的值跟著換、發 input；原因收起來
         this.edit.addEventListener('input', (event) => {
             event.stopPropagation();
             this.Say('');
@@ -352,7 +323,6 @@ class RichField extends HTMLElement {
         this.edit.addEventListener('dragover', (event) => { if (!this.dragging) event.preventDefault(); });
         this.edit.addEventListener('drop', (event) => this.Drop(event));
 
-        // 打網址那一格：Enter 套用、Esc 收起
         this.url.addEventListener('keydown', (event) => {
             if (event.key === 'Enter') { event.preventDefault(); this.Link(); }
             if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); this.Row(''); this.Back(); }
@@ -383,6 +353,7 @@ class RichField extends HTMLElement {
         this.Put(html);
     }
 
+    // 焦點：焦點放進編輯框
     focus(options) {
         if (this.edit) this.edit.focus(options);
     }
@@ -404,7 +375,7 @@ class RichField extends HTMLElement {
         return blank ? '' : RichField.Clean(this.edit.innerHTML, false);
     }
 
-    // 藏起來的值、字數、框裡淡淡的提示字跟著內容
+    // 同步：藏起來的值、字數、框裡的提示字跟著內容
     Sync() {
         this.kept.value = this.Out();
         this.edit.classList.toggle('rf-blank', this.kept.value === '');
@@ -468,12 +439,12 @@ class RichField extends HTMLElement {
         this.Tool('color').style.setProperty('--rf-now', this.now.color);
     }
 
-    // 工具列上的一顆工具
+    // 工具：工具列上的一顆工具
     Tool(act) {
         return this.bar.querySelector('[data-act="' + act + '"]');
     }
 
-    // 選單的那一顆按鈕
+    // 選單按鈕：打開這張選單的那一顆
     Button(menu) {
         return this.Tool(menu.dataset.menu);
     }
@@ -488,7 +459,7 @@ class RichField extends HTMLElement {
         selection.addRange(this.range);
     }
 
-    // 跑一個格式指令
+    // 格式指令：跑一個格式指令
     Run(act, value) {
         this.Back();
         document.execCommand('styleWithCSS', false, false);
@@ -496,7 +467,7 @@ class RichField extends HTMLElement {
         this.Moved();
     }
 
-    // 按了一顆工具、一行裡的按鈕
+    // 按工具：按了一顆工具或一行裡的按鈕
     Act(button) {
         const act = button.dataset.act;
         const Do = {
@@ -513,7 +484,6 @@ class RichField extends HTMLElement {
         };
         if (Do[act]) Do[act]();
         else this.Run(act);
-        // 工具列記住最後按的那一顆（Tab 回來時停在它）
         if (this.tools.includes(button)) this.Rove(button, false);
     }
 
@@ -556,7 +526,7 @@ class RichField extends HTMLElement {
         (menu.querySelector('[aria-checked="true"]') || menu.querySelector('.dropdown-item')).focus();
     }
 
-    // 收起選單；back 是焦點回到那一顆按鈕
+    // 收起選單：back 是焦點回到那一顆按鈕
     Shut(back) {
         const menu = this.open;
         if (!menu) return;
@@ -567,7 +537,7 @@ class RichField extends HTMLElement {
         if (back) this.Button(menu).focus();
     }
 
-    // 選單貼在按鈕下方；下面放不下、上面比較寬就往上開；左右推回畫面裡（四邊留 8）
+    // 選單位置：貼在按鈕下方，下面放不下、上面比較寬就往上開，左右推回畫面裡（四邊留 8）
     Place(menu) {
         const box = this.Button(menu).getBoundingClientRect();
         const tall = menu.offsetHeight;
@@ -624,7 +594,7 @@ class RichField extends HTMLElement {
         this.url.select();
     }
 
-    // 游標所在（或選的那一段開頭）的連結
+    // 游標的連結：游標所在（或選的那一段開頭）的連結
     Anchor() {
         const node = this.range ? this.range.startContainer : null;
         const element = node && (node.nodeType === 1 ? node : node.parentElement);
@@ -715,7 +685,7 @@ class RichField extends HTMLElement {
         });
     }
 
-    // 圖片和字怎麼排：left 是圖靠左、字排在右邊，空字串是圖單獨一行
+    // 圖文排列：left 是圖靠左、字排在右邊，空字串是圖單獨一行
     Align(align) {
         const image = this.chosen;
         if (!image) return;
@@ -745,7 +715,7 @@ class RichField extends HTMLElement {
         this.Changed();
     }
 
-    // 移除選的那張圖
+    // 移除圖片：移除選的那張圖
     DropImage() {
         const image = this.chosen;
         if (!image) return;
@@ -757,7 +727,7 @@ class RichField extends HTMLElement {
         this.Run('delete');
     }
 
-    // 框裡放得下的寬度（圖片最寬這麼寬）
+    // 框寬：框裡放得下的寬度（圖片最寬這麼寬）
     Room() {
         const style = getComputedStyle(this.edit);
         return Math.max(1, Math.floor(this.edit.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)));
@@ -782,36 +752,16 @@ class RichField extends HTMLElement {
         }
     }
 
-    // 一張圖讀成 data: 網址：只收 PNG、JPG、GIF；比 960px 寬的 PNG、JPG 先縮成 960px 寬，縮好還超過 1MB 的不收；回 { src, natural } 或 { why }
+    // 一張圖讀成 data: 網址：只收 PNG、JPG、GIF；太大的 PNG、JPG 先縮小，縮好還超過 1MB 的不收；回 { src, natural } 或 { why }
     static async Read(blob) {
-        if (!RichField.kinds.includes(blob.type)) return { why: '圖片要是 PNG、JPG 或 GIF' };
-        const url = URL.createObjectURL(blob);
-        const probe = await new Promise((done) => {
-            const one = new Image();
-            one.onload = () => done(one);
-            one.onerror = () => done(null);
-            one.src = url;
-        });
-        if (!probe || !probe.naturalWidth) {
-            URL.revokeObjectURL(url);
-            return { why: '圖片要是 PNG、JPG 或 GIF' };
-        }
-        const wide = blob.type !== 'image/gif' && probe.naturalWidth > RichField.widest;
-        const natural = wide ? RichField.widest : probe.naturalWidth;
-        const canvas = document.createElement('canvas');
-        canvas.width = natural;
-        canvas.height = Math.max(1, Math.round(probe.naturalHeight * natural / probe.naturalWidth));
-        if (wide) canvas.getContext('2d').drawImage(probe, 0, 0, canvas.width, canvas.height);
-        const out = wide ? await new Promise((done) => canvas.toBlob((one) => done(one || blob), blob.type, .9)) : blob;
-        URL.revokeObjectURL(url);
-        if (out.size > RichField.most) return { why: '圖片一張最多 1MB' };
+        const got = await window.ReadPicture(blob, { kinds: RichField.kinds, longest: RichField.widest, most: RichField.most });
+        if (got.why) return { why: { kind: '圖片要是 PNG、JPG 或 GIF', big: '圖片一張最多 1MB' }[got.why] };
         const src = await new Promise((done) => {
             const reader = new FileReader();
             reader.onload = () => done(String(reader.result));
-            reader.onerror = () => done('');
-            reader.readAsDataURL(out);
+            reader.readAsDataURL(got.blob);
         });
-        return src ? { src, natural } : { why: '圖片要是 PNG、JPG 或 GIF' };
+        return { src, natural: got.width };
     }
 
     // 貼進來的內容裡不是 data: 的圖：從它的網址拿來換成 data: 網址，拿不到的拿掉；回拿不到幾張
@@ -899,11 +849,14 @@ class RichField extends HTMLElement {
 
 customElements.define('rich-field', RichField);
 
+// <rich-view>：照格式顯示一段 html（例：看信、原信）
 class RichView extends HTMLElement {
+    // 放進畫面：還沒畫就畫
     connectedCallback() {
         if (!this.frame) this.Draw();
     }
 
+    // 拿出畫面：不再聽內容和視窗大小
     disconnectedCallback() {
         if (this.watch) this.watch.disconnect();
         if (this.fit) window.removeEventListener('resize', this.fit);
@@ -929,10 +882,10 @@ class RichView extends HTMLElement {
     Page(html) {
         const look = getComputedStyle(this);
         const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
-        const font = document.querySelector('link[href*="fonts.googleapis.com/css"]');
+        const font = document.querySelector('link[data-font]');
         const Quote = (text) => String(text).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
         return '<!DOCTYPE html><html><head><meta charset="utf-8">'
-            + '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data: cid: http: https:; style-src \'unsafe-inline\' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:">'
+            + '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data: cid: http: https:; style-src \'unsafe-inline\' ' + window.location.origin + '; font-src ' + window.location.origin + ' data:">'
             + '<base target="_blank">'
             + (font ? '<link rel="stylesheet" href="' + Quote(font.href) + '">' : '')
             + '<style>html{height:auto;overflow-y:hidden;overflow-x:auto;color-scheme:light}'
@@ -957,7 +910,7 @@ class RichView extends HTMLElement {
         window.addEventListener('resize', this.fit);
     }
 
-    // 高度 = 內容的高度（有橫的捲軸時加上捲軸）
+    // 高度：等於內容的高度（有橫的捲軸時加上捲軸）
     Fit() {
         const doc = this.frame && this.frame.contentDocument;
         const root = doc && doc.documentElement;

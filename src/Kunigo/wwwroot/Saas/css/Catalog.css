@@ -1,32 +1,24 @@
-/* 目錄管理的樣式：只留 Bootstrap 沒有的；顏色、字、圓角、高度都用 Layout.css 的變數 */
-
-/* 頁面填滿內容區的高度，裡面的框自己捲 */
+/* 目錄管理樣式：目錄樹和設定兩欄 Bootstrap 沒有的樣子 */
 .cat-fill { flex: 1 1 0; min-height: 0; }
-/* 頁名旁邊的數量：只用頁名剩下的寬度，不擠短頁名 */
 .cat-count { flex: 1 1 0; min-width: 0; }
 
-/* 目錄樹的一列：深一層縮排一階；選到的反白；拖著經過、放得進去的加一圈虛線 */
 .cat-row { border-radius: var(--radius-sm); }
 .cat-row:hover { background: var(--hover); }
 .cat-row > .cat-node { padding-inline: calc(.5rem + var(--depth) * 1rem) .5rem; min-width: 0; }
-/* 底色由整列畫，列裡的按鈕不另外蓋一層 */
 .cat-row > .cat-node, .cat-row > .cat-node:hover, .cat-row > .cat-node:active { background: transparent; }
 .cat-row.active { background: var(--accent-bg); }
-.cat-row.active > .cat-node { color: var(--accent); }
+.cat-row.active > .cat-node { color: var(--accent-text); }
 .cat-row[data-shown="no"]:not(.active) > .cat-node { color: var(--fg-subtle); }
-.cat-row[data-drop="yes"] { outline: 2px dashed var(--accent); outline-offset: -2px; background: var(--accent-bg); }
+.cat-row[data-drop="yes"] { outline: 2px dashed var(--accent-text); outline-offset: -2px; background: var(--accent-bg); }
 .cat-new { padding-inline-start: calc(.5rem + var(--depth) * 1rem); }
 
-/* 設定每一列最右邊放移除、加入的那一格：寬度照「加入」 */
+.cat-tall { display: flex; align-items: center; min-height: var(--control-lg); }
+#catItem .sp-many-one > span:last-child { padding-right: 8px; }
 .cat-end { flex: 0 0 auto; width: 4rem; }
-/* 開關：左邊不留 Bootstrap 預設的縮排 */
 .cat-switch { padding-inline-start: 0; }
-/* 旁邊的字整格高都點得到 */
 .cat-switch > .form-check-label { display: flex; align-items: center; align-self: stretch; min-height: var(--control-lg); }
-/* 開關不能按時，旁邊寫原因的字照樣清楚 */
 .cat-switch > .form-check-input:disabled ~ .form-check-label { opacity: 1; }
 
-/* 選擇圖示：最寬 640，窄螢幕四邊留 8；圖示的格子高度固定，找到幾個都一樣高 */
 .cat-picker { width: min(640px, calc(100vw - 16px)); }
 .cat-icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(4rem, 1fr)); grid-auto-rows: max-content; gap: .25rem; align-content: start; height: 40vh; overflow-y: auto; }
 .cat-icons > .cat-glyph { min-width: 0; }

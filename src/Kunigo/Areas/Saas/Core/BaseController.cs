@@ -3,17 +3,17 @@ using Kunigo.Security.Ticket;
 
 namespace Kunigo.Areas.Saas.Core;
 
-/// <summary>Saas 區域每一支控制器的底</summary>
-/// <remarks>區域掛在這裡，各控制器不重抄；登入與授權由 Security/ 處理，這裡只讀登入那一位是誰。</remarks>
+/// <summary>Saas 控制器的底：每一支 Saas 控制器都拿得到登入那一位的帳號編號、信箱、AD</summary>
 [Area("Saas")]
+[AnswerFilter]
 public abstract class BaseController : Controller
 {
-    /// <summary>登入的帳號編號</summary>
+    /// <summary>帳號編號：登入那一位的帳號編號，沒登入是 0</summary>
     protected int AccountId => User.AccountId();
 
-    /// <summary>登入那一位的公司信箱</summary>
+    /// <summary>公司信箱：登入那一位的公司信箱</summary>
     protected string Mailbox => User.Email();
 
-    /// <summary>登入那一位的 AD</summary>
+    /// <summary>AD：登入那一位的 AD，紀錄寫是誰做的</summary>
     protected string EmployeeNo => string.Concat(User.EmployeeNo());
 }

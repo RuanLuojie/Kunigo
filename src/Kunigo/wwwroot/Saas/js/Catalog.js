@@ -1,7 +1,5 @@
 'use strict';
 
-// 目錄管理（Areas/Saas/Views/Catalog/Index.cshtml）：目錄樹的選取、搜尋、新增、拖曳，設定改了一格就存，換圖示。
-// 目錄樹和設定的樣子由站台的部分視圖畫，這裡只在做完一件事後跟站台要新的一份換上去。
 (function () {
     const root = document.getElementById('catalog');
     const tree = document.getElementById('catTree');
@@ -15,39 +13,36 @@
     let dragged = null;
     let swapping = false;
 
-    // ── 跟站台說話 ────────────────────
-    // 最下面那一行寫一句話；做不成的是紅字
+    // 回話：在狀態列寫一句話，出錯的寫紅字
     const says = (message, bad) => {
         window.showStatus(message);
         text.classList.toggle('text-danger', !!bad);
     };
 
-    // 拿一塊畫面：連不上、登入過期是 null
-    const take = (url) => fetch(url).then((got) => (got.ok && !got.redirected ? got.text() : null)).catch(() => null);
+    // 拿一塊畫面：連不上是 null
+    const take = (url) => window.Ask(url).then((got) => got && got.text()).catch(() => null);
 
-    // 一次做一件，照按的順序送；做成了換上新的畫面，停在那一項（拖曳的停在原本選的）
     let line = Promise.resolve();
     const send = (url, body, then, back) => {
-        line = line.then(() => fetch(url, {
+        line = line.then(() => window.Ask(url, {
             method: 'POST',
             headers: { RequestVerificationToken: token, 'Content-Type': 'application/json' },
             body: JSON.stringify(body)
-        }).then((got) => (got.ok && !got.redirected ? got.json() : null)).catch(() => null)).then(async (answer) => {
+        }).then((got) => got && got.json()).catch(() => null)).then(async (answer) => {
             const done = answer && answer.kind === 'success';
-            if (done && !await show(body.action === 'drop' ? picked : answer.id)) { return; }
-            if (done && body.action !== 'drop') { reveal(); }
-            says(answer ? answer.message : root.dataset.lost, !done);
+            if (done && !await show(answer.id)) { return; }
+            if (done) { reveal(); }
+            says(answer ? answer.message : window.Lost(), !done);
             if (done && then) { then(); }
             if (!done && back) { back(); }
         });
     };
-    const act = (action, id, more, then) => send(root.dataset.actUrl, Object.assign({ action, id: Number(id || 0) }, more), then);
+    const act = (action, id, more, then, back) => send(JSON.parse(root.dataset.actUrls)[action], Object.assign({ id: Number(id || 0) }, more), then, back);
 
-    // ── 換上新的畫面 ────────────────────
-    // 目錄樹、設定一起換；正在打字的那一格，打到一半的字和游標帶過去
+    // 換畫面：跟站台要目錄樹和選到那一項的設定，一起換上
     const show = async (id) => {
         const [left, right] = await Promise.all([take(root.dataset.treeUrl), take(root.dataset.itemUrl + (id ? '?at=' + id : ''))]);
-        if (left === null || right === null) { says(root.dataset.lost, true); return false; }
+        if (left === null || right === null) { says(window.Lost(), true); return false; }
 
         const held = panel.contains(document.activeElement) && document.activeElement.id ? document.activeElement : null;
         const same = held && form() && form().dataset.id === String(id || '');
@@ -57,7 +52,6 @@
         swapping = false;
 
         document.getElementById('catCount').textContent = tree.firstElementChild.dataset.count;
-        // 換了一項：設定從頭看起（手機上設定在目錄樹的上面，外面那一層一起捲回最上面）
         const before = picked;
         picked = form() ? form().dataset.id : '';
         if (picked !== before) { [panel, panel.parentElement].forEach((box) => { box.scrollTop = 0; }); }
@@ -68,15 +62,15 @@
 
         const next = same ? document.getElementById(held.id) : null;
         if (next && !next.disabled) {
-            if (next.type === 'text') { next.value = held.value; }
+            const typed = next.type === 'text' && next.name !== '';
+            if (typed) { next.value = held.value; }
             next.focus();
-            if (next.type === 'text') { next.setSelectionRange(held.selectionStart, held.selectionEnd); }
+            if (typed) { next.setSelectionRange(held.selectionStart, held.selectionEnd); }
         }
         return true;
     };
 
-    // ── 目錄樹 ────────────────────
-    // 選到的那一列在目錄樹那一欄看不到時，把那一欄捲到剛好看得到
+    // 捲到選到的：目錄樹捲到選到的那一列看得到
     const reveal = () => rows().filter((row) => row.dataset.id === picked).forEach((row) => {
         const box = tree.parentElement.getBoundingClientRect();
         const at = row.getBoundingClientRect();
@@ -103,7 +97,6 @@
         none.textContent = '找不到「' + find.value.trim() + '」';
         none.hidden = keep.size > 0 || all.length === 0;
     };
-    // 搜尋清掉時，捲回選到的那一項
     find.addEventListener('input', () => { filter(); if (find.value === '') { reveal(); } });
 
     // 原地新增：在新的那一項會出現的位置多一列輸入框；Enter 加進去，Esc、沒打字按 Enter 取消
@@ -119,7 +112,6 @@
         input.setAttribute('aria-label', name);
         box.style.setProperty('--depth', folder ? Number(folder.dataset.depth) + 1 : 0);
 
-        // 目錄底下最後一列的後面；新增目錄是整棵樹的最後
         const list = rows();
         const after = folder ? list.slice(list.indexOf(folder) + 1) : [];
         const end = after.findIndex((row) => Number(row.dataset.depth) <= Number(folder.dataset.depth));
@@ -166,9 +158,8 @@
         if (fits(row)) { act('drop', dragged.dataset.id, { target: Number(row.dataset.id) }); }
     });
 
-    // ── 設定 ────────────────────
-    // 改了一格就存：只送改的那一格；同一個值不送第二次
-    const save = (field, value, back) => send(root.dataset.saveUrl, { id: Number(form().dataset.id), [field]: value }, null, back);
+    // 存一格：把改了的那一格送去存
+    const save = (field, value, back) => send(root.dataset.saveUrl, { asset_id: Number(form().dataset.id), [field]: value }, null, back);
     const leave = (input) => {
         if (swapping || !input.name || input.type !== 'text' || input.value === (input.dataset.sent ?? input.defaultValue)) { return; }
         input.dataset.sent = input.value;
@@ -182,10 +173,10 @@
         leave(event.target);
     });
     panel.addEventListener('change', (event) => {
-        // 存不成：開關、下拉選單回到原本的值；打的字留著讓人改
         const input = event.target;
-        if (input.name === 'parent') { save('parent', input.value, () => [...input.options].forEach((one) => { one.selected = one.defaultSelected; })); }
-        if (input.name === 'shown') { save('shown', input.checked, () => { input.checked = input.defaultChecked; }); }
+        if (input.name === 'parent_code') { save(input.name, input.value, () => { input.value = input.dataset.was; }); }
+        if (input.name === 'role_no') { act('give', picked, { role: input.value }, null, () => { input.value = ''; }); }
+        if (input.name === 'is_active') { save(input.name, input.checked, () => { input.checked = input.defaultChecked; }); }
     });
 
     panel.addEventListener('click', (event) => {
@@ -193,6 +184,7 @@
         const name = form() && form().dataset.name;
 
         if (on('act')) { act(on('act').dataset.act, picked); }
+        if (on('take')) { act('take', picked, { role: on('take').dataset.take }); }
         if (on('remove')) {
             const kind = on('remove').dataset.remove;
             window.askConfirm({
@@ -202,13 +194,12 @@
         }
     });
 
-    // ── 換圖示 ────────────────────
-    // 站台那一份 Lucide 的每一個圖示：同一個圖示有好幾個名稱時只列一個，其他名稱當關鍵字
+    // 圖示名稱：lucide 的圖示名稱換成小寫加連字號
     const kebab = (name) => name.replace(/([a-z0-9])([A-Z])/g, '$1-$2').replace(/([A-Z])(?=[A-Z][a-z])/g, '$1-').replace(/([A-Za-z])([0-9])/g, '$1-$2').toLowerCase();
     const glyphs = (() => {
         const all = new Map();
         Object.entries(window.lucide.icons).forEach(([name, nodes]) => all.set(nodes, [...(all.get(nodes) || []), kebab(name)]));
-        return [...all].map(([nodes, names]) => ({ nodes, name: names[names.length - 1], words: names })).sort((a, b) => (a.name < b.name ? -1 : 1));
+        return [...all].map(([nodes, names]) => ({ nodes, name: names[names.length - 1], words: names, tags: names.map((name) => window.lucideTags[name] || '').join(' ') })).sort((a, b) => (a.name < b.name ? -1 : 1));
     })();
     const icons = () => {
         const box = panel.querySelector('#catIcon');
@@ -216,11 +207,11 @@
         const search = box.querySelector('#catIconFind');
         const list = box.querySelector('[data-icons="list"]');
 
-        // 名稱有那個字的排前面，再來是關鍵字有那個字的，全部列出
+        // 列圖示：名稱有那個字的排前面，再來是關鍵字有那個字的，全部列出
         const draw = () => {
             const word = search.value.trim().toLowerCase();
             const byName = glyphs.filter((one) => one.name.includes(word));
-            const byWord = glyphs.filter((one) => !one.name.includes(word) && one.words.some((other) => other.includes(word)));
+            const byWord = glyphs.filter((one) => !one.name.includes(word) && (one.words.some((other) => other.includes(word)) || one.tags.includes(word)));
             const found = [...byName, ...byWord];
             box.querySelector('[data-icons="count"]').textContent = found.length;
             list.replaceChildren(...found.map((one) => {

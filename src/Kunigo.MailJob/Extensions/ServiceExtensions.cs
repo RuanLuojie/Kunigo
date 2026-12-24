@@ -1,51 +1,49 @@
 using Microsoft.EntityFrameworkCore;
-using Models.Mail;
+using Models.Shared;
+using Kunigo.Database;
 using Kunigo.MailJob.Core;
+using Kunigo.Job;
 using Kunigo.MailJob.Mail;
 
 namespace Kunigo.MailJob.Extensions;
 
-/// <summary>寄信程式的注入：資料庫、每一層（Store、Logic、Service）、入口都在這裡註冊</summary>
+/// <summary>寄信程式的注入：註冊資料庫、每一層和入口</summary>
 public static class ServiceExtensions
 {
-    /// <summary> DI注入管理 資料庫連線：mail 庫一個 DbContext，每一次開連線都寫入空的 app.account_id（AccountConnection） </summary>
-    public static IServiceCollection DatabaseModule(this IServiceCollection services, IConfiguration configuration)
+    /// <summary>資料庫的注入：shared 庫的 DbContext</summary>
+    public static IServiceCollection DatabaseModule(this IServiceCollection services, DatabaseSettings database)
     {
-        // 連線字串：啟動時讀一次，Application Name 一律 mailjob
-        var databases = new Databases(configuration);
-        services.AddSingleton(databases);
+        services.AddSingleton(database);
         services.AddSingleton<AccountConnection>();
 
-        services.AddDbContext<MailDbContext>((provider, options) =>
-            options.UseNpgsql(databases.Pooled(Databases.Mail)).AddInterceptors(provider.GetRequiredService<AccountConnection>()));
+        services.AddDbContext<SharedDbContext>((provider, options) =>
+            options.UseNpgsql(database.Pooled("shared")).AddInterceptors(provider.GetRequiredService<AccountConnection>()));
 
         return services;
     }
 
-    /// <summary> DI注入管理 Store 功能：mail 庫與寄件服務（SMTP、Resend） </summary>
+    /// <summary>Store 與外面服務的注入：信件的資料存取、SMTP 和 Resend 的 Client</summary>
     public static IServiceCollection StoreModule(this IServiceCollection services)
     {
         services.AddScoped<MailStore>();
 
-        // 寄信：連線最多等 30 秒，連不上才分得出「信還沒交出去」；每一封的時限寫在各 Store 裡
-        services.AddHttpClient<ResendStore>(http => http.Timeout = Timeout.InfiniteTimeSpan)
+        services.AddHttpClient<ResendClient>(http => http.Timeout = Timeout.InfiniteTimeSpan)
             .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { ConnectTimeout = TimeSpan.FromSeconds(30) });
-        services.AddHttpClient<SmtpStore>(http => http.Timeout = Timeout.InfiniteTimeSpan);
+        services.AddHttpClient<SmtpClient>(http => http.Timeout = Timeout.InfiniteTimeSpan);
 
         return services;
     }
 
-    /// <summary> DI注入管理 Logic 功能 </summary>
-    public static IServiceCollection LogicModule(this IServiceCollection services, IConfiguration configuration)
+    /// <summary>Logic 的注入：寄信</summary>
+    public static IServiceCollection LogicModule(this IServiceCollection services)
     {
-        // 設定：啟動時讀一次
-        services.AddSingleton(configuration.GetSection("Mail").Get<MailLogic.MailSettings>() ?? new());
+        services.AddSingleton(new MailLogic.MailSettings());
         services.AddScoped<MailLogic>();
 
         return services;
     }
 
-    /// <summary> DI注入管理 Service 功能 </summary>
+    /// <summary>Service 的注入：寄信</summary>
     public static IServiceCollection ServiceModule(this IServiceCollection services)
     {
         services.AddScoped<MailService>();
@@ -53,10 +51,10 @@ public static class ServiceExtensions
         return services;
     }
 
-    /// <summary> DI注入管理 入口：有信排進來被叫醒、沒通知也每隔一段時間寄一輪 </summary>
-    public static IServiceCollection RoundModule(this IServiceCollection services, IConfiguration configuration)
+    /// <summary>入口的注入：寄信</summary>
+    public static IServiceCollection RoundModule(this IServiceCollection services)
     {
-        services.AddSingleton(configuration.GetSection("Round").Get<RoundWorker.RoundSettings>() ?? new());
+        services.AddSingleton(new RoundWorker.RoundSettings());
         services.AddHostedService<MailWorker>();
 
         return services;

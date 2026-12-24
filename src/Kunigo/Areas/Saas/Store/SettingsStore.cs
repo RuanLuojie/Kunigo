@@ -1,112 +1,133 @@
-using System.Net.Http.Headers;
-using System.Text.Json;
-using System.Text.Json.Nodes;
+using System.Xml.Linq;
+using Microsoft.AspNetCore.Mvc.Controllers;
+using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.EntityFrameworkCore;
-using Models.Mail;
-using EdgeDb = Models.Edge;
+using Models.Shared;
+using Kunigo.Areas.Saas.Logic;
 
 namespace Kunigo.Areas.Saas.Store;
 
-/// <summary>監控台的設定唯一碰資料庫和外部服務的型別</summary>
-/// <remarks>寄件服務在 mail 庫、Cloudflare 在 edge 庫，讀各自的 vw_、寫各自的表；
-/// 下拉選單的選項拿權杖去問 Cloudflare。看得到哪幾列由資料庫的 Row-Level Security 決定。</remarks>
-public class SettingsStore(MailDbContext mail, EdgeDb.EdgeDbContext edge, HttpClient client)
+/// <summary>監控台設定的資料：讀設定的卡片和防火牆，讀寫寄件服務、Cloudflare 連線、雲端機房、偵測規則，寫選了哪一份 IP 清單</summary>
+public class SettingsStore(SharedDbContext shared, IActionDescriptorCollectionProvider pages)
 {
-    /// <summary>Cloudflare 的 API 網址：connection 那一列的 url 空的時用這個</summary>
-    public const string CloudflareApi = "https://api.cloudflare.com/client/v4";
-
-    /// <summary>呼叫外部服務最多等幾秒：超過就當讀不到</summary>
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
+    /// <summary>站台的每一支 API：編號是條件「endpoint contains」後面的字，名稱是程式說明寫的功能名稱</summary>
+    private static List<SettingsLogic.Choice>? every;
 
     #region 專用查詢方法
 
-    /// <summary>列表：每一個寄件服務，照試的順序</summary>
-    public List<vw_sender> QuerySenders() =>
-        [.. mail.vw_senders];
+    /// <summary>單一：一個寄件服務</summary>
+    public vw_sender? QuerySenderItem(int id) =>
+        shared.vw_senders.FirstOrDefault(row => row.id == id);
 
-    /// <summary>列表：edge 庫的每一列連線資訊（Cloudflare）</summary>
-    public List<EdgeDb.vw_connection> QueryEdgeConnections() =>
-        [.. edge.vw_connections];
+    /// <summary>列表：每一個寄件服務，照試的順序</summary>
+    public List<vw_sender> QuerySenderItems() =>
+        [.. shared.vw_senders];
+
+    /// <summary>單一：一種外部服務的連線資訊（例：cloudflare）</summary>
+    public vw_connection QueryConnectionItem(string type) =>
+        shared.vw_connections.First(row => row.type == type);
+
+    /// <summary>列表：設定的每一張卡片，照排好的順序</summary>
+    public List<vw_service> QueryServiceItems() =>
+        [.. shared.vw_services];
+
+    /// <summary>列表：防火牆的一種列（例：work、rule），照排好的順序</summary>
+    public List<vw_firewall> QueryFirewallItems(string type) =>
+        [.. shared.vw_firewalls.Where(row => row.type == type).OrderBy(row => row.position).ThenBy(row => row.item_id).ThenBy(row => row.name)];
+
+    /// <summary>列表：IP 範圍的一種列（例：cloud），照名稱</summary>
+    public List<vw_ip_range> QueryRangeItems(string type) =>
+        [.. shared.vw_ip_ranges.Where(row => row.type == type).OrderBy(row => row.name).ThenBy(row => row.asn)];
+
+    /// <summary>單一：一條偵測規則</summary>
+    public vw_detection_rule? QueryRuleItem(int id) =>
+        shared.vw_detection_rules.FirstOrDefault(row => row.id == id);
+
+    /// <summary>列表：寫規則時能選的每一項（資料欄位、登記過名稱的站台功能、封鎖對象、通知信範本）</summary>
+    public List<SettingsLogic.Choice> QueryChoiceItems() =>
+        [.. shared.Database.SqlQuery<SettingsLogic.Choice>($"SELECT kind, code, name FROM detection_rule.choices()")];
+
+    /// <summary>列表：一條還沒存的規則，過去 24 小時符合紀錄和預計封鎖對象</summary>
+    public List<SettingsLogic.Seen> QuerySeenItems(detection_rule row) =>
+        [.. shared.Database.SqlQuery<SettingsLogic.Seen>($"SELECT kind, total, at_text, ip_text, who_text, api_text, value_text, people_text FROM detection_rule.preview({row.id}, {row.condition}, {row.group_by}, {row.window_seconds}, {row.max_count}, {row.blocks}, {row.notice_code})")];
+
+    /// <summary>列表：站台的每一個功能，名稱從跟著程式出去的說明檔讀</summary>
+    public List<SettingsLogic.Choice> QueryApiItems()
+    {
+        if (every == null)
+        {
+            var notes = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "Kunigo.xml")).Descendants("member")
+                .ToLookup(one => one.Attribute("name")!.Value[2..].Split('(')[0], one => one.Value.Trim().Split('：')[0]);
+            every = [.. pages.ActionDescriptors.Items.OfType<ControllerActionDescriptor>()
+                .Select(one => (type: one.ControllerTypeInfo, name: one.MethodInfo.Name))
+                .Distinct()
+                .Select(one => new SettingsLogic.Choice { kind = "api", code = $".{one.type.Name}.{one.name} ", name = $"{notes[one.type.FullName!].First()}：{notes[$"{one.type.FullName}.{one.name}"].First()}" })
+                .OrderBy(one => one.code)];
+        }
+
+        return every;
+    }
 
     #endregion
 
     #region 基本 CRUD 操作
 
-    /// <summary>sender 的寫入：編號是 0 的新增，有編號的整列換成送來的值（created_at 不換）</summary>
-    /// <param name="rows">要寫的每一列</param>
+    /// <summary>sender 的寫入：編號是 0 的新增，有編號的整列換成送來的值（created_at 不換；沒送新的密碼、權杖就留著原本的）</summary>
     public void InsertSenderList(IReadOnlyList<sender> rows)
     {
-        foreach (var row in rows)
-        {
-            Write(mail, row, row.id);
-        }
-
-        mail.SaveChanges();
+        shared.senders.UpdateRange(rows);
+        shared.SaveChanges();
     }
 
-    /// <summary>sender 的刪除：把這幾列刪掉</summary>
-    /// <param name="ids">要刪的編號</param>
-    public void DeleteSenderList(IReadOnlyList<int> ids) =>
-        mail.senders.Where(row => ids.Contains(row.id)).ExecuteDelete();
-
-    /// <summary>edge 庫 connection 的寫入：編號是 0 的新增，有編號的整列換成送來的值（created_at 不換）</summary>
-    /// <param name="rows">要寫的每一列</param>
-    public void InsertEdgeConnectionList(IReadOnlyList<EdgeDb.connection> rows)
+    /// <summary>sender 的刪除：把這幾列刪掉，已經沒有的不算錯</summary>
+    public void DeleteSenderList(IReadOnlyList<int> ids)
     {
-        foreach (var row in rows)
-        {
-            Write(edge, row, row.id);
-        }
-
-        edge.SaveChanges();
+        shared.senders.Where(row => ids.Contains(row.id)).ExecuteDelete();
     }
 
-    /// <summary>一列交給 EF：編號是 0 的新增；有編號的整列標成改過，created_at 維持原值</summary>
-    /// <param name="db">那一列所在的庫</param>
-    /// <param name="row">那一列</param>
-    /// <param name="id">那一列的編號</param>
-    private static void Write(DbContext db, object row, int id)
+    /// <summary>sender 的順序：只換這幾列的 position，其他欄不動，已經沒有的不算錯</summary>
+    public void InsertSeatList(IReadOnlyList<sender> rows) =>
+        rows.ToList().ForEach(row => shared.senders.Where(one => one.id == row.id).ExecuteUpdate(one => one.SetProperty(each => each.position, row.position)));
+
+    /// <summary>connection 的寫入：編號是 0 的新增，有編號的整列換成送來的值（created_at 不換）</summary>
+    public void InsertConnectionList(IReadOnlyList<connection> rows)
     {
-        var entry = db.Entry(row);
-        entry.State = new[] { EntityState.Added, EntityState.Modified }[Convert.ToInt32(id > 0)];
-        new[] { entry.Property("created_at") }.Where(_ => id > 0).ToList().ForEach(one => one.IsModified = false);
+        shared.connections.UpdateRange(rows);
+        shared.SaveChanges();
     }
 
-    #endregion
-
-    #region 外部服務
-
-    /// <summary>用權杖問 Cloudflare 一個網址，回覆原樣交回；連不上、逾時、權杖不對回空的</summary>
-    /// <param name="api">API 網址</param>
-    /// <param name="token">API 權杖</param>
-    /// <param name="path">接在 API 網址後面的路徑</param>
-    /// <param name="cancellationToken">請求取消</param>
-    public Task<JsonNode?> QueryCloudflare(string api, string token, string path, CancellationToken cancellationToken) =>
-        Get(string.Concat(api.TrimEnd('/'), path), token, cancellationToken);
-
-    /// <summary>帶著權杖送一個 GET；回 2xx 才交回內容，其餘（連不上、逾時、權杖不對、不是 JSON）回空的</summary>
-    /// <param name="url">網址</param>
-    /// <param name="token">放在 Authorization: Bearer 的權杖</param>
-    /// <param name="cancellationToken">請求取消</param>
-    private async Task<JsonNode?> Get(string url, string token, CancellationToken cancellationToken)
+    /// <summary>ip_range 的寫入：把這幾列加進去</summary>
+    public void InsertRangeList(IReadOnlyList<ip_range> rows)
     {
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(Timeout);
+        shared.ip_ranges.AddRange(rows);
+        shared.SaveChanges();
+    }
 
-        try
-        {
-            using var request = new HttpRequestMessage(HttpMethod.Get, url);
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-            using var response = await client.SendAsync(request, timeout.Token);
-            var text = await response.Content.ReadAsStringAsync(timeout.Token);
+    /// <summary>ip_range 的刪除：把這幾列刪掉</summary>
+    public void DeleteRangeList(IReadOnlyList<long> ids)
+    {
+        shared.ip_ranges.Where(row => ids.Contains(row.id)).ExecuteDelete();
+    }
 
-            return new[] { text }.Where(_ => response.IsSuccessStatusCode).Select(one => JsonNode.Parse(one)).FirstOrDefault();
-        }
-        catch (Exception error) when (error is HttpRequestException or JsonException or InvalidOperationException or FormatException
-                                      || error is OperationCanceledException && !cancellationToken.IsCancellationRequested)
-        {
-            return null;
-        }
+    /// <summary>detection_rule 的寫入：編號是 0 的新增，有編號的整列換成送來的值（created_at 不換）</summary>
+    public void InsertRuleList(IReadOnlyList<detection_rule> rows)
+    {
+        shared.detection_rules.UpdateRange(rows);
+        shared.SaveChanges();
+    }
+
+    /// <summary>detection_rule 的刪除：把這幾列刪掉</summary>
+    public void DeleteRuleList(IReadOnlyList<int> ids)
+    {
+        ids.ToList().ForEach(id => shared.Entry(new detection_rule { id = id }).State = EntityState.Deleted);
+        shared.SaveChanges();
+    }
+
+    /// <summary>firewall 的寫入：把這幾列加進去</summary>
+    public void InsertFirewallList(IReadOnlyList<firewall> rows)
+    {
+        shared.firewalls.AddRange(rows);
+        shared.SaveChanges();
     }
 
     #endregion

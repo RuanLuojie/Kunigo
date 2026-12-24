@@ -1,10 +1,10 @@
-/* 通知：右下角，新的排最下面把舊的往上推；左邊色條與圖示同色：資訊強調色、警告紅、成功綠 */
+/* 通知樣式：右下角的通知，新的排最下面把舊的往上推 */
 .toast-container {
     z-index: var(--layer-toast);
 }
 
 .toast {
-    --toast-bar: var(--accent);
+    --toast-bar: var(--accent-text);
     --bs-toast-bg: var(--bg-panel);
     --bs-toast-color: var(--fg);
     --bs-toast-border-color: var(--line-color);
@@ -28,7 +28,6 @@
     transition: opacity var(--enter) ease-out, transform var(--enter) ease-out;
 }
 
-/* Bootstrap 收起時加上 showing，讀的是那一刻的 transition-duration，退場時間寫在這裡 */
 .toast.fade.showing {
     transform: translateY(8px);
     transition: opacity var(--exit) ease-in, transform var(--exit) ease-in;

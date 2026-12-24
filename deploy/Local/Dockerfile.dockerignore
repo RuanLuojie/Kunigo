@@ -1,9 +1,0 @@
-.git
-out
-research
-data
-**/bin
-**/obj
-.env
-src/Kunigo/Vector/model_quantized.onnx*
-src/Kunigo/Vector/tokenizer.model

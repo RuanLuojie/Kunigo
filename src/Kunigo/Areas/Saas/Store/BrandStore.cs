@@ -1,37 +1,35 @@
 using Microsoft.EntityFrameworkCore;
-using Models.Mail;
+using Models.Shared;
+using Kunigo.Areas.Saas.Logic;
 
 namespace Kunigo.Areas.Saas.Store;
 
-/// <summary>公司資料：唯一碰 mail 庫 brand 的型別</summary>
-public class BrandStore(MailDbContext mail)
+/// <summary>公司資料：唯一碰資料庫 brand 的型別</summary>
+public class BrandStore(SharedDbContext shared)
 {
     #region 專用查詢方法
 
-    /// <summary>單一：公司資料（第一列）；還沒建是空的</summary>
-    public vw_brand? QueryBrand() =>
-        mail.vw_brands.OrderBy(row => row.id).FirstOrDefault();
+    /// <summary>單一：寄信和畫面用的那一列公司資料（vw_brand 只列這一列）；還沒建是空的</summary>
+    public vw_brand? QueryBrandItem() =>
+        shared.vw_brands.SingleOrDefault();
 
-    /// <summary>列表：每一列公司資料</summary>
-    public List<vw_brand> QueryBrands() =>
-        [.. mail.vw_brands.OrderBy(row => row.id)];
+    /// <summary>時刻：把人員照公司時區填的日期時間換成那個時刻（brand.at_wall）</summary>
+    public DateTime QueryWallAt(string wall) =>
+        shared.Database.SqlQuery<DateTime>($"SELECT brand.at_wall({wall}) AS \"Value\"").AsEnumerable().First();
+
+    /// <summary>列表：能選的每一個時區（brand.time_zones）</summary>
+    public List<SettingsLogic.Zone> QueryZoneItems() =>
+        [.. shared.Database.SqlQuery<SettingsLogic.Zone>($"SELECT name, offset_text FROM brand.time_zones()")];
 
     #endregion
 
     #region 基本 CRUD 操作
 
     /// <summary>brand 的寫入：編號是 0 的新增，有編號的整列換成送來的值（created_at 不換）</summary>
-    /// <param name="rows">要寫的每一列</param>
     public void InsertBrandList(IReadOnlyList<brand> rows)
     {
-        foreach (var row in rows)
-        {
-            var entry = mail.Entry(row);
-            entry.State = new[] { EntityState.Added, EntityState.Modified }[Convert.ToInt32(row.id > 0)];
-            new[] { entry.Property(one => one.created_at) }.Where(_ => row.id > 0).ToList().ForEach(one => one.IsModified = false);
-        }
-
-        mail.SaveChanges();
+        shared.brands.UpdateRange(rows);
+        shared.SaveChanges();
     }
 
     #endregion

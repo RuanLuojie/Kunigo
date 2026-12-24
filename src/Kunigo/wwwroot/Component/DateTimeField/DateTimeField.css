@@ -1,7 +1,4 @@
-/* DateTimeField.css｜<date-time-field> 的樣子
-   尺寸照「datetime-local 套件設計」的 DateTimeField 原樣：觸發鈕 32／40／48、彈出面板 540、
-   左邊日曆 288、日格 34、月年格 48、時分輸入 46×40、快選格 30。顏色取 Layout.css 的代幣。 */
-
+/* <date-time-field> 樣式：日期與時間選單的觸發鈕、日曆和時分 */
 date-time-field {
     display: block;
 }
@@ -23,7 +20,6 @@ date-time-field {
     position: relative;
 }
 
-/* 觸發鈕：左邊日曆圖示與目前的值，右邊清除與箭頭；和同一列的輸入框、按鈕一樣高 */
 .dtf-trigger {
     display: flex;
     align-items: center;
@@ -50,7 +46,7 @@ date-time-field {
 }
 
 .dtf-anchor:has(.dtf-pop:not([hidden])) .dtf-trigger {
-    border-color: var(--accent);
+    border-color: var(--accent-text);
     box-shadow: 0 0 0 3px var(--accent-bg);
 }
 
@@ -80,7 +76,6 @@ date-time-field {
 .dtf[data-size="sm"] .dtf-text { font-size: var(--text-body); }
 .dtf[data-size="lg"] .dtf-text { font-size: var(--text-body); }
 
-/* 沒選時寫的字本身就是一個值（例：一直擋）：跟選好的一樣深 */
 date-time-field[empty] .dtf-text,
 .dtf[data-filled="true"] .dtf-text {
     color: var(--fg);
@@ -118,9 +113,6 @@ date-time-field[empty] .dtf-text,
     color: var(--fg);
 }
 
-/* 彈出面板：左邊日曆、右邊時間，底下一條動作列 */
-/* 面板是 popover，畫在瀏覽器最上層；位置由 JS 量出來，放在下拉面板、會捲動的表格裡都不會偏掉或被裁掉
-   inset、margin、padding、color 蓋掉瀏覽器給 popover 的預設（滿版置中、內距、系統字色） */
 .dtf-pop {
     position: fixed;
     inset: auto;
@@ -138,7 +130,6 @@ date-time-field[empty] .dtf-text,
     overflow: hidden;
 }
 
-/* 比畫面高時收在畫面裡，日曆和時間那一段上下捲，動作列一直看得到 */
 .dtf-pop { max-height: calc(100dvh - 16px); }
 .dtf-body { min-height: 0; overflow-y: auto; }
 .dtf-foot { flex: none; }
@@ -149,14 +140,19 @@ date-time-field[empty] .dtf-text,
 
 .dtf-body {
     display: flex;
+    flex-wrap: wrap;
+    gap: 1px;
+    background: var(--line-color);
 }
 
 .dtf-cal {
     display: flex;
-    flex: 0 0 276px;
+    flex: 1 1 276px;
+    min-width: 0;
     flex-direction: column;
     gap: 8px;
     padding: 12px;
+    background: var(--bg-panel);
 }
 
 .dtf-nav {
@@ -259,14 +255,12 @@ date-time-field[empty] .dtf-text,
     background: var(--bg-overlay);
 }
 
-/* 今天：一圈細框 */
 .dtf-day[data-today="true"] {
     color: var(--accent-text);
     font-weight: 600;
-    box-shadow: inset 0 0 0 1px var(--accent);
+    box-shadow: inset 0 0 0 1px var(--accent-text);
 }
 
-/* 區間中間的那幾天 */
 .dtf-day[data-span="true"] {
     border-radius: 0;
     background: var(--accent-bg);
@@ -274,7 +268,6 @@ date-time-field[empty] .dtf-text,
     box-shadow: none;
 }
 
-/* 選到的那一天、或區間的兩端（begin、end） */
 .dtf-day[data-pick] {
     background: var(--accent);
     color: var(--fg-on-accent);
@@ -316,7 +309,7 @@ date-time-field[empty] .dtf-text,
 .dtf-cell[data-today="true"] {
     color: var(--accent-text);
     font-weight: 600;
-    box-shadow: inset 0 0 0 1px var(--accent);
+    box-shadow: inset 0 0 0 1px var(--accent-text);
 }
 
 .dtf-cell[data-pick="true"] {
@@ -326,7 +319,6 @@ date-time-field[empty] .dtf-text,
     box-shadow: none;
 }
 
-/* 右邊：時間 */
 .dtf[data-time="off"] .dtf-side {
     display: none;
 }
@@ -337,13 +329,12 @@ date-time-field[empty] .dtf-text,
 
 .dtf-side {
     display: flex;
-    flex: 1 1 auto;
+    flex: 1 1 200px;
     flex-direction: column;
     gap: 12px;
     min-width: 0;
     padding: 12px;
     background: var(--bg-overlay);
-    border-left: 1px solid var(--line-color);
 }
 
 .dtf-group {
@@ -382,7 +373,7 @@ date-time-field[empty] .dtf-text,
 }
 
 .dtf-clock input:focus {
-    border-color: var(--accent);
+    border-color: var(--accent-text);
     box-shadow: 0 0 0 3px var(--accent-bg);
 }
 
@@ -418,7 +409,7 @@ date-time-field[empty] .dtf-text,
 }
 
 .dtf-chip:hover {
-    border-color: var(--accent);
+    border-color: var(--accent-text);
     color: var(--accent-text);
 }
 
@@ -429,7 +420,6 @@ date-time-field[empty] .dtf-text,
     font-weight: 600;
 }
 
-/* 區間：開始與結束各一張小卡 */
 .dtf-card {
     display: flex;
     flex-direction: column;
@@ -464,7 +454,6 @@ date-time-field[empty] .dtf-text,
     color: var(--danger);
 }
 
-/* 底下一條：今天在左，清除與確定在右 */
 .dtf-foot {
     display: flex;
     align-items: center;
@@ -523,7 +512,6 @@ date-time-field[empty] .dtf-text,
     filter: brightness(.92);
 }
 
-/* 停用：整顆灰掉、點不開 */
 .dtf[data-off="true"] .dtf-trigger {
     background: var(--field-readonly);
     color: var(--idle);
@@ -534,7 +522,6 @@ date-time-field[empty] .dtf-text,
     color: var(--idle);
 }
 
-/* 手指：按鈕、日期、時分都夠大；清除在面板底下那一列，日期時間才寫得完整 */
 @media (pointer: coarse) {
     .dtf-trigger { height: var(--touch); }
     .dtf[data-filled="true"] .dtf-wipe { display: none; }
@@ -542,20 +529,4 @@ date-time-field[empty] .dtf-text,
     .dtf-pop .dtf-step { min-width: var(--touch); }
     .dtf-pop .dtf-view { height: auto; }
     .dtf-pop .dtf-hint { display: none; }
-}
-
-/* 窄畫面：日曆與時間上下排 */
-@media (max-width: 620px) {
-    .dtf-body {
-        flex-direction: column;
-    }
-
-    .dtf-cal {
-        flex: 0 0 auto;
-    }
-
-    .dtf-side {
-        border-left: 0;
-        border-top: 1px solid var(--line-color);
-    }
 }

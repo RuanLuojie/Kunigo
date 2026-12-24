@@ -1,0 +1,23 @@
+@* 項目表：PM、客戶看一張報價單的每一項和合計 *@
+@model List<Kunigo.Areas.Saas.Logic.PmLogic.Item>
+<div class="it-room">
+    <table class="it-table w-100">
+        <thead>
+            <tr><th scope="col">項目</th><th scope="col" class="it-more">數量</th><th scope="col" class="it-more">單價</th><th scope="col">小計</th></tr>
+        </thead>
+        <tbody>
+            @foreach (var one in Model)
+            {
+                <tr>
+                    <td class="text-break">@one.name<span class="it-less sp-cap">@one.quantity_text × @one.price_text</span></td>
+                    <td class="it-more">@one.quantity_text</td>
+                    <td class="it-more">@one.price_text</td>
+                    <td>@one.amount_text</td>
+                </tr>
+            }
+        </tbody>
+        <tfoot>
+            <tr><th scope="row"><span class="it-sum">合計（新台幣元）</span></th><td class="it-more"></td><td class="it-more"></td><td class="fw-semibold">@ViewData["total"]</td></tr>
+        </tfoot>
+    </table>
+</div>

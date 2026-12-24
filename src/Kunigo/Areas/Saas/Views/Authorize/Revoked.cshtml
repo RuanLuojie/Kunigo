@@ -1,0 +1,25 @@
+@model Models.Shared.vw_access_key
+@{
+    Layout = "_Wall";
+    ViewData["Step"] = "closed";
+    ViewData["Title"] = "已撤銷這台裝置";
+}
+
+<div data-screen="Revoked">
+    <div class="d-flex align-items-center gap-2 mb-4">
+        @await Html.PartialAsync("_Logo", "logo-pair align-self-start")
+        <div class="overflow-hidden">
+            <h1 class="fs-display mb-0">已撤銷這台裝置</h1>
+            <p class="text-body-secondary mb-0">這台裝置已經登出，不能再用</p>
+        </div>
+    </div>
+
+    <p class="mb-3">如果你沒有加入過這台裝置，代表密碼可能已經外洩。請聯絡規定人員協助處理。</p>
+
+    <form method="post" asp-action="Logout">
+        <button type="submit" class="btn btn-primary w-100">
+            <i data-lucide="log-in"></i>
+            <span>回到登入頁</span>
+        </button>
+    </form>
+</div>

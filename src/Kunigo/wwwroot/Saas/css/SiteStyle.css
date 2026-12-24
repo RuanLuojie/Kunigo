@@ -1,0 +1,27 @@
+/* 站台樣式：預覽的排法、瀏覽器分頁淺色和深色的樣子、背景選圖或純色 */
+#cp-style :is(input, textarea, button) { scroll-margin-top: 20rem; }
+.st-login { flex: 1; display: flex; flex-direction: column; }
+.st-strip { padding: .25rem .5rem 0; border-radius: var(--radius-sm); overflow: hidden; }
+.st-strip[data-tone="light"] { background: #dfe1e5; color: #1f1f1f; color-scheme: light; }
+.st-strip[data-tone="dark"] { background: #1f2020; color: #e3e3e3; color-scheme: dark; }
+.st-tab { display: flex; align-items: center; gap: .5rem; width: 80%; height: var(--control-lg); padding: 0 .75rem; border-radius: var(--radius-md) var(--radius-md) 0 0; font-size: var(--text-desc); }
+[data-tone="light"] > .st-tab { background: #fff; }
+[data-tone="dark"] > .st-tab { background: #3c3c3c; }
+.st-tab > img { flex: none; width: 16px; height: 16px; object-fit: contain; }
+.st-here { height: var(--control-lg); line-height: var(--control-lg); background: var(--accent-bg); color: var(--accent-text); }
+.st-wall { flex: 1; min-height: 9rem; }
+.st-card { width: 85%; }
+.st-press { pointer-events: none; }
+.st-share > div { height: 4rem; }
+.st-share img { height: 100%; }
+.st-square { width: 4rem; }
+.st-wide { width: calc(4rem * 1200 / 630); }
+.st-two { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.st-way { display: flex; align-items: center; gap: .5rem; min-height: var(--control-lg); padding-left: 0; cursor: pointer; }
+.st-way .form-check-input { float: none; margin: 0; }
+.st-color { width: 12rem; }
+@media (max-height: 640px) {
+    .st-seen { position: static; }
+    #cp-style :is(input, textarea, button) { scroll-margin-top: 0; }
+}
+@media (pointer: coarse) { .st-way { min-height: var(--touch); } }

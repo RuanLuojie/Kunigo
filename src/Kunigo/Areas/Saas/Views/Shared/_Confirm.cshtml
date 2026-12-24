@@ -1,10 +1,9 @@
+@* 確認：做找不回來的事，打一次指定的字才按得下 *@
 @{
     Layout = null;
 }
 
-@* 刪除確認（Shared-Confirm）：刪了找不回來的事，打一次指定的字才按得下；ConfirmDialog.js 的 askConfirm 填字、開關。
-   你正在「verb」kind target note；more 是連帶影響，沒有就不佔一行。 *@
-<div id="confirmDialog" class="modal fade" tabindex="-1" aria-labelledby="confirmTitle" aria-hidden="true" data-confirm>
+<div id="confirmDialog" class="modal fade" tabindex="-1" aria-labelledby="confirmTitle" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header gap-2">
@@ -13,16 +12,17 @@
                 <button type="button" class="btn btn-sm square-control-md text-body-tertiary ms-auto" data-bs-dismiss="modal" aria-label="關閉"><i data-lucide="x" aria-hidden="true"></i></button>
             </div>
 
-            <div class="modal-body">
-                <p class="mb-1">你正在<span class="text-danger" data-confirm-role="verb"></span><span data-confirm-role="kind"></span> <b data-confirm-role="target"></b><span data-confirm-role="note"></span></p>
-                <p class="text-body-secondary mb-1" data-confirm-role="more"></p>
-                <label class="form-label small mt-2" for="confirmWord">輸入 <span class="font-monospace fw-semibold" data-confirm-role="word"></span> 確認</label>
-                <input type="text" id="confirmWord" class="form-control" autocomplete="off" data-confirm-role="input" />
-            </div>
-
-            <div class="modal-footer">
-                <button type="button" class="btn btn-outline-danger w-100" data-confirm-role="go" disabled><span data-confirm-role="act"></span></button>
-            </div>
+            <form>
+                <div class="modal-body">
+                    <p class="mb-1">你正在<span class="text-danger" data-confirm-role="verb"></span><span data-confirm-role="kind"></span> <b data-confirm-role="target"></b><span data-confirm-role="note"></span></p>
+                    <p class="text-body-secondary mb-1" data-confirm-role="more"></p>
+                    <label class="form-label small mt-2" for="confirmWord">輸入 <span class="font-monospace fw-semibold" data-confirm-role="word"></span> 確認</label>
+                    <input type="text" id="confirmWord" class="form-control" autocomplete="off" data-confirm-role="input" />
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-outline-danger w-100" data-confirm-role="go" disabled><span data-confirm-role="act"></span></button>
+                </div>
+            </form>
         </div>
     </div>
 </div>

@@ -1,37 +1,15 @@
-/* ==========================================================================
-   Layout.css — Kunigo 的外觀
-
-   骨架與元件全用 Bootstrap 的 class 寫在標記上（btn、form-control、list-group、nav、dropdown、modal、toast、progress、badge）；
-   這一份只把 Bootstrap 寫死的值換成站台的代幣，再補 Bootstrap 沒有的尺寸：
-   1. 尺標      色值、字型、字級、尺寸、圓角、時間
-   2. 元件      Bootstrap 元件換成站台的值
-   3. 工具      三種字級、代幣尺寸
-   4. 外殼      部門列、功能面板、頂列、內容區、頭像
-   5. 觸控、列印、焦點
-
-   全檔沒有 @layer：Bootstrap 是未分層載入的，未分層一律勝過分層。
-   ========================================================================== */
-
-
-/* ── 1. 尺標 ──────────────────────────────────────────────────────────────── */
-
+/* 站台外觀：把 Bootstrap 寫死的值換成站台的代幣，補 Bootstrap 沒有的尺寸，全站共用 */
 :root {
-    /* 前景四階：主要、次要、說明、提示 */
     --fg: #191b1d;
     --fg-2: #3b3f43;
     --fg-muted: #62666a;
     --fg-subtle: #91959a;
 
-    /* 放在強調色、狀態色底上的字 */
-    --fg-on-accent: #fbfbfa;
-
-    /* 線：寬度與兩種濃度 */
     --line: 1px;
     --line-color: rgba(24, 26, 28, .09);
     --line-strong: rgba(24, 26, 28, .12);
     --field-line: rgba(24, 26, 28, .14);
 
-    /* 背景：畫面底、面板、淺底、灰底；hover、按下疊一層黑色透明 */
     --bg-base: #f2f2f1;
     --bg-panel: #fbfbfa;
     --bg-overlay: #f6f6f5;
@@ -39,28 +17,17 @@
     --hover: rgba(24, 26, 28, .06);
     --press: rgba(24, 26, 28, .10);
 
-    /* 強調色：主要按鈕、選中的列、焦點；釘選星號 */
-    --accent: #2c5fa8;
-    --accent-bg: rgba(44, 95, 168, .09);
-    --accent-hover: #24508f;
-    --accent-press: #1f4579;
-
-    /* 狀態：成功、危險 */
     --ok: #2f7a4f;
     --ok-bg: rgba(47, 122, 79, .08);
     --danger: #a33325;
     --danger-bg: rgba(178, 52, 38, .06);
     --danger-line: rgba(178, 52, 38, .22);
 
-    /* 內文的編輯框可以選的橘色字：白底上的對比 5:1 */
     --pen-orange: #b45309;
 
-    /* 浮層：遮罩與陰影只給浮在頁面上的元件 */
     --backdrop: rgba(20, 22, 24, .28);
     --shadow-float: 0 21px 55px rgba(20, 22, 24, .24);
 
-    /* 圖層：外框的每一層都在內容的上面（內容最高用到 Bootstrap 的 1090）；
-       外框由下到上：頂列和個人面板、功能選單、手機選單後面的暗層、手機選單、視窗後面的暗層、視窗、提示框、通知 */
     --layer-bar: 2000;
     --layer-side: 2010;
     --layer-menu-dim: 2020;
@@ -73,22 +40,18 @@
     --font: 'IBM Plex Sans', 'Noto Sans TC', Helvetica, sans-serif;
     --mono: 'IBM Plex Mono', ui-monospace, monospace;
 
-    /* 字級三種：描述、內文、特殊顯明文字，從內文往上下各推一階，一階 × 1.25。全站只用這三個 */
     --text-body: 13.75px;
     --text-desc: calc(var(--text-body) / 1.25);
     --text-display: calc(var(--text-body) * 1.25);
 
-    /* 行高：特殊顯明文字 × 1.3；內文、描述 × 1.6 */
     --line-display: calc(var(--text-display) * 1.3);
     --line-body: calc(var(--text-body) * 1.6);
     --line-desc: calc(var(--text-desc) * 1.6);
 
-    /* 控制項比旁邊的文字大一階：md ＝ 說明行高 × 1.25；lg ＝ 內文行高 × 1.25；sm ＝ md 上下各扣 2 */
     --control-md: calc(var(--line-desc) * 1.25);
     --control-lg: calc(var(--line-body) * 1.25);
     --control-sm: calc(var(--control-md) - 4px);
 
-    /* 尺寸：選單收起時的窄欄、展開的選單、頂列、清單列（控制項高 × 1.25）、觸控目標 */
     --rail: 56px;
     --panel: 248px;
     --bar-space: 11.5px;
@@ -96,21 +59,19 @@
     --row: calc(var(--control-lg) * 1.25);
     --touch: 44px;
 
-    /* 圓角兩階：小元件、大元件 */
     --radius-sm: 4px;
     --radius-md: 6px;
     --radius-lg: 10px;
 
-    /* 時間：hover、進場、退場 */
     --feedback: 80ms;
     --enter: 200ms;
     --exit: 150ms;
 
-    /* Bootstrap 全站的值 */
     --bs-body-font-family: var(--font);
     --bs-body-font-size: var(--text-body);
     --bs-body-line-height: 1.6;
     --bs-body-color: var(--fg);
+    --bs-code-color: var(--fg);
     --bs-body-color-rgb: 25, 27, 29;
     --bs-body-bg: var(--bg-panel);
     --bs-body-bg-rgb: 251, 251, 250;
@@ -135,18 +96,14 @@
     --bs-border-radius-pill: 50rem;
     --bs-font-monospace: var(--mono);
     --bs-box-shadow-lg: var(--shadow-float);
-    --bs-link-color: var(--accent);
-    --bs-link-color-rgb: 44, 95, 168;
-    --bs-link-hover-color: var(--accent-hover);
-    --bs-link-hover-color-rgb: 36, 80, 143;
+    --bs-link-color: var(--accent-text);
+    --bs-link-hover-color: var(--accent-text-hover);
     --bs-link-decoration: none;
     --bs-highlight-bg: var(--accent-bg);
     --bs-highlight-color: inherit;
-    --bs-primary: var(--accent);
-    --bs-primary-rgb: 44, 95, 168;
+    --bs-primary: var(--accent-text);
     --bs-primary-bg-subtle: var(--accent-bg);
-    --bs-primary-text-emphasis: var(--accent);
-    --bs-primary-border-subtle: rgba(44, 95, 168, .3);
+    --bs-primary-text-emphasis: var(--accent-text);
     --bs-secondary-bg-subtle: var(--bg-muted);
     --bs-secondary-text-emphasis: var(--fg-muted);
     --bs-secondary-border-subtle: var(--line-strong);
@@ -172,7 +129,6 @@ h1, .h1 { font-size: var(--text-display); }
 h2, .h2 { font-size: var(--text-display); }
 h3, .h3, h4, .h4, h5, .h5, h6, .h6 { font-size: var(--text-body); }
 
-/* 高度跟著包含區塊（手機是工具列之間看得到的那一塊），整頁不捲 */
 html {
     height: 100%;
     overflow: hidden;
@@ -185,7 +141,6 @@ body {
     letter-spacing: -0.01em;
 }
 
-/* 用 hidden 收起的一律不佔位：Bootstrap 的 d-flex 這類 display 工具會壓過 hidden */
 [hidden] {
     display: none !important;
 }
@@ -210,10 +165,6 @@ kbd {
     font-size: var(--text-desc);
 }
 
-
-/* ── 2. 元件 ──────────────────────────────────────────────────────────────── */
-
-/* 描述字一階：Bootstrap 的 small、小尺寸元件、徽章、提示框 */
 small, .small,
 .btn-sm, .btn-group-sm > .btn,
 .form-control-sm, .form-select-sm,
@@ -222,7 +173,6 @@ small, .small,
     font-size: var(--text-desc);
 }
 
-/* 按鈕：內文字 control-lg、描述字 control-md；hover、按下各蓋一層黑色透明，不放大、不加陰影 */
 .btn {
     --bs-btn-font-size: var(--text-body);
     --bs-btn-font-weight: 400;
@@ -243,12 +193,10 @@ small, .small,
     transition: background-color var(--feedback) ease-out, color var(--feedback) ease-out;
 }
 
-/* 靠左的按鈕（樹的節點、清單裡的名稱）：Bootstrap 的 text-start 對 flex 不起作用，這裡換成靠左排 */
 .btn.text-start {
     justify-content: flex-start;
 }
 
-/* 小尺寸輸入群組裡的按鈕：Bootstrap 直接寫死上下內距（不經 --bs-btn-padding-y），這裡一起歸零，按鈕才跟欄位同高 */
 .btn-sm, .btn-group-sm > .btn, .input-group-sm > .btn {
     --bs-btn-font-size: var(--text-desc);
     --bs-btn-padding-y: 0;
@@ -258,7 +206,6 @@ small, .small,
     padding-bottom: 0;
 }
 
-/* 主要：強調色底、白字、SemiBold，一個畫面只有一顆 */
 .btn-primary {
     --bs-btn-color: var(--fg-on-accent);
     --bs-btn-bg: var(--accent);
@@ -275,7 +222,6 @@ small, .small,
     --bs-btn-font-weight: 600;
 }
 
-/* 次要：白底、細框線；攤開的選項（btn-check）選到時深一階灰底、SemiBold */
 .btn-outline-secondary {
     --bs-btn-color: var(--fg);
     --bs-btn-bg: var(--bg-panel);
@@ -296,7 +242,6 @@ small, .small,
     font-weight: 600;
 }
 
-/* 刪除：紅字、淡紅框；不能按的時候跟次要按鈕不能按的時候一樣 */
 .btn-outline-danger {
     --bs-btn-color: var(--danger);
     --bs-btn-bg: var(--bg-panel);
@@ -312,16 +257,14 @@ small, .small,
     --bs-btn-disabled-border-color: var(--line-color);
 }
 
-/* 文字鈕：強調色字、無框 */
 .btn-link {
-    --bs-btn-color: var(--accent);
-    --bs-btn-hover-color: var(--accent-hover);
-    --bs-btn-active-color: var(--accent-press);
+    --bs-btn-color: var(--accent-text);
+    --bs-btn-hover-color: var(--accent-text-hover);
+    --bs-btn-active-color: var(--accent-text-hover);
     --bs-btn-disabled-color: var(--fg-subtle);
     text-decoration: none;
 }
 
-/* 欄位：內文字 control-lg、描述字 control-md；焦點時框線變強調色 */
 .form-control,
 .form-select {
     border-color: var(--field-line);
@@ -352,11 +295,10 @@ small, .small,
 
 .form-control:focus,
 .form-select:focus {
-    border-color: var(--accent);
+    border-color: var(--accent-text);
     box-shadow: none;
 }
 
-/* 搜尋框的清除鈕「×」：框裡有字就一直在（瀏覽器預設只在焦點、滑鼠移上去時才出現；沒有字時瀏覽器自己收起來） */
 input[type="search"]:enabled:read-write::-webkit-search-cancel-button {
     opacity: 1;
     pointer-events: auto;
@@ -369,7 +311,6 @@ input[type="search"]:enabled:read-write::-webkit-search-cancel-button {
     padding-right: .75rem;
 }
 
-/* 輸入群組：前後的圖示格與欄位同一條框線；焦點時整組框線變強調色 */
 .input-group-text {
     border-color: var(--field-line);
     border-radius: var(--radius-sm);
@@ -395,14 +336,10 @@ input[type="search"]:enabled:read-write::-webkit-search-cancel-button {
     padding-right: 6px;
 }
 
-/* 錯誤的欄位框線是紅的，取得焦點時也是 */
 .form-control.is-invalid:focus {
     border-color: var(--danger);
 }
 
-/* 輸入群組的框與底色整組只畫一次，畫在外層：圖示格和欄位各畫一個框時，畫面縮放不是整數倍，兩框的接縫會透出一條線
-   框用內陰影畫，外層不多出框線的寬度，整組和單獨的欄位同高；裡面的圖示格、欄位、按鈕框線透明、不畫底色、不畫焦點光暈
-   焦點時整組變強調色，有錯誤的欄位時整組變紅（取得焦點也是紅） */
 .input-group {
     border-radius: var(--radius-sm);
     background-color: var(--bg-panel);
@@ -421,14 +358,13 @@ input[type="search"]:enabled:read-write::-webkit-search-cancel-button {
     background-color: transparent;
 }
 
-/* 群組裡的按鈕平常不畫底色，外層的框才不會被它蓋掉；滑鼠移上去、按下照樣變深 */
 .input-group > .btn {
     --bs-btn-bg: transparent;
     --bs-btn-disabled-bg: transparent;
 }
 
 .input-group:focus-within {
-    box-shadow: inset 0 0 0 1px var(--accent);
+    box-shadow: inset 0 0 0 1px var(--accent-text);
 }
 
 .input-group:has(> .is-invalid, > [aria-invalid="true"]) {
@@ -440,7 +376,6 @@ input[type="search"]:enabled:read-write::-webkit-search-cancel-button {
     color: var(--fg-2);
 }
 
-/* 核取方塊、單選、開關：圓角 radius-sm，開的時候強調色 */
 .form-check-input {
     border-color: var(--field-line);
 }
@@ -455,7 +390,6 @@ input[type="search"]:enabled:read-write::-webkit-search-cancel-button {
     background-color: var(--accent);
 }
 
-/* 勾、半選的橫線、單選的點、開關的圓：畫在強調色上，顏色是 --fg-on-accent（%23fbfbfa；圖寫在網址裡，讀不到變數） */
 .form-check-input:checked[type="checkbox"] {
     --bs-form-check-bg-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3e%3cpath fill='none' stroke='%23fbfbfa' stroke-linecap='round' stroke-linejoin='round' stroke-width='3' d='m6 10 3 3 6-6'/%3e%3c/svg%3e");
 }
@@ -472,13 +406,52 @@ input[type="search"]:enabled:read-write::-webkit-search-cancel-button {
     --bs-form-switch-bg: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%23fbfbfa'/%3e%3c/svg%3e");
 }
 
+[data-ink="dark"] .form-check-input:checked[type="checkbox"] {
+    --bs-form-check-bg-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3e%3cpath fill='none' stroke='%23000000' stroke-linecap='round' stroke-linejoin='round' stroke-width='3' d='m6 10 3 3 6-6'/%3e%3c/svg%3e");
+}
+
+[data-ink="dark"] .form-check-input[type="checkbox"]:indeterminate {
+    --bs-form-check-bg-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3e%3cpath fill='none' stroke='%23000000' stroke-linecap='round' stroke-linejoin='round' stroke-width='3' d='M6 10h8'/%3e%3c/svg%3e");
+}
+
+[data-ink="dark"] .form-check-input:checked[type="radio"] {
+    --bs-form-check-bg-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='2' fill='%23000000'/%3e%3c/svg%3e");
+}
+
+[data-ink="dark"] .form-switch .form-check-input:checked {
+    --bs-form-switch-bg: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%23000000'/%3e%3c/svg%3e");
+}
+
 .form-check-input:focus {
     border-color: var(--field-line);
     box-shadow: none;
 }
 
-/* 下拉選單：浮在頁面上的一層才有陰影；選項一列 row 高 */
-.dropdown-menu {
+/* 自己決定位置的選單：樣子跟 dropdown-menu 一樣；用 dropdown-menu 的話，Bootstrap 的方向鍵會去開別顆按鈕的選單 */
+.float-menu {
+    --bs-dropdown-item-padding-x: 1rem;
+    --bs-dropdown-header-padding-x: 1rem;
+    display: none;
+    position: absolute;
+    z-index: 1000;
+    min-width: 10rem;
+    margin: 0;
+    padding: .5rem 0;
+    border: 0;
+    border-radius: var(--radius-md);
+    background-color: var(--bg-panel);
+    color: var(--fg);
+    font-size: var(--text-body);
+    text-align: left;
+    list-style: none;
+}
+
+.float-menu.show {
+    display: block;
+}
+
+.dropdown-menu,
+.float-menu {
     --bs-dropdown-font-size: var(--text-body);
     --bs-dropdown-color: var(--fg);
     --bs-dropdown-bg: var(--bg-panel);
@@ -489,13 +462,12 @@ input[type="search"]:enabled:read-write::-webkit-search-cancel-button {
     --bs-dropdown-link-color: var(--fg);
     --bs-dropdown-link-hover-color: var(--fg);
     --bs-dropdown-link-hover-bg: var(--hover);
-    --bs-dropdown-link-active-color: var(--accent);
+    --bs-dropdown-link-active-color: var(--accent-text);
     --bs-dropdown-link-active-bg: var(--accent-bg);
     --bs-dropdown-link-disabled-color: var(--fg-subtle);
     --bs-dropdown-item-padding-y: 0;
     --bs-dropdown-header-color: var(--fg-subtle);
     box-shadow: var(--bs-dropdown-box-shadow);
-    /* 比畫面還高、還寬時收進畫面裡，高的在選單裡捲（四邊留 8px，與 Layout.js 推回畫面的距離同一個） */
     max-height: calc(100dvh - 16px);
     max-width: calc(100vw - 16px);
     overflow-y: auto;
@@ -512,13 +484,11 @@ input[type="search"]:enabled:read-write::-webkit-search-cancel-button {
     background-color: var(--danger-bg);
 }
 
-/* 停用的紅字鈕與選單項目：跟其他停用的一樣是淡灰（text-danger 帶 !important，要壓過它） */
 .btn.text-danger:disabled,
 .dropdown-item.text-danger:disabled {
     color: var(--fg-subtle) !important;
 }
 
-/* 選單裡的按鍵提示（Shared-Menu）：靠右、描述字、次要灰，不畫框 */
 .dropdown-item kbd {
     margin-left: auto;
     padding: 0;
@@ -526,7 +496,6 @@ input[type="search"]:enabled:read-write::-webkit-search-cancel-button {
     color: var(--fg-muted);
 }
 
-/* 清單：一列 row 高、列間一條細線；選中淺強調色底、強調色字、左邊一條強調色細條 */
 .list-group {
     --bs-list-group-color: var(--fg);
     --bs-list-group-bg: transparent;
@@ -538,7 +507,7 @@ input[type="search"]:enabled:read-write::-webkit-search-cancel-button {
     --bs-list-group-action-hover-bg: var(--hover);
     --bs-list-group-action-active-color: var(--fg);
     --bs-list-group-action-active-bg: var(--press);
-    --bs-list-group-active-color: var(--accent);
+    --bs-list-group-active-color: var(--accent-text);
     --bs-list-group-active-bg: var(--accent-bg);
     --bs-list-group-active-border-color: var(--line-color);
     --bs-list-group-disabled-color: var(--fg-subtle);
@@ -552,10 +521,8 @@ input[type="search"]:enabled:read-write::-webkit-search-cancel-button {
 .list-group-item.active {
     z-index: auto;
     font-weight: 600;
-    box-shadow: inset 2px 0 0 var(--accent);
 }
 
-/* 分頁：選中的深色字 SemiBold，底下一條深色線（強調色只留給主要按鈕與選中的列） */
 .nav-underline {
     --bs-nav-link-color: var(--fg-muted);
     --bs-nav-link-hover-color: var(--fg);
@@ -570,13 +537,12 @@ input[type="search"]:enabled:read-write::-webkit-search-cancel-button {
     border-bottom-color: var(--fg);
 }
 
-/* 膠囊選單（部門列、樹）：選中淺強調色底、強調色字 */
 .nav-pills {
     --bs-nav-link-color: var(--fg-muted);
     --bs-nav-link-hover-color: var(--fg);
     --bs-nav-link-padding-y: 0;
     --bs-nav-pills-border-radius: var(--radius-md);
-    --bs-nav-pills-link-active-color: var(--accent);
+    --bs-nav-pills-link-active-color: var(--accent-text);
     --bs-nav-pills-link-active-bg: var(--accent-bg);
 }
 
@@ -584,7 +550,6 @@ input[type="search"]:enabled:read-write::-webkit-search-cancel-button {
     background-color: var(--hover);
 }
 
-/* 對話框：圓角 radius-md、陰影只給這一層；由上往下不切段，標題用特殊顯明文字 */
 .modal {
     --bs-modal-zindex: var(--layer-modal);
     --bs-modal-border-width: 0;
@@ -623,7 +588,6 @@ input[type="search"]:enabled:read-write::-webkit-search-cancel-button {
     --bs-backdrop-opacity: .28;
 }
 
-/* 長條：細長、淺灰軌道、強調色 */
 .progress,
 .progress-stacked {
     --bs-progress-height: 4px;
@@ -632,7 +596,6 @@ input[type="search"]:enabled:read-write::-webkit-search-cancel-button {
     --bs-progress-border-radius: 2px;
 }
 
-/* 徽章：描述字、SemiBold；顏色用 bg-*-subtle 配 text-*-emphasis */
 .badge {
     --bs-badge-color: var(--fg-on-accent);
     --bs-badge-font-weight: 600;
@@ -656,10 +619,9 @@ input[type="search"]:enabled:read-write::-webkit-search-cancel-button {
     --bs-table-hover-bg: var(--hover);
     --bs-table-hover-color: var(--fg);
     --bs-table-active-bg: var(--accent-bg);
-    --bs-table-active-color: var(--accent);
+    --bs-table-active-color: var(--accent-text);
 }
 
-/* 橫幅：讀不到資料這類狀況放在內容區最上方，停到使用者按重試或關掉 */
 .alert {
     --bs-alert-padding-y: 8px;
     --bs-alert-border-radius: var(--radius-md);
@@ -677,20 +639,13 @@ input[type="search"]:enabled:read-write::-webkit-search-cancel-button {
     --bs-spinner-border-width: 2px;
 }
 
-/* 送出中的送出鈕（Submit.js）：原本的圖示收起來，最前面是轉圈；不變灰，游標換成等待 */
 [type="submit"][aria-busy="true"] { cursor: progress; }
 [type="submit"][aria-busy="true"] > :is(svg, i[data-lucide]) { display: none; }
 
-
-
-/* ── 3. 工具 ──────────────────────────────────────────────────────────────── */
-
-/* 三種字級：用法同 Bootstrap 的 fs-*，值是站台的 */
 .fs-display { font-size: var(--text-display); line-height: var(--line-display); }
 .fs-body { font-size: var(--text-body); }
 .fs-desc { font-size: var(--text-desc); }
 
-/* 代幣尺寸：清單一列、控制項、圖示框 */
 .h-row { height: var(--row); }
 .min-h-row { min-height: var(--row); }
 .h-control-md { height: var(--control-md); }
@@ -699,25 +654,27 @@ input[type="search"]:enabled:read-write::-webkit-search-cancel-button {
 .square-control-md { width: var(--control-md); height: var(--control-md); padding: 0; }
 .square-control-lg { width: var(--control-lg); height: var(--control-lg); padding: 0; }
 .square-control-sm { width: var(--control-sm); height: var(--control-sm); min-height: 0; padding: 0; }
-/* 標誌：看得到的 K 跟旁邊的字一樣高；旁邊一行內文用 logo-line，旁邊標題加說明兩行用 logo-pair */
-.logo-line { height: var(--line-body); width: auto; }
-.logo-pair { height: calc(var(--line-display) + var(--line-body)); width: auto; }
+.logo-line, .logo-pair { width: auto; max-width: 45%; object-fit: contain; }
+.logo-line { height: var(--line-body); }
+.logo-pair { height: calc(var(--line-display) + var(--line-body)); }
+.logo-plate { padding: 2px 5px; border-radius: var(--radius-sm); }
+.logo-pair.logo-plate { padding: 5px 8px; }
 
-
-/* ── 4. 外殼 ──────────────────────────────────────────────────────────────── */
-
-/* 頁首：高 bar */
 .h-bar { height: var(--bar); }
 .min-h-bar { min-height: var(--bar); }
 
-/* 功能選單：一欄；一個功能一列，有圖示和名稱，區段上面一行小標題 */
+.offcanvas, .offcanvas-md, .offcanvas-lg, .offcanvas-xl {
+    --bs-offcanvas-zindex: var(--layer-menu);
+}
+
 #side {
-    position: relative;
-    z-index: var(--layer-side);
     width: var(--panel);
-    background-color: var(--bg-panel);
     white-space: nowrap;
-    transition: width var(--enter) ease-out;
+    transition: width var(--enter) ease-out, transform var(--enter) ease-out;
+}
+
+.offcanvas-backdrop {
+    z-index: var(--layer-menu-dim);
 }
 
 .side-item {
@@ -739,12 +696,11 @@ input[type="search"]:enabled:read-write::-webkit-search-cancel-button {
     position: relative;
 }
 
-/* 一項右邊的數字（例：WebMail 收件匣幾封未讀）：主色、粗字；沒有就不佔位置。選單收成窄欄時疊在圖示的右上角 */
 .side-count {
     flex-shrink: 0;
     font-size: var(--text-desc);
     font-weight: 600;
-    color: var(--accent);
+    color: var(--accent-text);
 }
 
 .side-count:empty {
@@ -762,11 +718,10 @@ input[type="search"]:enabled:read-write::-webkit-search-cancel-button {
     height: 18px;
 }
 
-/* 現在這一頁；收著的那一層裡有現在這一頁時，那一層的名稱也標起來 */
 .side-item.active,
 #side details:not([open]):has(.active) > summary {
     background-color: var(--accent-bg);
-    color: var(--accent);
+    color: var(--accent-text);
     font-weight: 600;
 }
 
@@ -784,7 +739,6 @@ input[type="search"]:enabled:read-write::-webkit-search-cancel-button {
     border-top: var(--bs-border-width) solid var(--bs-border-color);
 }
 
-/* 有下一層的：名稱右邊一個箭頭，打開時轉向下；下一層縮排、左邊一條直線 */
 #side summary {
 }
 
@@ -814,7 +768,6 @@ input[type="search"]:enabled:read-write::-webkit-search-cancel-button {
     margin: 0;
 }
 
-/* 快速搜尋鈕：選單最上面一整列，右邊標 Ctrl K；按了打開畫面中間的搜尋框 */
 #btnFind {
     display: flex;
     align-items: center;
@@ -844,7 +797,6 @@ input[type="search"]:enabled:read-write::-webkit-search-cancel-button {
     font-size: var(--text-desc);
 }
 
-/* 選單最下面的開關：只有圖示、沒有底色；展開時是左邊一條線的面板，收起時是右邊一條線的面板 */
 .side-switch {
     display: inline-flex;
     align-items: center;
@@ -877,119 +829,66 @@ input[type="search"]:enabled:read-write::-webkit-search-cancel-button {
     display: block;
 }
 
-/* 叉叉、選單鈕、暗幕只在手機 */
-#btnMenuClose,
-#sideDim {
-    display: none;
+#app {
+    position: relative;
 }
 
-#btnMenuOpen {
+#app:has(#side[data-collapsed]) {
+    padding-inline-start: var(--rail);
+}
+
+#side[data-collapsed] {
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: var(--layer-side);
+    width: var(--rail);
+    transition: width var(--exit) ease-in;
+}
+
+#side[data-collapsed]:is(:hover, :has(:focus-visible)) {
+    width: var(--panel);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .12);
+    transition: width var(--enter) ease-out;
+}
+
+#side[data-collapsed]:not(:hover):not(:has(:focus-visible)) .side-text {
     display: none !important;
 }
 
-/* 電腦收起：只剩圖示的窄欄蓋在畫面左邊，區段之間改成一條線；
-   滑鼠移上去（或用鍵盤移進選單）就蓋在畫面上展開，畫面不被擠動，移開就收回 */
-@media (min-width: 768px) {
-    #app {
-        position: relative;
-    }
-
-    #app:has(#side[data-collapsed]) {
-        padding-inline-start: var(--rail);
-    }
-
-    #side[data-collapsed] {
-        position: absolute;
-        inset: 0 auto 0 0;
-        z-index: var(--layer-side);
-        width: var(--rail);
-        transition: width var(--exit) ease-in;
-    }
-
-    #side[data-collapsed]:is(:hover, :has(:focus-visible)) {
-        width: var(--panel);
-        box-shadow: 0 8px 24px rgba(0, 0, 0, .12);
-        transition: width var(--enter) ease-out;
-    }
-
-    #side[data-collapsed]:not(:hover):not(:has(:focus-visible)) .side-text {
-        display: none !important;
-    }
-
-    #side[data-collapsed]:not(:hover):not(:has(:focus-visible)) .side-line {
-        display: block;
-    }
-
-    #side[data-collapsed]:not(:hover):not(:has(:focus-visible)) .side-count {
-        position: absolute;
-        top: .125rem;
-        inset-inline-end: .125rem;
-        min-width: 1rem;
-        padding: 0 .25rem;
-        border-radius: 1rem;
-        background-color: var(--accent);
-        color: var(--fg-on-accent);
-        line-height: 1rem;
-        text-align: center;
-    }
-
-    /* 第一條線的上面已經有搜尋鈕那一格的留白，線自己不再留，線到上下兩顆的距離才一樣 */
-    #side[data-collapsed]:not(:hover):not(:has(:focus-visible)) section:first-child > .side-line {
-        margin-top: 0;
-    }
-
-    #side[data-collapsed]:not(:hover):not(:has(:focus-visible)) .side-item,
-    #side[data-collapsed]:not(:hover):not(:has(:focus-visible)) #btnFind {
-        justify-content: center;
-        padding: 0;
-    }
-
-    #side[data-collapsed]:not(:hover):not(:has(:focus-visible)) #btnFind {
-        border-color: transparent;
-    }
-
-    #side[data-collapsed]:not(:hover):not(:has(:focus-visible)) .side-top {
-        justify-content: center;
-        padding: 0 !important;
-    }
+#side[data-collapsed]:not(:hover):not(:has(:focus-visible)) .side-line {
+    display: block;
 }
 
-/* 手機：選單平常收在畫面外，按選單鈕從左邊拉出來蓋在畫面上，後面一層暗的 */
-@media (max-width: 767.98px) {
-    #side {
-        position: fixed;
-        inset: 0 auto 0 0;
-        z-index: var(--layer-menu);
-        width: min(320px, 86vw);
-        transform: translateX(-100%);
-        transition: transform var(--exit) ease-in;
-    }
+#side[data-collapsed]:not(:hover):not(:has(:focus-visible)) .side-count {
+    position: absolute;
+    top: .125rem;
+    inset-inline-end: .125rem;
+    min-width: 1rem;
+    padding: 0 .25rem;
+    border-radius: 1rem;
+    background-color: var(--accent);
+    color: var(--fg-on-accent);
+    line-height: 1rem;
+    text-align: center;
+}
 
-    #app[data-menu] #side {
-        transform: none;
-        transition: transform var(--enter) ease-out;
-    }
+#side[data-collapsed]:not(:hover):not(:has(:focus-visible)) section:first-child > .side-line {
+    margin-top: 0;
+}
 
-    #app[data-menu] #sideDim {
-        display: block;
-        position: fixed;
-        inset: 0;
-        z-index: var(--layer-menu-dim);
-        background-color: rgba(0, 0, 0, .4);
-    }
+#side[data-collapsed]:not(:hover):not(:has(:focus-visible)) .side-item,
+#side[data-collapsed]:not(:hover):not(:has(:focus-visible)) #btnFind {
+    justify-content: center;
+    padding: 0;
+}
 
-    #btnMenuClose {
-        display: inline-flex;
-    }
+#side[data-collapsed]:not(:hover):not(:has(:focus-visible)) #btnFind {
+    border-color: transparent;
+}
 
-    #btnMenuOpen {
-        display: inline-flex !important;
-    }
-
-    .side-fold,
-    .side-key {
-        display: none !important;
-    }
+#side[data-collapsed]:not(:hover):not(:has(:focus-visible)) .side-top {
+    justify-content: center;
+    padding: 0 !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1005,7 +904,10 @@ input[type="search"]:enabled:read-write::-webkit-search-cancel-button {
     }
 }
 
-/* 快速搜尋的列：選到的那一列底色、右邊一個箭頭 */
+.find-box {
+    height: 26rem;
+}
+
 .find-hit {
     min-height: var(--row);
     color: var(--fg);
@@ -1029,39 +931,33 @@ input[type="search"]:enabled:read-write::-webkit-search-cancel-button {
     text-align: center;
 }
 
-/* 防選取：外框上的字（功能選單、頂列、個人面板）不能反白選取 */
 #side,
 #shellBar {
     -webkit-user-select: none;
     user-select: none;
 }
 
-/* 頂列：連同從它打開的個人面板，都在內容的上面 */
 #shellBar {
     position: relative;
     z-index: var(--layer-bar);
 }
 
-/* 跳至主內容：鍵盤移到時出現在最上面 */
 .skip-link {
     z-index: var(--layer-toast);
 }
 
-/* 內容區：頂列以下整塊，縮得下去才捲得動；底是畫面底色，白色的框放在上面 */
 #main {
     min-width: 0;
     min-height: 0;
     background-color: var(--bg-base);
 }
 
-/* 個人面板：從個人鈕往下開，太長時中間那一段捲；窄螢幕收進畫面，兩邊各留 8 */
 #rolePanel {
     --bs-dropdown-border-radius: var(--radius-lg);
     width: min(210px, calc(100vw - 16px));
     max-height: 80vh;
 }
 
-/* 最上面一組：頭像和兩行字；左邊對齊下面每一列的圖示（面板內距 + 列內距） */
 .me-head {
     gap: .625rem;
     padding: calc(.25rem + .5rem);
@@ -1072,7 +968,6 @@ input[type="search"]:enabled:read-write::-webkit-search-cancel-button {
     flex-direction: column;
 }
 
-/* 個人鈕：圓角方框，頭像、姓名、往下的箭頭；手機只有頭像和箭頭 */
 #btnRole {
     --pill: var(--control-lg);
     display: inline-flex;
@@ -1083,7 +978,6 @@ input[type="search"]:enabled:read-write::-webkit-search-cancel-button {
     padding: 2px .625rem 2px 2px;
 }
 
-/* 鈕裡的頭像：整顆在框裡，離框的上、下、左一樣遠；觸控時鈕是 44 高，頭像跟著放大 */
 #btnRole .avatar {
     width: calc(var(--pill) - 2 * var(--line) - 4px);
     height: calc(var(--pill) - 2 * var(--line) - 4px);
@@ -1101,7 +995,6 @@ input[type="search"]:enabled:read-write::-webkit-search-cancel-button {
     white-space: nowrap;
 }
 
-/* 個人面板的一列：前面一個圖示，整列都能按；和一般按鈕一樣高 */
 .me-item {
     display: flex;
     align-items: center;
@@ -1124,7 +1017,6 @@ input[type="search"]:enabled:read-write::-webkit-search-cancel-button {
     background-color: var(--bg-muted);
 }
 
-/* 圖示畫出來和字一樣高（圖示的框 24 格、畫的部分 22 格）；線和功能選單的圖示一樣粗 */
 .me-item > svg.lucide {
     flex-shrink: 0;
     width: calc(var(--text-body) * 24 / 22);
@@ -1132,7 +1024,6 @@ input[type="search"]:enabled:read-write::-webkit-search-cancel-button {
     stroke-width: 2;
 }
 
-/* 我的裝置對話框裡的一台：普通的一列，滑鼠移上去淡灰底 */
 .me-device {
     min-height: var(--row);
     padding: .25rem .5rem;
@@ -1144,22 +1035,11 @@ input[type="search"]:enabled:read-write::-webkit-search-cancel-button {
     background-color: var(--bg-muted);
 }
 
-/* 登出：紅字 */
 .me-out {
     color: var(--bs-danger);
 }
 
-@media (max-width: 767.98px) {
-    #btnRole {
-        padding-inline: 2px .25rem;
-    }
 
-    #btnRole .me-name {
-        display: none;
-    }
-}
-
-/* 頭像：一顆圓，縮寫置於圓心；色相由 Layout.js 依名字算進 --avatar-hue */
 .avatar {
     --avatar-hue: 205;
     display: inline-grid;
@@ -1176,19 +1056,12 @@ input[type="search"]:enabled:read-write::-webkit-search-cancel-button {
     white-space: nowrap;
 }
 
-/* 個人面板最上面的頭像：和一列一樣高 */
 .avatar-lg {
     width: var(--control-lg);
     height: var(--control-lg);
 }
 
-
-/* ── 5. 觸控、列印、焦點 ──────────────────────────────────────────────────── */
-
-/* 粗指標時可點範圍 44px；同一列的欄位一起加高（同一列只用一種控制項高度），方形的圖示鈕寬跟著高一起放大、維持方形
-   （輸入框裡的清除鈕 square-control-sm 跟著框，不另外放大） */
 @media (pointer: coarse) {
-    /* 頂列跟著放大：控制項上下留的空和滑鼠時一樣，44 的按鈕不會凸出頂列 */
     :root {
         --bar: calc(var(--touch) + var(--bar-space));
     }
@@ -1208,7 +1081,6 @@ input[type="search"]:enabled:read-write::-webkit-search-cancel-button {
         min-height: var(--touch);
     }
 
-    /* 窄螢幕只留圖示的按鈕也要 44 寬 */
     .btn:not(.square-control-sm) {
         min-width: var(--touch);
     }
@@ -1222,6 +1094,7 @@ input[type="search"]:enabled:read-write::-webkit-search-cancel-button {
         height: var(--touch);
     }
 
+    .avatar-lg,
     .square-control-md,
     .square-control-lg,
     .side-switch {
@@ -1230,10 +1103,9 @@ input[type="search"]:enabled:read-write::-webkit-search-cancel-button {
     }
 }
 
-/* 紙上只留內容 */
 @media print {
     #side,
-    #sideDim,
+    .offcanvas-backdrop,
     #shellBar,
     .toast-container {
         display: none !important;
@@ -1250,13 +1122,12 @@ input[type="search"]:enabled:read-write::-webkit-search-cancel-button {
     }
 }
 
-/* 焦點環只在鍵盤移過來時出現：強調色、往外推一點 */
 *:focus {
     outline: none;
     box-shadow: none;
 }
 
 :focus-visible {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--accent-text);
     outline-offset: 2px;
 }

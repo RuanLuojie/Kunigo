@@ -1,15 +1,15 @@
-@model Kunigo.Areas.Saas.Logic.MessengerLogic.Pins
-@* 工具欄的釘選：這個對話釘選的每一則（名字、時間、字），後釘的在上面；點了捲到那一則（data-jump 是編號），右邊取消釘選（data-unpin 是編號）。 *@
-@foreach (var one in Model.rows)
+@* 釘選：讓人員在工具欄看這個對話釘選的訊息，捲到那一則 *@
+@model List<Models.Kunigo.vw_message>
+@foreach (var one in Model)
 {
     <div class="d-flex align-items-start gap-1 px-2 border-bottom">
         <button type="button" class="ms-pick align-items-start flex-fill ms-fit" data-jump="@one.id" title="捲到這一則">
-            <span class="ms-fit"><span class="d-flex align-items-baseline gap-2"><span class="fw-semibold">@one.who</span><span class="sp-cap ms-cell">@one.at</span></span><span class="d-block ms-text">@one.word</span></span>
+            <span class="ms-fit"><span class="d-flex align-items-baseline gap-2"><span class="fw-semibold">@one.name</span><span class="sp-cap ms-cell">@one.at_text</span></span><span class="d-block ms-text">@one.word</span></span>
         </button>
         <div class="py-1"><button type="button" class="btn square-control-md d-inline-flex align-items-center justify-content-center text-body-secondary flex-shrink-0" data-unpin="@one.id" aria-label="取消釘選" title="取消釘選" data-bs-toggle="tooltip"><i data-lucide="pin-off" aria-hidden="true"></i></button></div>
     </div>
 }
-@if (Model.rows.Count == 0)
+@if (Model.Count == 0)
 {
     <div class="px-3 py-5 text-center sp-cap">還沒有釘選的訊息；在訊息的「⋯」選「釘選」</div>
 }

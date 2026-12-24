@@ -1,0 +1,21 @@
+@* 申請表單：客戶填範本要的每一格，同意這張報價單，送出就成為訂單 *@
+@model List<string>
+<form class="d-flex flex-column gap-3" id="FormDataApply" autocomplete="off" novalidate data-step="fill">
+    <h2>申請</h2>
+    <div class="ds-asks" hidden="@(Model.Count == 0)">
+        @for (var at = 0; at < Model.Count; at++)
+        {
+            <label for="dsAsk@(at)">@Model[at]</label>
+            <div>
+                <input type="text" class="form-control" id="dsAsk@(at)" data-ask="@Model[at]" data-need="要填「@Model[at]」" maxlength="200" aria-describedby="dsAskSay@(at)" aria-required="true" />
+                <p class="sp-cap sp-warn mf-warn mb-0" id="dsAskSay@(at)" role="alert"></p>
+            </div>
+        }
+    </div>
+    <div class="d-flex flex-wrap align-items-center justify-content-end gap-2">
+        <span class="me-auto" data-when="sure">送出後成為訂單，照這張報價單產生合約，不能再改</span>
+        <span class="sp-warn mf-warn me-auto" id="dsApplySay" role="alert"></span>
+        <button type="button" class="btn btn-outline-secondary" id="dsApplyBack" data-when="sure">再看一下</button>
+        <button type="submit" class="btn btn-primary d-inline-flex align-items-center gap-1 text-nowrap"><i data-lucide="send" aria-hidden="true"></i><span data-when="fill">送出申請</span><span data-when="sure">確定送出</span></button>
+    </div>
+</form>

@@ -234,54 +234,16 @@ vocab.json
 merges.txt
 special_tokens_map.json
 
-### Secrets ###
-.env
-.env.*
-.env.local
-.env.production
-!.env.example
-!.env.sample
-*.env
-*.secret
-*_secret*
-*_private*
-*.pem
-*.key
-*.p12
-*.pfx
-*.credentials
-credentials.json
-service-account*.json
-secrets.json
-local.settings.json
-appsettings.json
-appsettings.Production.json
-# 部署機不能傳檔，設定隨 clone 出來的樹一起到位；內容為明碼。
-!src/Kunigo/appsettings.json
-# 背景程式的設定沒有密碼（連線字串由 compose 帶），跟著推上去
-!src/Kunigo.MailJob/appsettings.json
-!src/Kunigo.EdgeJob/appsettings.json
-# 產生模型的工具：連線字串沒有密碼，密碼由環境變數 KUNIGO_PASSWORD 帶
-!tools/BuildModels/appsettings.json
-# 資料庫的結構檔（例：函式 seal_secret.sql）不是密碼檔
-!database/**/*.sql
-### Skill ###
-.agents/
-AGENTS.md
-/docs/
-.artifacts
-.claude
-
-# 實驗區：做決定前比較、試做用的
-/research/
-
-# 本機跑起來產生的資料（資料庫、各站台的儲存區）
-/data/
-# 建置與發佈的產出；正式的建置檔由 GitHub Actions 建好寫進 release
+### Output ###
+# 建置與發佈的產出
 /out/
 
 ### 向量模型 ###
-# 模型檔不進版控：本機下載到這裡，映像檔建置時照 Dockerfile 固定的版本下載並核對檢查碼。
+# 模型檔太大不進版控：放在 GitHub 發布頁的附檔，照 src/Kunigo/Vector/README.md 放進來。
 src/Kunigo/Vector/*.onnx
 src/Kunigo/Vector/*.onnx_data
 src/Kunigo/Vector/tokenizer.model
+
+### IP 資料 ###
+# IP 的國家、網路資料跟著原始碼走
+!src/Kunigo.EdgeJob/Range/*.csv.gz

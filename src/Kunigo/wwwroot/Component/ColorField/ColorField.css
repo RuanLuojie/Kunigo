@@ -1,0 +1,10 @@
+/* <color-field> 樣式：全站共用的選顏色欄位 */
+color-field { display: flex; gap: .25rem; min-width: 0; }
+.clf-pick { flex: none; width: var(--control-lg); padding: 3px; cursor: pointer; }
+.clf-pick::-webkit-color-swatch-wrapper { padding: 0; }
+.clf-pick::-webkit-color-swatch { border: var(--line) solid var(--line-strong); border-radius: 2px; }
+.clf-pick::-moz-color-swatch { border: var(--line) solid var(--line-strong); border-radius: 2px; }
+.clf-pick:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+.clf-pick:disabled { cursor: default; }
+.clf-text { flex: 1 1 0; min-width: 0; }
+@media (pointer: coarse) { .clf-pick { width: var(--touch); } }

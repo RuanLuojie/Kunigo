@@ -1,10 +1,9 @@
+@* 狀態列：做完一件事回一句話，能復原的露出「復原」 *@
 @{
     Layout = null;
     var text = Convert.ToString(ViewData["Text"]);
 }
 
-@* 底部狀態列（Shared-Status）：做完一件事回一句話，停到下一句換掉它；StatusBar.js 的 showStatus 填字，能復原的那一句才露出「復原」。
-   ViewData：Text（還沒做任何事時寫的字）。 *@
 <div class="status-bar d-flex align-items-center gap-2 px-3 py-2 border-top flex-shrink-0" role="status" data-status-bar>
     <span class="flex-grow-1 text-truncate" data-status-role="text">@text</span>
     <button type="button" class="btn btn-sm btn-link p-0" data-status-role="undo" hidden>復原</button>

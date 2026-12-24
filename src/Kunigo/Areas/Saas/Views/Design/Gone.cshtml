@@ -1,20 +1,22 @@
+@* 網址不能用的頁：告訴客戶這個樣品網址不能用了，要跟給網址的人拿新的 *@
+@inject Kunigo.Areas.Saas.Service.SiteStyleService style
 @{
     Layout = null;
+    var site = style.LoadStyle();
 }
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="zh-Hant" data-ink="@site.ink">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="robots" content="noindex" />
-    <title>這個網址不能用了</title>
-    <link rel="icon" href="~/favicon.svg" type="image/svg+xml" />
+    <title>這個網址不能用了 - @site.title</title>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/Saas/css/Layout.css" asp-append-version="true" />
+    @await Html.PartialAsync("Partials/_ClientLook")
 </head>
 <body class="d-flex">
     <main class="m-auto p-3 d-flex align-items-center gap-3">
-        <img class="logo-pair flex-shrink-0 align-self-start" src="~/logo.svg" alt="" />
+        <img class="logo-pair flex-shrink-0 align-self-start @(site.client_plate == null ? null : "logo-plate")" src="@site.client_url" style="background-color: @(site.client_plate ?? "transparent")" alt="" />
         <div>
             <h1 class="mb-0">這個網址不能用了</h1>
             <p class="text-body-secondary mb-0">請跟給你網址的人要新的</p>

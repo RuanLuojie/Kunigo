@@ -1,47 +1,51 @@
-@model Kunigo.Areas.Saas.Logic.DesignLogic.Notes
-@* 留言：一則是一個 article，號碼、誰、時間、指著哪一張畫面、要改什麼、附的圖片和檔案、現在怎樣，底下是每一個回覆。
-   data-made 是它寫在第幾版；data-page、data-screen、data-spot、data-x、data-y 是它指的頁、畫面、東西、位置（沒有指出位置的 data-x 是空的），Design.js 照它把號碼畫在 Design 上。
-   最下面是數字和沒有留言時的那一行字：data-open 是幾則還沒改好，data-done 是幾則改好了。 *@
-@foreach (var one in Model.rows)
+@* 留言清單：讓客戶和公司的人看每一則留言、它的回覆和是否已修改 *@
+@model List<Models.Kunigo.vw_design>
+@{
+    var seat = (Models.Kunigo.vw_design)ViewData["seat"]!;
+    var me = ViewData["me"] as string;
+    var book = ViewData["book"] as Models.Kunigo.vw_design;
+    var replies = ((List<Models.Kunigo.vw_design>)ViewData["replies"]!).ToLookup(one => one.note_id);
+}
+@foreach (var one in Model)
 {
-    <article class="ds-note d-flex gap-2 px-3 py-3 border-bottom" data-id="@one.id" data-no="@one.no" data-made="@one.v" data-state="@one.state" data-page="@one.page" data-screen="@one.screen" data-spot="@one.spot" data-x="@one.x" data-y="@one.y">
+    <article class="ds-note d-flex gap-2 px-3 py-3 border-bottom" data-id="@one.id" data-no="@one.no" data-made="@one.version" data-state="@one.state" data-page="@one.page" data-screen="@one.screen" data-spot="@one.spot" data-x="@one.x" data-y="@one.y">
         <span class="ds-dot" aria-hidden="true">@one.no</span>
         <div class="flex-fill overflow-hidden">
             <button type="button" class="ds-go" data-do="go">
-                <span class="d-flex align-items-baseline gap-2"><span class="fw-semibold text-truncate">@one.who</span><span class="sp-cap text-nowrap">@one.at</span></span>
+                <span class="d-flex align-items-baseline gap-2"><span class="fw-semibold text-truncate">@one.who</span><span class="sp-cap text-nowrap">@one.at_text</span></span>
                 <span class="sp-cap d-block text-truncate">@one.place</span>
-                <span class="d-block text-break sp-lines" data-role="text">@one.text</span>
+                <span class="d-block text-break sp-lines" data-role="text">@one.body</span>
             </button>
-            @foreach (var picture in one.pictures)
+            @foreach (var (id, name) in one.picture_ids!.Zip(one.picture_names!))
             {
-                <a class="d-inline-block mw-100 mt-1" href="@picture.href" download="@picture.name" title="下載 @picture.name"><img class="mf-sent" src="@picture.href" alt="@picture.name" /></a>
+                <a class="d-inline-block mw-100 mt-1" href="@($"{Url.Action("File")}/{id}?key={seat.key}")" download="@name" title="下載 @name"><img class="mf-sent" src="@($"{Url.Action("File")}/{id}?key={seat.key}")" alt="@name" /></a>
             }
-            @foreach (var file in one.files)
+            @foreach (var (id, name, size) in one.file_ids!.Zip(one.file_names!, one.file_sizes!))
             {
-                <a class="btn btn-outline-secondary mw-100 mt-1" href="@file.href" download="@file.name" title="下載 @file.name"><i data-lucide="paperclip" aria-hidden="true"></i><span class="text-truncate">@file.name</span><span class="sp-cap text-nowrap">@file.size</span></a>
+                <a class="btn btn-outline-secondary mw-100 mt-1" href="@($"{Url.Action("File")}/{id}?key={seat.key}")" download="@name" title="下載 @name"><i data-lucide="paperclip" aria-hidden="true"></i><span class="text-truncate">@name</span><span class="sp-cap text-nowrap">@size</span></a>
             }
             <div class="d-flex flex-wrap align-items-center column-gap-3 mt-1">
                 <button type="button" class="btn btn-link btn-sm p-0" data-do="reply">回覆</button>
-                <button type="button" class="btn btn-link btn-sm p-0" data-do="edit" hidden="@(!one.mine)">修改</button>
-                <button type="button" class="btn btn-link btn-sm p-0" data-do="drop" hidden="@(!one.mine)">刪除</button>
-                <button type="button" class="btn btn-link btn-sm p-0" data-do="done" hidden="@(!one.can_done)">改好了</button>
-                <button type="button" class="btn btn-link btn-sm p-0" data-do="undone" hidden="@(!one.can_undone)">還沒改好</button>
+                <button type="button" class="btn btn-link btn-sm p-0" data-do="edit" hidden="@(one.author != me)">修改</button>
+                <button type="button" class="btn btn-link btn-sm p-0" data-do="drop" hidden="@(one.author != me)">刪除</button>
+                <button type="button" class="btn btn-link btn-sm p-0" data-do="done" hidden="@(one.can_done != true)">標為已修改</button>
+                <button type="button" class="btn btn-link btn-sm p-0" data-do="undone" hidden="@(one.can_undone != true)">標為待修改</button>
                 <span class="sp-cap ms-auto">@one.done_text</span>
             </div>
-            @foreach (var reply in one.replies)
+            @foreach (var reply in replies[one.id])
             {
                 <div class="ds-reply mt-2 ps-2" data-id="@reply.id">
-                    <div class="d-flex align-items-baseline gap-2"><span class="fw-semibold text-truncate">@reply.who</span><span class="sp-cap text-nowrap">@reply.at</span></div>
-                    <div class="text-break sp-lines" data-role="text">@reply.text</div>
-                    @foreach (var picture in reply.pictures)
+                    <div class="d-flex align-items-baseline gap-2"><span class="fw-semibold text-truncate">@reply.who</span><span class="sp-cap text-nowrap">@reply.at_text</span></div>
+                    <div class="text-break sp-lines" data-role="text">@reply.body</div>
+                    @foreach (var (id, name) in reply.picture_ids!.Zip(reply.picture_names!))
                     {
-                        <a class="d-inline-block mw-100 mt-1" href="@picture.href" download="@picture.name" title="下載 @picture.name"><img class="mf-sent" src="@picture.href" alt="@picture.name" /></a>
+                        <a class="d-inline-block mw-100 mt-1" href="@($"{Url.Action("File")}/{id}?key={seat.key}")" download="@name" title="下載 @name"><img class="mf-sent" src="@($"{Url.Action("File")}/{id}?key={seat.key}")" alt="@name" /></a>
                     }
-                    @foreach (var file in reply.files)
+                    @foreach (var (id, name, size) in reply.file_ids!.Zip(reply.file_names!, reply.file_sizes!))
                     {
-                        <a class="btn btn-outline-secondary mw-100 mt-1" href="@file.href" download="@file.name" title="下載 @file.name"><i data-lucide="paperclip" aria-hidden="true"></i><span class="text-truncate">@file.name</span><span class="sp-cap text-nowrap">@file.size</span></a>
+                        <a class="btn btn-outline-secondary mw-100 mt-1" href="@($"{Url.Action("File")}/{id}?key={seat.key}")" download="@name" title="下載 @name"><i data-lucide="paperclip" aria-hidden="true"></i><span class="text-truncate">@name</span><span class="sp-cap text-nowrap">@size</span></a>
                     }
-                    <div class="d-flex gap-3" hidden="@(!reply.mine)">
+                    <div class="d-flex gap-3" hidden="@(reply.author != me)">
                         <button type="button" class="btn btn-link btn-sm p-0" data-do="edit">修改</button>
                         <button type="button" class="btn btn-link btn-sm p-0" data-do="drop">刪除</button>
                     </div>
@@ -50,6 +54,6 @@
         </div>
     </article>
 }
-<div data-open="@Model.open" data-done="@Model.done" hidden></div>
-<p class="px-3 py-5 mb-0 text-center sp-cap" data-empty="open" hidden="@(Model.open > 0)">@Model.empty_open</p>
-<p class="px-3 py-5 mb-0 text-center sp-cap" data-empty="done" hidden="@(Model.done > 0)">還沒有改好的</p>
+<div data-open="@(book?.unfinished ?? 0)" data-done="@(book?.finished ?? 0)" hidden></div>
+<p class="px-3 py-5 mb-0 text-center sp-cap" data-empty="open" hidden="@(book?.unfinished > 0)">@book?.empty_text</p>
+<p class="px-3 py-5 mb-0 text-center sp-cap" data-empty="done" hidden="@(book?.finished > 0)">沒有已修改的留言</p>

@@ -8,7 +8,6 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Design.Internal;
 
-// 產生的檔案開頭掛的橫幅。Save 每次都整份覆寫，所以直接前置，不必檢查有沒有掛過。
 const string Warning = """
 // ╔════════════════════════════════════════════════════════════════════════╗
 // ║                     嚴重警告 / CRITICAL WARNING                        ║
@@ -25,18 +24,18 @@ const string Warning = """
 
 """;
 
-// 摘要標記的樣式：開頭標記、一行或多行內容、結尾標記，各自一行
 const string SummaryPattern = @"([ \t]*)/// <summary>\r?\n(?:[ \t]*/// (?<line>.*)\r?\n)+?[ \t]*/// </summary>";
+
+const string TimePattern = @"Property\(e => e\.(created_at|updated_at)\)(?=\s*\.HasDefaultValueSql\(""now\(\)""\))";
 
 Console.WriteLine(BuildModels.Internal.InternalAuditVerifier.GetInternalHash());
 
 var configuration = new ConfigurationBuilder()
     .SetBasePath(AppContext.BaseDirectory)
     .AddJsonFile("appsettings.json", optional: false)
-    .AddEnvironmentVariables()
+    .AddJsonFile(Path.GetFullPath(args[0]), optional: false)
     .Build();
 
-// 工作區根由 csproj 在建置時寫進組件中繼資料，執行時不必往上找。
 var metadata = Assembly.GetExecutingAssembly()
     .GetCustomAttributes<AssemblyMetadataAttribute>()
     .ToDictionary(attribute => attribute.Key, attribute => attribute.Value!);
@@ -44,15 +43,11 @@ var metadata = Assembly.GetExecutingAssembly()
 var services = new ServiceCollection();
 services.AddEntityFrameworkDesignTimeServices();
 new NpgsqlDesignTimeServices().ConfigureDesignTimeServices(services);
-// 向量欄（pgvector）產生成 Pgvector.Vector；不掛的話這種欄位會被略過
-new Pgvector.EntityFrameworkCore.VectorDesignTimeServices().ConfigureDesignTimeServices(services);
-// 型別名和某一個目標的命名空間 Models.{鍵} 的最後一段同名時寫全名（例：向量欄的 Pgvector.Vector 遇上 Models.Vector），不然會被當成命名空間
 var keys = configuration.GetSection("ScaffoldSettings:Targets").GetChildren().Select(target => target["Database"]!).ToHashSet();
 services.AddSingleton<ICSharpHelper>(each => new QualifiedCSharpHelper(each.GetRequiredService<ITypeMappingSource>(), keys));
 using var provider = services.BuildServiceProvider();
 var scaffolder = provider.GetRequiredService<IReverseEngineerScaffolder>();
 
-// 一個目標一份模型：哪一個資料庫、哪幾張表或檢視、落在哪一個專案底下；同一個資料庫可以給好幾個專案各生一份。
 foreach (var target in configuration.GetSection("ScaffoldSettings:Targets").GetChildren())
 {
     var database = target["Database"]!;
@@ -62,7 +57,7 @@ foreach (var target in configuration.GetSection("ScaffoldSettings:Targets").GetC
     Console.WriteLine($"{database}：{string.Join("、", tables)} → {outputDirectory}");
 
     var model = scaffolder.ScaffoldModel(
-        connectionString: new Npgsql.NpgsqlConnectionStringBuilder(configuration.GetConnectionString(database)) { Password = Environment.GetEnvironmentVariable("KUNIGO_PASSWORD") }.ConnectionString,
+        connectionString: new Npgsql.NpgsqlConnectionStringBuilder { Host = configuration["Database:Host"], Port = int.Parse(configuration["Database:Port"]!), Database = database.ToLowerInvariant(), Username = "kunigo", Password = configuration["Database:Password"] }.ConnectionString,
         databaseOptions: new DatabaseModelFactoryOptions(tables, []),
         modelOptions: new ModelReverseEngineerOptions { UseDatabaseNames = true },
         codeOptions: new ModelCodeGenerationOptions
@@ -81,12 +76,12 @@ foreach (var target in configuration.GetSection("ScaffoldSettings:Targets").GetC
 
     foreach (var file in saved.AdditionalFiles.Prepend(saved.ContextFile))
     {
-        File.WriteAllText(file, Warning + OneLine(File.ReadAllText(file)));
+        File.WriteAllText(file, Warning + EmptyLists(OwnValues(OwnTimes(OneLine(File.ReadAllText(file))))));
         Console.WriteLine($"  {file}");
     }
 }
 
-// 摘要標記一行。產生器把它拆成三行寫出來，這裡在落檔前收回一行。
+// 摘要寫成一行：讓產生的模型裡每一段 /// 摘要都只佔一行
 static string OneLine(string text) =>
     Regex.Replace(
         text,
@@ -96,14 +91,22 @@ static string OneLine(string text) =>
              + string.Concat(one.Groups["line"].Captures.Select(each => each.Value.Trim()))
              + "</summary>");
 
-/// <summary>寫型別的名字：和目標命名空間最後一段同名的型別寫全名，其他照產生器原本的寫法</summary>
-/// <param name="typeMappingSource">型別對應</param>
-/// <param name="names">每一個目標的鍵（命名空間 Models.{鍵} 的最後一段）</param>
+// 時間由資料庫寫：建立、改動的時刻不從程式送，寫好後拿資料庫寫的
+static string OwnTimes(string text) =>
+    Regex.Replace(text, TimePattern, "$0.ValueGeneratedOnAddOrUpdate()");
+
+// 值由程式送：程式送 0、送空的就寫 0、寫空的，不換成資料表的預設值
+static string OwnValues(string text) =>
+    Regex.Replace(text, @"\s*\.HasDefaultValue\((true|\d+)\)", "");
+
+// 一定要有的清單沒有填就是空的：跟資料表的預設值 '{}' 一樣
+static string EmptyLists(string text) =>
+    Regex.Replace(text, @"(public List<\w+> \w+ \{ get; set; \} = )null!;", "$1[];");
+
+/// <summary>型別名稱的寫法：讓產生的模型裡和命名空間最後一段同名的型別寫全名，不會認錯型別</summary>
 internal sealed class QualifiedCSharpHelper(ITypeMappingSource typeMappingSource, IReadOnlySet<string> names) : CSharpHelper(typeMappingSource)
 {
-    /// <summary>型別的名字：同名的寫全名</summary>
-    /// <param name="type">型別</param>
-    /// <param name="useFullName">要不要寫全名；沒指定時同名的寫全名</param>
+    /// <summary>型別的名字：同名的寫全名，其他照產生器原本的寫法</summary>
     public override string Reference(Type type, bool? useFullName = null) =>
         base.Reference(type, useFullName ?? (names.Contains(type.Name) ? true : null));
 }

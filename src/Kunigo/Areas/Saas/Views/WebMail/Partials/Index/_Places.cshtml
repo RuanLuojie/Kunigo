@@ -1,0 +1,10 @@
+@* 能搬去的信件匣：讓公司人員選要把信搬到哪裡，看一封信時和勾了好幾封時都用它 *@
+@model List<Models.Shared.vw_mail>
+@foreach (var one in Model)
+{
+    <li>
+        <button type="button" class="dropdown-item wm-folder d-flex align-items-center gap-2" style="--wm-depth: @one.depth" data-do="move" data-id="@one.mail_id" data-box="@one.box" data-then="leave">
+            <i data-lucide="@one.icon" aria-hidden="true"></i><span class="text-truncate">@one.subject</span>
+        </button>
+    </li>
+}

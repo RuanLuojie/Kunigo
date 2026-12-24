@@ -1,10 +1,12 @@
-@model Kunigo.Areas.Saas.Logic.CatalogLogic.Item
+@* 項目設定：選到的目錄或畫面的每一格，改了一格就存 *@
+@model List<Models.Shared.vw_asset_registry>
 @{
     Layout = null;
+    var parts = Model.Skip(1).Where(row => row.asset_type == "component").ToList();
+    var roles = Model.Where(row => row.type == "holder").ToList();
 }
 
-@* 選到的那一項的設定：改了一格就存（欄位的 name 就是送出去的那一格）；畫面比目錄多了目錄、網址、權限 ID 和按鈕。 *@
-@foreach (var item in Model.items)
+@foreach (var item in Model.Take(1))
 {
     var page = item.asset_type == "page";
     var kind = page ? "畫面" : "目錄";
@@ -16,9 +18,9 @@
     <form id="FormDataItem" data-id="@item.asset_id" data-code="@item.code" data-name="@item.title" autocomplete="off">
         <div class="d-flex flex-wrap align-items-center gap-2 px-3 py-2 border-bottom">
             <nav class="d-flex align-items-center gap-1 overflow-hidden text-body-secondary" aria-label="位置">
-                @foreach (var top in new[] { Model.parent }.OfType<Models.Access.vw_grant>())
+                @if (item.parent_title != null)
                 {
-                    <span class="text-truncate">@top.title</span>
+                    <span class="text-truncate">@item.parent_title</span>
                     <span class="text-body-tertiary" aria-hidden="true">›</span>
                 }
                 <span class="fw-semibold text-body text-truncate">@item.title</span>
@@ -40,7 +42,7 @@
         <div class="row g-0 align-items-center gap-2 px-3 py-1 border-bottom">
             <span class="col-2">圖示</span>
             <span class="col dropdown d-flex align-items-center gap-2" id="catIcon" data-icon="@item.icon">
-                <i data-lucide="@(item.icon ?? "file-text")" class="flex-shrink-0" aria-hidden="true"></i>
+                <i data-lucide="@item.icon" class="flex-shrink-0" aria-hidden="true"></i>
                 <span class="font-monospace text-body-secondary text-truncate">@item.icon</span>
                 <button type="button" class="btn btn-outline-secondary flex-shrink-0" data-bs-toggle="dropdown" data-bs-auto-close="outside" data-bs-reference="parent" aria-expanded="false">換圖示</button>
                 <span class="cat-picker dropdown-menu p-0" role="dialog" aria-label="選擇圖示">
@@ -57,17 +59,17 @@
             </span>
         </div>
 
-        @foreach (var _ in new[] { item }.Where(one => page))
+        @if (page)
         {
             <div class="row g-0 align-items-center gap-2 px-3 py-1 border-bottom">
                 <label class="col-2" for="catFolder">目錄</label>
                 <span class="col">
-                    <select id="catFolder" name="parent" class="form-select">
-                        @foreach (var one in Model.folders)
+                    <combo-field name="parent_code" fid="catFolder" label="目錄" value="@item.parent_code" data-was="@item.parent_code">
+                        @foreach (var one in Model.Skip(1).Where(row => row.asset_type is "module" or "group"))
                         {
-                            <option value="@one.value" selected="@(one.value == item.parent_code)">@one.label</option>
+                            <option value="@one.code" data-level="@one.depth">@one.title</option>
                         }
-                    </select>
+                    </combo-field>
                 </span>
             </div>
             <div class="row g-0 align-items-center gap-2 px-3 py-1 border-bottom">
@@ -78,32 +80,59 @@
                 <label class="col-2" for="catCode">權限 ID</label>
                 <span class="col"><input type="text" id="catCode" name="code" class="form-control font-monospace" maxlength="50" spellcheck="false" placeholder="例如 person-webmail" value="@item.code" /></span>
             </div>
+            <div class="row g-0 align-items-start gap-2 px-3 py-1 border-bottom">
+                <label class="col-2 cat-tall" for="catRole">授權角色</label>
+                <span class="col sp-many">
+                    <ul class="sp-many-list" aria-label="授權角色清單">
+                        @foreach (var one in roles.Where(row => row.granted == true))
+                        {
+                            <li class="sp-many-one">
+                                <span class="text-break">@one.title</span>
+                                @if (one.given == true)
+                                {
+                                    <button type="button" data-asset="manage-org-roles.edit" data-take="@one.code" title="拿掉「@one.title」" aria-label="拿掉「@one.title」"><i data-lucide="x" class="sp-icon" aria-hidden="true"></i></button>
+                                }
+                                else
+                                {
+                                    <span class="text-body-secondary text-break">來自@(one.parent_title)</span>
+                                }
+                            </li>
+                        }
+                    </ul>
+                    <span class="d-block" data-asset="manage-org-roles.edit"><combo-field name="role_no" fid="catRole" label="新增授權角色" search placeholder="@(string.IsNullOrEmpty(item.code) ? "先填權限 ID" : "選角色")" disabled="@string.IsNullOrEmpty(item.code)">
+                        @foreach (var one in roles.Where(row => row.granted != true))
+                        {
+                            <option value="@one.code">@one.title</option>
+                        }
+                    </combo-field></span>
+                </span>
+            </div>
         }
 
         <div class="row g-0 align-items-center gap-2 px-3 py-1 border-bottom">
             <span class="col-2">顯示</span>
             <span class="col">
                 <span class="cat-switch form-check form-switch m-0 d-flex align-items-center gap-2">
-                    <input type="checkbox" role="switch" id="catShown" name="shown" class="form-check-input m-0" checked="@(item.is_active == true)" disabled="@missing" />
+                    <input type="checkbox" role="switch" id="catShown" name="is_active" class="form-check-input m-0" checked="@(item.is_active == true)" disabled="@missing" />
                     <label class="form-check-label @(missing ? "text-danger" : "")" for="catShown">@says</label>
                 </span>
             </span>
         </div>
 
-        @foreach (var _ in new[] { item }.Where(one => page))
+        @if (page)
         {
             <div class="row g-0 align-items-center gap-2 px-3 py-1 border-bottom text-body-secondary">
-                <span class="col">按鈕（@Model.parts.Count）</span>
+                <span class="col">按鈕（@parts.Count）</span>
                 <span class="col-7">權限 ID</span>
             </div>
-            @foreach (var part in Model.parts)
+            @foreach (var part in parts)
             {
                 <div class="row g-0 align-items-center gap-2 px-3 py-1 border-bottom">
                     <span class="col text-truncate" title="@part.title">@part.title</span>
                     <span class="col-7 font-monospace text-body-secondary text-break">@part.code</span>
                 </div>
             }
-            <div class="px-3 py-2 text-body-secondary" hidden="@(Model.parts.Count > 0)">這個畫面沒有按鈕</div>
+            <div class="px-3 py-2 text-body-secondary" hidden="@(parts.Count > 0)">這個畫面沒有按鈕</div>
         }
     </form>
 }

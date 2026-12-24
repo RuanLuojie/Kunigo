@@ -1,0 +1,6 @@
+@* 閒置登出：登入著的每一頁，有人動滑鼠、打字就告訴站台，太久沒有人操作就回登入頁 *@
+@model int
+<form id="FormDataStay" method="post" action="@Url.Action("Stay", "Devices", new { area = "Saas" })" data-minutes="@Model" hidden>
+    @Html.AntiForgeryToken()
+</form>
+<script src="~/Saas/js/Stay.js" asp-append-version="true"></script>

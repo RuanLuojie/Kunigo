@@ -1,48 +1,44 @@
-@model Kunigo.Areas.Saas.Logic.AuthorizeLogic.StartPage
+@* 第一次使用頁：讓第一位管理員建立公司和自己的帳號 *@
+@model Models.Shared.vw_access_key?
 @{
     Layout = "_Wall";
-    ViewData["Title"] = "第一次使用 - Kunigo";
-    ViewData["Shake"] = new[] { Model.faults }.Where(one => one.Count > 0).Select(_ => string.Empty).FirstOrDefault();
+    ViewData["Step"] = "sign";
+    ViewData["Title"] = "第一次使用";
 
-    // 一格一列：欄位名稱、標籤、輸入種類、自動填入、圖示、已經填的字、平常寫的說明、最長幾個字
-    var fields = new[]
-    {
-        (key: "company", label: "公司名稱", type: "text", auto: "organization", icon: "building-2", value: Model.company, note: "信和支援頁上寫的名字", max: 100),
-        (key: "domain", label: "公司網域", type: "text", auto: "off", icon: "globe", value: Model.domain, note: "公司信箱 @ 後面那段，例：example.com", max: 253),
-        (key: "name", label: "你的名字", type: "text", auto: "name", icon: "user", value: Model.name, note: "你是第一位管理員", max: 100),
-        (key: "email", label: "公司信箱", type: "email", auto: "username", icon: "mail", value: Model.email, note: "之後用它登入", max: 255),
-        (key: "password", label: "密碼", type: "password", auto: "new-password", icon: "lock", value: "", note: "至少 6 碼，會先查有沒有出現在外洩資料裡", max: 200),
-        (key: "again", label: "再輸入一次", type: "password", auto: "new-password", icon: "lock", value: "", note: "跟上一格一樣", max: 200),
-    };
+    var gone = Model?.active != true;
+    Models.Shared.brand brand = new();
+    Models.Shared.principal principal = new();
+    string? password = null, again = null;
+
+    ViewData["Shake"] = gone || ViewData.ModelState.IsValid ? null : string.Empty;
 }
 
 <div data-screen="Start">
     <div class="d-flex align-items-center gap-2 mb-4">
-        <img class="logo-pair flex-shrink-0 align-self-start" src="~/logo.svg" alt="" />
+        @await Html.PartialAsync("_Logo", "logo-pair align-self-start")
         <div class="overflow-hidden">
             <h1 class="fs-display mb-0">開始使用 Kunigo</h1>
             <p class="text-body-secondary mb-0">建立公司和第一位管理員，建好直接進站台</p>
         </div>
     </div>
 
-    <div class="d-grid column-gap-3 row-gap-3 align-items-start" data-grid="label">
+    <div data-role="where" hidden="@(!gone)">
+        <p class="mb-1">這一頁要用裝 Kunigo 時印出來的網址打開</p>
+        <p class="mb-0 text-body-secondary">在放 Kunigo 的電腦上再執行一次裝的那一行，網址印在最後；用 Docker 的執行 <code>docker compose logs site</code></p>
+    </div>
+
+    <div class="d-grid column-gap-3 row-gap-3 align-items-start" data-grid="label" hidden="@gone">
         <form id="FormStart" method="post" asp-action="Start" novalidate>
-            @foreach (var one in fields)
-            {
-                var fault = Model.faults.GetValueOrDefault(one.key);
-                <label class="col-form-label py-0 h-control-lg d-flex align-items-center text-nowrap" for="st-@one.key">@one.label</label>
-                <div>
-                    <div class="input-group">
-                        <span class="input-group-text"><i data-lucide="@one.icon"></i></span>
-                        <input id="st-@one.key" name="@one.key" class="form-control" type="@one.type" autocomplete="@one.auto" value="@one.value" maxlength="@one.max"
-                               aria-invalid="@((fault != null).ToString().ToLowerInvariant())" aria-describedby="st-@(one.key)-note" required />
-                    </div>
-                    <p id="st-@(one.key)-note" class="d-flex align-items-center gap-2 small mt-1 mb-0" data-role="fault" data-error="@((fault != null).ToString().ToLowerInvariant())">
-                        <span class="rounded-circle bg-danger text-white flex-shrink-0" data-role="dot"><i data-lucide="triangle-alert"></i></span>
-                        <span class="flex-fill">@(fault ?? one.note)</span>
-                    </p>
-                </div>
-            }
+            <input type="hidden" name="code" value="@Model?.code" />
+
+            @Html.EditorFor(_ => brand.name, "Field", new { label = "公司名稱", icon = "building-2", type = "text", auto = "organization", note = "信和支援頁上寫的名字" })
+            @Html.EditorFor(_ => brand.domain, "Field", new { label = "公司網域", icon = "globe", type = "text", auto = "off", note = "公司信箱 @ 後面那段，例：example.com" })
+            @Html.EditorFor(_ => principal.name, "Field", new { label = "姓名", icon = "user", type = "text", auto = "name", note = "你是第一位管理員" })
+            @Html.EditorFor(_ => principal.email, "Field", new { label = "公司信箱", icon = "mail", type = "email", auto = "username", note = "之後用它登入" })
+            @Html.EditorFor(_ => password, "Field", new { label = "密碼", icon = "lock", type = "password", auto = "new-password", max = 200, note = "至少 6 碼，很多人在用的不行" })
+            @Html.EditorFor(_ => again, "Field", new { label = "再輸入一次", icon = "lock", type = "password", auto = "new-password", max = 200, note = "跟上一格一樣" })
+
+            @Html.EditorFor(_ => brand.site, "Field", new { label = "站台網址", icon = "link", type = "url", auto = "off", role = "site", here = string.Empty, note = "就是現在開的這一個，信裡的連結用它" })
 
             <button type="submit" class="btn btn-primary w-100">
                 <i data-lucide="log-in"></i>

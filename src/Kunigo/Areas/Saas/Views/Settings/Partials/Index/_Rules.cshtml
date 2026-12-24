@@ -1,0 +1,38 @@
+@* 防火牆：管理員看每一條偵測規則的條件、Kunigo 的處理方式、Cloudflare 的狀態，按「修改」「新增規則」打開表單 *@
+@model List<Models.Shared.vw_firewall>
+<section class="card mb-3">
+    <div class="card-header d-flex flex-wrap align-items-center gap-3 sp-head">
+        <h2 class="fs-body fw-semibold m-0 text-nowrap">規則</h2>
+        <span class="me-auto sp-cap">符合規則時封鎖、寄送通知信；儲存後立即生效</span>
+        <button type="button" class="btn btn-outline-secondary d-inline-flex align-items-center gap-1 text-nowrap" id="ruleNew" data-open="rule" data-item="0">
+            <i data-lucide="plus" aria-hidden="true"></i><span>新增規則</span>
+        </button>
+    </div>
+    <div class="cp-rows">
+        <div class="cp-row px-3 py-2 d-none d-md-block">
+            <div class="row g-2 sp-cap">
+                <div class="col-md-5">規則名稱、條件</div>
+                <div class="col-md-3">Kunigo</div>
+                <div class="col-md-2">Cloudflare</div>
+                <div class="col-md-2"></div>
+            </div>
+        </div>
+        @foreach (var one in Model)
+        {
+            <div class="cp-row px-3 py-2">
+                <div class="row g-2 align-items-center">
+                    <div class="col-12 col-md-5">
+                        <div class="text-break">@one.name</div>
+                        <div class="sp-cap font-monospace text-break rule-note" title="@one.note">@one.note</div>
+                    </div>
+                    <div class="col-12 col-md-3"><span class="sp-cap d-block d-md-none">Kunigo</span>@one.kunigo_text</div>
+                    <div class="col col-md-2"><span class="sp-cap d-block d-md-none">Cloudflare</span>@await Html.PartialAsync("Partials/Index/_State", one)</div>
+                    <div class="col-auto col-md-2 text-end">
+                        <button type="button" class="btn btn-outline-secondary d-inline-flex align-items-center gap-1 text-nowrap" id="rule-@one.item_id" data-open="rule" data-item="@one.item_id" aria-label="修改 @one.name"><i data-lucide="pencil" aria-hidden="true"></i><span>修改</span></button>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+</section>
+<p class="sp-cap m-0">IP 的國家、網路資料來自 <a href="https://db-ip.com" target="_blank" rel="noopener noreferrer">DB-IP</a></p>

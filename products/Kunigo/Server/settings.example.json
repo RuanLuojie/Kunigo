@@ -1,0 +1,17 @@
+{
+  // 這是範本。真正在用的是旁邊的 settings.json，建資料庫時自動寫好；改了之後重新啟動這支程式
+  // 資料庫在哪裡
+  "Database": {
+    // 裝 Postgres 的那一台電腦；同一台寫 localhost，別台寫它的名稱或 IP
+    "Host": "localhost",
+    // Postgres 的埠，裝好時是 5432
+    "Port": 5432,
+    // 這支程式自己的密碼，建資料庫時自動產生
+    "Password": ""
+  },
+  // 站台開在哪裡
+  "Site": {
+    // 打開站台用的埠：http://localhost:5080
+    "Port": 5080
+  }
+}

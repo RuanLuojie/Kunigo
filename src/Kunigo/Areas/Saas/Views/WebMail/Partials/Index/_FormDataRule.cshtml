@@ -1,98 +1,125 @@
-@model Kunigo.Areas.Saas.Logic.WebMailLogic.RuleForm
-@* WebMail 一條規則的表單：新增時開在「新增規則」的位置，編輯時開在那一條的位置，帶好 Model.values（_Rules）。id 是哪一條，新增是空的。
-   上半「條件」：每一格一列，左邊名稱、右邊輸入框，最後「有附件」勾選；填幾個都可以，填了的全部符合才算；寄件者、收件者是共用的可打字下拉（combo-field），選單是公司人員和往來過的信箱，打的字沒選也照樣當條件。
-   下半「動作」：每一個前面一個勾選方塊，勾幾個都可以；移到資料夾、加分類旁邊各一個下拉（data-pick 是旁邊那一個的 fid），一直可以選，選了就勾上那個方塊；取消勾選時選好的值留著，沒勾的動作站台不看那一格。
-   每個勾選方塊的名稱（aria-label）是它旁邊的字；「同時套用」那一顆的封數跟著 #wmRuleCount 一起改。
-   最下面「同時套用到現在符合的 N 封信」：N（wmRuleCount）是站台照現在填的條件算的，改條件（data-count 的格子）時跟站台重新要。
-   按鈕新增時「建立」、編輯時「儲存」，旁邊「取消」（data-rule-shut）；存不進去的原因寫在最下面那一行，前面一個警示圖示，沒有原因時圖示不出現。
-   窄螢幕名稱放在格子上面，下拉放在勾選方塊下面。 *@
+@* 規則表單：讓公司人員新增、編輯一條收信規則的條件和動作 *@
+@model Models.Shared.vw_mail
 @{
-    var editing = !string.IsNullOrEmpty(Model.values.id);
+    var people = (List<Models.Shared.vw_mail>)ViewData["people"]!;
+    var menu = (List<Models.Shared.vw_mail>)ViewData["menu"]!;
 }
 <form id="FormDataRule" method="post" asp-action="Rule" autocomplete="off" class="wm-rule d-flex flex-column gap-3 align-self-stretch">
-    <input type="hidden" name="id" value="@Model.values.id" />
+    <input type="hidden" name="id" value="@Model.id" />
 
     <fieldset class="d-flex flex-column gap-2">
         <legend class="wm-rule-head m-0"><span class="fw-semibold">條件</span><span class="sp-cap">填了的全部符合才算</span></legend>
-        <div class="wm-rule-grid">
-            <label for="wmRuleSender">寄件者包含</label>
-            <combo-field search create name="sender" fid="wmRuleSender" label="寄件者包含" value="@Model.values.sender" placeholder="例：vendor.com" act="用「{}」" maxlength="200" data-count>
-                @foreach (var one in Model.people)
-                {
-                    <option value="@one.address" data-hint="@one.name" data-find="@one.name">@one.address</option>
-                }
-            </combo-field>
-            <label for="wmRuleRecipient">收件者或副本包含</label>
-            <combo-field search create name="recipient" fid="wmRuleRecipient" label="收件者或副本包含" value="@Model.values.recipient" placeholder="信箱或名稱" act="用「{}」" maxlength="200" data-count>
-                @foreach (var one in Model.people)
-                {
-                    <option value="@one.address" data-hint="@one.name" data-find="@one.name">@one.address</option>
-                }
-            </combo-field>
-            <label for="wmRuleSubject">主旨包含</label>
-            <input type="text" class="form-control" name="subject" id="wmRuleSubject" value="@Model.values.subject" spellcheck="false" placeholder="主旨裡的字" aria-describedby="wmRuleSays" data-count />
-            <label for="wmRuleBody">內文包含</label>
-            <input type="text" class="form-control" name="body" id="wmRuleBody" value="@Model.values.body" spellcheck="false" placeholder="內文裡的字" aria-describedby="wmRuleSays" data-count />
-            <label for="wmRuleWithout">不包含這些字</label>
-            <input type="text" class="form-control" name="without" id="wmRuleWithout" value="@Model.values.without" spellcheck="false" placeholder="主旨和內文都沒有的字" aria-describedby="wmRuleSays" data-count />
-            <span class="wm-rule-gap" aria-hidden="true"></span>
-            <label class="form-check wm-rule-tick m-0">
-                <input class="form-check-input" type="checkbox" name="attachment" value="true" id="wmRuleFile" checked="@Model.values.attachment" aria-label="有附件" data-count />
-                <span>有附件</span>
-            </label>
+        <div class="d-flex flex-column gap-2">
+            <div class="row gx-3 gy-1 align-items-center">
+                <label class="col-12 col-md-auto wm-rule-name" for="wmRuleSender">寄件者包含</label>
+                <div class="col-12 col-md">
+                    <combo-field search create name="when_sender" fid="wmRuleSender" label="寄件者包含" value="@Model.when_sender" placeholder="例：vendor.com" act="用「{}」" maxlength="200" data-count>
+                        @foreach (var one in people)
+                        {
+                            <option value="@one.address_text" data-hint="@one.who_text" data-find="@one.who_text">@one.address_text</option>
+                        }
+                    </combo-field>
+                </div>
+            </div>
+            <div class="row gx-3 gy-1 align-items-center">
+                <label class="col-12 col-md-auto wm-rule-name" for="wmRuleRecipient">收件者或副本包含</label>
+                <div class="col-12 col-md">
+                    <combo-field search create name="when_recipient" fid="wmRuleRecipient" label="收件者或副本包含" value="@Model.when_recipient" placeholder="信箱或名稱" act="用「{}」" maxlength="200" data-count>
+                        @foreach (var one in people)
+                        {
+                            <option value="@one.address_text" data-hint="@one.who_text" data-find="@one.who_text">@one.address_text</option>
+                        }
+                    </combo-field>
+                </div>
+            </div>
+            <div class="row gx-3 gy-1 align-items-center">
+                <label class="col-12 col-md-auto wm-rule-name" for="wmRuleSubject">主旨包含</label>
+                <div class="col-12 col-md">
+                    <input type="text" class="form-control" name="when_subject" id="wmRuleSubject" value="@Model.when_subject" spellcheck="false" placeholder="主旨裡的字" aria-describedby="wmRuleSays" data-count />
+                </div>
+            </div>
+            <div class="row gx-3 gy-1 align-items-center">
+                <label class="col-12 col-md-auto wm-rule-name" for="wmRuleBody">內文包含</label>
+                <div class="col-12 col-md">
+                    <input type="text" class="form-control" name="when_body" id="wmRuleBody" value="@Model.when_body" spellcheck="false" placeholder="內文裡的字" aria-describedby="wmRuleSays" data-count />
+                </div>
+            </div>
+            <div class="row gx-3 gy-1 align-items-center">
+                <label class="col-12 col-md-auto wm-rule-name" for="wmRuleWithout">不包含的文字</label>
+                <div class="col-12 col-md">
+                    <input type="text" class="form-control" name="when_without" id="wmRuleWithout" value="@Model.when_without" spellcheck="false" placeholder="主旨和內文都沒有的字" aria-describedby="wmRuleSays" data-count />
+                </div>
+            </div>
+            <div class="row gx-3 gy-1 align-items-center">
+                <span class="col-md-auto wm-rule-name d-none d-md-block" aria-hidden="true"></span>
+                <div class="col-12 col-md">
+                    <label class="form-check wm-rule-tick m-0">
+                        <input class="form-check-input" type="checkbox" name="when_attachment" value="true" id="wmRuleFile" checked="@(Model.when_attachment == true)" aria-label="有附件" data-count />
+                        <span>有附件</span>
+                    </label>
+                </div>
+            </div>
         </div>
     </fieldset>
 
     <fieldset class="d-flex flex-column gap-2">
         <legend class="wm-rule-head m-0"><span class="fw-semibold">動作</span><span class="sp-cap">勾了的都做</span></legend>
         <div class="d-flex flex-column">
-            <div class="wm-rule-act">
-                <label class="form-check wm-rule-tick m-0">
-                    <input class="form-check-input" type="checkbox" name="move" value="true" id="wmRuleMove" checked="@Model.values.move" data-pick="wmRuleBox" aria-label="移到資料夾" />
-                    <span>移到資料夾</span>
-                </label>
-                <combo-field name="box" fid="wmRuleBox" label="移到哪一個資料夾" empty="選資料夾" value="@Model.values.box">
-                    @foreach (var one in Model.places)
-                    {
-                        <option value="@one.code" data-icon="@one.icon">@one.name</option>
-                    }
-                </combo-field>
+            <div class="row gx-3 gy-1 align-items-center">
+                <div class="col-12 col-md-auto">
+                    <label class="form-check wm-rule-tick wm-rule-name m-0">
+                        <input class="form-check-input" type="checkbox" name="then_move" value="true" id="wmRuleMove" checked="@(Model.then_move == true)" data-pick="wmRuleBox" aria-label="移到資料夾" />
+                        <span>移到資料夾</span>
+                    </label>
+                </div>
+                <div class="col-12 col-md-auto ps-4 ps-md-2 wm-rule-pick">
+                    <combo-field name="box" fid="wmRuleBox" label="目標資料夾" empty="選資料夾" value="@Model.box">
+                        @foreach (var one in menu.Where(row => row.type == "box"))
+                        {
+                            <option value="@one.box" data-icon="@one.icon">@one.subject</option>
+                        }
+                    </combo-field>
+                </div>
             </div>
             <label class="form-check wm-rule-tick m-0">
-                <input class="form-check-input" type="checkbox" name="read" value="true" id="wmRuleRead" checked="@Model.values.read" aria-label="標成已讀取" />
+                <input class="form-check-input" type="checkbox" name="then_read" value="true" id="wmRuleRead" checked="@(Model.then_read == true)" aria-label="標成已讀取" />
                 <span>標成已讀取</span>
             </label>
             <label class="form-check wm-rule-tick m-0">
-                <input class="form-check-input" type="checkbox" name="flag" value="true" id="wmRuleFlag" checked="@Model.values.flag" aria-label="加旗標" />
+                <input class="form-check-input" type="checkbox" name="then_flag" value="true" id="wmRuleFlag" checked="@(Model.then_flag == true)" aria-label="加旗標" />
                 <span>加旗標</span>
             </label>
-            <div class="wm-rule-act">
-                <label class="form-check wm-rule-tick m-0">
-                    <input class="form-check-input" type="checkbox" name="tag" value="true" id="wmRuleTag" checked="@Model.values.tag" data-pick="wmRuleColor" aria-label="加分類" />
-                    <span>加分類</span>
-                </label>
-                <combo-field name="color" fid="wmRuleColor" label="加哪一種分類" empty="選分類" value="@Model.values.color">
-                    @foreach (var one in Model.tags)
-                    {
-                        <option value="@one.code">@one.name</option>
-                    }
-                </combo-field>
+            <div class="row gx-3 gy-1 align-items-center">
+                <div class="col-12 col-md-auto">
+                    <label class="form-check wm-rule-tick wm-rule-name m-0">
+                        <input class="form-check-input" type="checkbox" name="then_tag" value="true" id="wmRuleTag" checked="@(Model.then_tag == true)" data-pick="wmRuleColor" aria-label="加分類" />
+                        <span>加分類</span>
+                    </label>
+                </div>
+                <div class="col-12 col-md-auto ps-4 ps-md-2 wm-rule-pick">
+                    <combo-field name="tag" fid="wmRuleColor" label="分類種類" empty="選分類" value="@Model.tag">
+                        @foreach (var one in menu.Where(row => row.type == "tag"))
+                        {
+                            <option value="@one.tag">@one.subject</option>
+                        }
+                    </combo-field>
+                </div>
             </div>
             <label class="form-check wm-rule-tick m-0">
-                <input class="form-check-input" type="checkbox" name="delete" value="true" id="wmRuleDrop" checked="@Model.values.delete" aria-label="刪除" />
+                <input class="form-check-input" type="checkbox" name="then_delete" value="true" id="wmRuleDrop" checked="@(Model.then_delete == true)" aria-label="刪除" />
                 <span>刪除</span>
             </label>
         </div>
     </fieldset>
 
     <label class="form-check wm-rule-tick m-0">
-        <input class="form-check-input" type="checkbox" name="now" value="true" id="wmRuleNow" aria-label="同時套用到現在符合的 @Model.count 封信" />
-        <span>同時套用到現在符合的 <span id="wmRuleCount">@Model.count</span> 封信</span>
+        <input class="form-check-input" type="checkbox" name="now" value="true" id="wmRuleNow" aria-label="同時套用到現在符合的 @ViewData["count"] 封信" />
+        <span>同時套用到現在符合的 <span id="wmRuleCount">@ViewData["count"]</span> 封信</span>
     </label>
 
     <div class="d-flex flex-column gap-2">
         <div class="d-flex flex-wrap align-items-center gap-2">
-            <button type="submit" class="btn btn-outline-secondary text-nowrap" id="wmRuleSave">@(editing ? "儲存" : "建立")</button>
+            <button type="submit" class="btn btn-outline-secondary d-inline-flex align-items-center gap-1 text-nowrap" id="wmRuleSave"><i data-lucide="save" aria-hidden="true"></i><span>@(Model.id == null ? "建立" : "儲存")</span></button>
             <button type="button" class="btn btn-outline-secondary text-nowrap" data-rule-shut>取消</button>
         </div>
         <div class="wm-says wm-alert d-flex align-items-center gap-1">

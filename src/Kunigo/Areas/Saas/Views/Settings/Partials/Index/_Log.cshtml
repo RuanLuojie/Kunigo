@@ -1,15 +1,15 @@
-@model Kunigo.Areas.Saas.Logic.SettingsLogic.LogBoard
-@* 紀錄：一個服務最新的幾筆，新的在上面；一筆是時間、誰、做了什麼。 *@
+@* 服務紀錄：管理員看一個服務最新幾筆的時間、誰、做了什麼 *@
+@model Kunigo.Areas.Saas.Store.PageQuery.Found<Models.Shared.vw_event_log>
 <div class="card-header d-flex flex-wrap align-items-center gap-3 sp-head">
     <h2 class="fs-body fw-semibold m-0 text-nowrap">紀錄</h2>
-    <span class="sp-cap">@Model.caption</span>
+    <span class="sp-cap">@Model.rows.FirstOrDefault()?.target_name@(Model.total > Model.rows.Count ? $" 最新 {Model.rows.Count} 筆，共 {Model.total} 筆" : null)</span>
 </div>
 <ul class="list-unstyled m-0">
     @foreach (var one in Model.rows)
     {
         <li class="cp-line px-3 py-2">
-            <span class="sp-cap d-flex flex-wrap column-gap-3"><span class="text-nowrap">@one.at</span><span class="text-nowrap sp-log-who">@one.who</span></span>
-            <span class="d-block text-break">@one.text</span>
+            <span class="sp-cap d-flex flex-wrap column-gap-3"><span class="text-nowrap">@one.created_text</span><span class="text-nowrap sp-log-who">@one.actor_text</span><span>@one.device_text</span></span>
+            <span class="d-block text-break">@one.action_name@(one.notes?.Count > 0 ? "：" + string.Join("；", one.notes) : null)</span>
         </li>
     }
 </ul>

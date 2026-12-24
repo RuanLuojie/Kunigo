@@ -1,625 +1,192 @@
-using System.ComponentModel.DataAnnotations;
+using System.Linq.Expressions;
 using System.Text.Json;
-using System.Text.RegularExpressions;
-using Microsoft.EntityFrameworkCore;
-using Models.Person;
-using Npgsql;
+using Models.Shared;
 using Kunigo.Areas.Saas.Store;
 using Kunigo.Security.Grant;
 
 namespace Kunigo.Areas.Saas.Logic;
 
-/// <summary>組織與人員：人員、角色、部門三頁的查、存、辦好、發設定連結、更換密碼、停用、刪除、復原</summary>
-/// <remarks>三頁讀同一支 vw_principal，只差 type（kind：people 是 user、roles 是 role、depts 是 organization）。
-/// 狀態、名稱、筆數都是資料庫算好的；紀錄由資料庫在寫入時自己記。</remarks>
-public partial class OrgLogic(OrgStore store, GrantStore grants, BrandStore brands)
+/// <summary>組織與人員：管理員管理人員、角色、部門</summary>
+public class OrgLogic(OrgStore store, GrantStore grants, ChangeStore changes)
 {
-    /// <summary>每一頁讀的是哪一種主體</summary>
+    /// <summary>主體種類：每一頁讀的是哪一種主體</summary>
     private static readonly Dictionary<string, string> Types = new() { ["people"] = "user", ["roles"] = "role", ["depts"] = "organization" };
 
-    /// <summary>下拉選單一次最多列幾項</summary>
+    /// <summary>畫面用到的欄：人員、角色、部門一頁只拿這幾欄出去</summary>
+    private static readonly Expression<Func<vw_principal, vw_principal>> Shown = row => new vw_principal
+    {
+        id = row.id,
+        employee_no = row.employee_no,
+        name = row.name,
+        english_name = row.english_name,
+        description = row.description,
+        email = row.email,
+        forward_to = row.forward_to,
+        role_no = row.role_no,
+        role_name = row.role_name,
+        other_role_nos = row.other_role_nos,
+        other_role_names = row.other_role_names,
+        org_no = row.org_no,
+        org_name = row.org_name,
+        manager_nos = row.manager_nos,
+        manager_names = row.manager_names,
+        asset_codes = row.asset_codes,
+        asset_names = row.asset_names,
+        role_count = row.role_count,
+        user_count = row.user_count,
+        device_count = row.device_count,
+        level = row.level,
+        state = row.state,
+        state_name = row.state_name,
+        created_text = row.created_text,
+        changed_by = row.changed_by,
+        changed_text = row.changed_text,
+    };
+
+    /// <summary>選項上限：下拉選單一次最多列幾項</summary>
     private const int Most = 1000;
 
-    /// <summary>復原的期限：畫面上寫 10 秒，多留 5 秒給網路</summary>
-    private static readonly TimeSpan Grace = TimeSpan.FromSeconds(15);
-
-    /// <summary>英文全名：英文字母，用一個點分成名和姓</summary>
-    [GeneratedRegex(@"^[A-Za-z]+\.[A-Za-z]+$")]
-    private static partial Regex EnglishName();
-
-    /// <summary>信箱：@ 前後都有字，後面有點</summary>
-    [GeneratedRegex(@"^[^@\s]+@[^@\s]+\.[^@\s]+$")]
-    private static partial Regex Mailbox();
-
-    /// <summary>打開一頁：表單、查詢區的下拉選單要列的部門、角色、人員、功能</summary>
-    /// <param name="accountId">登入的人的編號</param>
-    public Options Open(int accountId)
-    {
-        // 查：沒刪除的部門（照上下層排）、角色、人員，登入的人功能選單上的每一項，和每個畫面的按鈕
-        var orgs = store.QueryPrincipalItems(new OrgStore.Search { terms = [Is("type", "organization"), Not("state", "deleted")], sort = "path", take = Most }).rows;
-        var roles = store.QueryPrincipalItems(new OrgStore.Search { terms = [Is("type", "role"), Not("state", "deleted")], sort = "employee_no", take = Most }).rows;
-        var people = store.QueryPrincipalItems(new OrgStore.Search { terms = [Is("type", "user"), Not("state", "deleted")], sort = "employee_no", take = Most }).rows;
-        var granted = grants.QueryGrantList(accountId);
-        var menu = GrantLogic.Navigation(granted);
-
-        // 攤成下拉選單要的樣子
-        return new Options
-        {
-            orgs = [.. orgs.Select(one => new Option { value = one.employee_no ?? "", label = one.name ?? "", hint = one.org_name ?? "", path = one.path ?? "", level = one.level ?? 0 })],
-            roles = [.. roles.Select(one => new Option { value = one.employee_no ?? "", label = one.name ?? "", hint = one.org_name ?? "", org = one.org_no ?? "" })],
-            people = [.. people.Select(one => new Option { value = one.employee_no ?? "", label = one.name ?? "", hint = one.org_name ?? "" })],
-            assets = [.. menu.Select(one => new Option
+    /// <summary>可以選的主體：表單和查詢區的下拉選單要列的每一個部門、角色、人員</summary>
+    public List<vw_principal> Choices() =>
+        [.. Types.Values.SelectMany(type => store.QueryPrincipalItems(
+            new PageQuery.Search
             {
-                value = one.code ?? "",
-                label = one.title ?? "",
-                level = new[] { one.parent_code == null, one.parent_code == one.module_code }.TakeWhile(top => !top).Count(),
-                page = one.asset_type == "page",
-                parts = [.. granted.Where(part => part.type == "asset" && part.asset_type == "component" && part.parent_code == one.code).OrderBy(part => part.seat).Select(part => new Option { value = part.code ?? "", label = part.title ?? "" })],
-            })],
-        };
-    }
-
-    /// <summary>查一頁資料：照查詢區填的條件、表頭點的排序，只拿畫面上那一頁</summary>
-    /// <param name="find">哪一頁、條件、排序、從第幾筆拿幾筆</param>
-    public Sheet List(Find find)
-    {
-        // 條件：這一頁的那一種、沒刪除的；輸入框是包含打的字，下拉選單是一樣
-        var terms = new[] { Is("type", Types.GetValueOrDefault(find.kind, "")), Not("state", "deleted") }
-            .Concat(find.has.Where(one => one.Value.Trim() != "").Select(one => new OrgStore.Term { field = one.Key, how = "has", value = one.Value.Trim() }))
-            .Concat(find.@is.Where(one => one.Value != "").Select(one => Is(one.Key, one.Value)));
-
-        // 查：沒指定排序時，部門照上下層、其他照編號
-        var found = store.QueryPrincipalItems(new OrgStore.Search
-        {
-            terms = [.. terms],
-            sort = find.sort ?? new Dictionary<string, string> { ["depts"] = "path" }.GetValueOrDefault(find.kind, "employee_no"),
-            desc = find.desc,
-            skip = find.start,
-            take = Math.Clamp(find.length, 1, 500),
-            seek = find.seek,
-        });
-
-        return new Sheet { rows = found.rows, total = found.total, start = found.skip, seen = found.seen };
-    }
-
-    /// <summary>查紀錄：這一頁那一種資料的紀錄，新的在上面，只拿一頁；可以只看某一筆的、照操作的人、照哪一筆查</summary>
-    /// <param name="find">哪一頁、哪一筆、操作的人、名稱、從第幾筆拿幾筆</param>
-    public LogSheet Log(LogFind find)
-    {
-        // 條件：紀錄列、改的是這一頁的那一種
-        var terms = new[] { Is("type", "change"), Is("target_type", Types.GetValueOrDefault(find.kind, "")) }
-            .Concat(new[] { Is("target_no", find.no ?? "") }.Where(one => one.value != ""))
-            .Concat(new[] { ("actor_name", find.who), ("target_name", find.name) }.Where(one => !string.IsNullOrWhiteSpace(one.Item2))
-                .Select(one => new OrgStore.Term { field = one.Item1, how = "has", value = one.Item2!.Trim() }));
-
-        // 查：新的在上面
-        var found = store.QueryPrincipalItems(new OrgStore.Search { terms = [.. terms], sort = "id", desc = true, skip = find.skip, take = Math.Clamp(find.take, 1, 100) });
-
-        // 攤成一行一行：時間、誰、做了什麼、哪一筆、改了哪些欄位
-        return new LogSheet
-        {
-            total = found.total,
-            rows = [.. found.rows.Select(one => new LogLine
-            {
-                at = one.created_text ?? "",
-                who = one.actor_name ?? "—",
-                act = one.action_name ?? "",
-                name = one.target_name ?? "",
-                notes = [.. JsonSerializer.Deserialize<List<Change>>(one.changes ?? "[]")!.Select(change => $"{change.name}：{change.from} → {change.to}")],
-            })],
-        };
-    }
-
-    /// <summary>儲存：新增一筆、修改一筆，或一次改很多筆；有任何一筆寫不成就全部不寫，回原因</summary>
-    /// <param name="input">哪一頁、要寫的每一筆（編號是 0 的是新增；沒送上來的欄位維持原值）</param>
-    public Answer Save(SaveInput input)
-    {
-        var type = Types.GetValueOrDefault(input.kind, "");
-
-        // 查：每一筆現在的樣子（新增的沒有）
-        var held = input.rows.Where(row => row.id != 0).Select(row => store.QueryPrincipalItem(row.id)).OfType<vw_principal>()
-            .Where(one => one.type == type && one.state != "deleted").ToDictionary(one => one.id ?? 0);
-
-        // 攤成要寫的樣子：送上來的蓋過現在的，沒送的維持原值；人員屬於誰是主要角色加兼任的角色，角色、部門是所屬的那一個
-        // 要檢查的欄位（sent）：新增的每一欄都檢查；修改的只檢查這次送上來的，沒送的維持原值、不檢查
-        var drafts = input.rows.Select(row =>
-        {
-            var now = held.GetValueOrDefault(row.id);
-            var main = (row.role_no ?? now?.role_no ?? "").Trim();
-            var others = (row.other_role_nos ?? now?.other_role_nos ?? []).Where(no => no != main).Distinct().ToList();
-            var org = (row.org_no ?? now?.org_no ?? "").Trim();
-            return new Draft
-            {
-                id = row.id,
-                missing = row.id != 0 && now == null,
-                no = now?.employee_no ?? "",
-                name = (row.name ?? now?.name ?? "").Trim(),
-                english_name = (row.english_name ?? now?.english_name ?? "").Trim(),
-                forward_to = (row.forward_to ?? now?.forward_to ?? "").Trim(),
-                description = (row.description ?? now?.description ?? "").Trim(),
-                parents = type == "user" ? [.. new[] { main }.Where(no => no != "").Concat(others)] : [.. new[] { org }.Where(no => no != "")],
-                managers = row.manager_nos ?? now?.manager_nos ?? [],
-                assets = row.asset_codes ?? now?.asset_codes ?? [],
-                domain = now?.domain,
-                sent = [.. new (string Name, bool Given)[]
-                {
-                    ("name", row.name != null), ("english_name", row.english_name != null), ("forward_to", row.forward_to != null),
-                    ("description", row.description != null), ("parents", row.role_no != null || row.other_role_nos != null || row.org_no != null),
-                    ("managers", row.manager_nos != null),
-                }.Where(each => row.id == 0 || each.Given).Select(each => each.Name)],
-            };
-        }).ToList();
-
-        // 查：填的角色、部門、負責人是不是真的有（沒刪除的）；部門多查它的上下層，上層不能是自己或自己底下的
-        var asked = drafts.SelectMany(one => one.parents.Concat(one.managers)).Distinct().ToList();
-        var known = asked.SelectMany(no => store.QueryPrincipalItems(new OrgStore.Search { terms = [Is("employee_no", no), Not("state", "deleted")], take = 1 }).rows)
-            .ToDictionary(one => one.employee_no ?? "");
-        var wanted = new Dictionary<string, string> { ["user"] = "role", ["role"] = "organization", ["organization"] = "organization" }.GetValueOrDefault(type, "");
-
-        // 收齊寫不成的原因
-        var reasons = drafts.SelectMany(one => new (bool When, string Text)[]
-        {
-            (type == "", "沒有這一頁"),
-            (one.missing, "找不到這一筆，可能已經被刪除"),
-            (type == "user" && one.sent.Contains("name") && one.name.Length is < 1 or > 100, "姓名要 1–100 個字"),
-            (type != "user" && one.sent.Contains("name") && one.name.Length is < 1 or > 100, "名稱要 1–100 個字"),
-            (type == "user" && one.sent.Contains("english_name") && (one.english_name.Length > 100 || !EnglishName().IsMatch(one.english_name)), "英文全名要用一個點分成名和姓，只用英文字母（例：Xiaoming.Wang）"),
-            (type == "user" && one.sent.Contains("forward_to") && (one.forward_to.Length > 255 || !Mailbox().IsMatch(one.forward_to)), "本人信箱的格式不對"),
-            (type == "user" && one.sent.Contains("parents") && (one.parents.Count == 0 || one.parents.Any(no => known.GetValueOrDefault(no)?.type != wanted)), "至少要有一個角色"),
-            (type == "role" && one.sent.Contains("parents") && (one.parents.Count == 0 || one.parents.Any(no => known.GetValueOrDefault(no)?.type != wanted)), "要選所屬部門"),
-            (type == "organization" && one.sent.Contains("parents") && one.parents.Any(no => known.GetValueOrDefault(no)?.type != wanted), "找不到上層部門"),
-            (type == "organization" && one.sent.Contains("parents") && one.no != "" && one.parents.Any(no => (known.GetValueOrDefault(no)?.path ?? "").Split('/').Contains(one.no)), $"「{one.name}」不能放在自己或自己底下的部門"),
-            (type == "organization" && one.sent.Contains("managers") && one.managers.Any(no => known.GetValueOrDefault(no)?.type != "user"), "找不到負責人"),
-            (type != "user" && one.sent.Contains("description") && one.description.Length > 500, "說明最多 500 個字"),
-        }).Where(one => one.When).Select(one => one.Text).Distinct().ToList();
-
-        // 有原因就不寫，只回原因
-        var blocked = reasons.Count > 0;
-        var answers = new Dictionary<bool, Func<Answer>>
-        {
-            [true] = () => Answer.Error(string.Join("；", reasons)),
-            [false] = () =>
-            {
-                // 寫：人員才有英文全名、本人信箱；角色、部門才有說明；公司信箱重複由資料庫擋
-                var rows = drafts.Select(one => new principal
-                {
-                    id = one.id,
-                    type = type,
-                    name = one.name,
-                    english_name = type == "user" && one.english_name != "" ? one.english_name : null,
-                    forward_to = type == "user" && one.forward_to != "" ? one.forward_to : null,
-                    description = type == "user" || one.description == "" ? null : one.description,
-                    parent_nos = one.parents,
-                    manager_nos = one.managers,
-                    asset_codes = one.assets,
-                    domain = one.domain,
-                }).ToList();
-
-                try
-                {
-                    store.InsertPrincipalList(rows);
-                }
-                catch (DbUpdateException error) when (error.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "principal_email" })
-                {
-                    return Answer.Error("這個公司信箱已經有人用了");
-                }
-
-                // 回：寫好的第一筆是哪一筆，畫面要停在它上面
-                var done = Answer.Success(rows.Count == 1 ? $"已儲存 {rows[0].name}" : $"已修改 {rows.Count} 筆");
-                done.id = rows[0].id;
-                return done;
+                terms = [new PageQuery.Term { field = nameof(vw_principal.type), value = type }, new PageQuery.Term { field = nameof(vw_principal.state), how = "not", value = "deleted" }],
+                take = Most,
             },
-        };
+            row => new vw_principal { id = row.id, type = row.type, employee_no = row.employee_no, name = row.name, org_no = row.org_no, org_name = row.org_name, level = row.level, path = row.path }).rows)];
 
-        return answers[blocked]();
+    /// <summary>可以選的功能：角色表單要列的每一個目錄、畫面和按鈕，照功能選單的順序</summary>
+    public List<vw_asset_registry> Assets() =>
+        [.. grants.QueryGrantItems().Where(row => row.type == "asset" && (row.in_menu == true || row.asset_type == "component"))
+            .Select(row => new vw_asset_registry { asset_type = row.asset_type, code = row.code, title = row.title, parent_code = row.parent_code, depth = row.depth })];
+
+    /// <summary>組織一頁：管理員看人員、角色或部門，照查詢區的條件和表頭的排序</summary>
+    public PageQuery.Found<vw_principal> List(PageData.Find find) =>
+        store.QueryPrincipalItems(PageData.Search(find, Shown,
+            new PageQuery.Term { field = nameof(vw_principal.type), value = Types[find.kind] },
+            new PageQuery.Term { field = nameof(vw_principal.state), how = "not", value = "deleted" }), Shown);
+
+    /// <summary>組織紀錄：管理員看這一頁的紀錄，可以只看某一筆、照操作人員或名稱查</summary>
+    public PageQuery.Found<vw_event_log> Log(string kind, vw_event_log find, int skip, int take) =>
+        changes.QueryChangeItems(PageData.LogSearch(Types[kind], find, skip, take));
+
+    /// <summary>儲存：管理員新增、修改一筆或一次改很多筆，有一筆不行就全部不存並說原因；was 是他打開時看到的，清單只動他改過的那幾筆</summary>
+    public PageData.Answer Save(string kind, IReadOnlyList<vw_principal> entries, IReadOnlyList<vw_principal> was)
+    {
+        var rows = entries.Select(sent =>
+        {
+            var held = store.QueryPrincipalItem(Types[kind], sent.id.GetValueOrDefault());
+            var row = PageData.Row<principal>(held?.row_text);
+            row.id = sent.id.GetValueOrDefault();
+            row.type = Types[kind];
+            row.name = sent.name ?? held?.name;
+            row.english_name = sent.english_name ?? held?.english_name;
+            row.forward_to = sent.forward_to ?? held?.forward_to;
+            row.description = sent.description ?? held?.description;
+            row.parent_nos = Parents(row.type, sent, held);
+            row.manager_nos = sent.manager_nos ?? held?.manager_nos ?? [];
+            row.asset_codes = sent.asset_codes ?? held?.asset_codes ?? [];
+
+            var seen = was.FirstOrDefault(one => one.id == sent.id);
+            row.seen = held == null ? null : JsonSerializer.Serialize(new
+            {
+                asset_codes = (sent.asset_codes == null ? null : seen?.asset_codes) ?? held.asset_codes ?? [],
+                manager_nos = (sent.manager_nos == null ? null : seen?.manager_nos) ?? held.manager_nos ?? [],
+                parent_nos = Parents(row.type, new vw_principal { role_no = sent.role_no == null ? null : seen?.role_no, other_role_nos = sent.other_role_nos == null ? null : seen?.other_role_nos, org_no = sent.org_no == null ? null : seen?.org_no }, held),
+            });
+
+            return row;
+        }).ToList();
+        store.InsertPrincipalList(rows);
+
+        return PageData.Answer.Success(rows.Count > 1 ? $"已修改 {rows.Count} 筆" : $"已儲存 {rows[0].name}", rows[0].id.ToString());
     }
 
-    /// <summary>對一筆做一件事：辦好（ready）、發設定連結（join）、更換密碼（password）、停用（suspend）、刪除（delete）、復原剛才的刪除（restore）</summary>
-    /// <param name="input">哪一頁、哪一筆、做什麼；停用和刪除人員要帶打出來的名稱</param>
-    public Answer Act(ActInput input)
+    /// <summary>歸屬：人員是主要角色和兼任的角色，角色、部門是上面那個部門；沒送的那一格照現在的</summary>
+    private static List<string> Parents(string type, vw_principal sent, vw_principal? held) =>
+        type == "user"
+            ? [string.Concat(sent.role_no ?? held?.role_no), .. sent.other_role_nos ?? held?.other_role_nos ?? []]
+            : [string.Concat(sent.org_no ?? held?.org_no)];
+
+    /// <summary>儲存並辦好：管理員新增一位人員，一次辦好，拿到設定連結交給本人；有一步不行就都不做</summary>
+    public PageData.Answer SaveReady(string kind, IReadOnlyList<vw_principal> entries)
     {
-        var type = Types.GetValueOrDefault(input.kind, "");
+        using var whole = PageData.Whole();
+        var answer = Ready(kind, PageData.Number(Save(kind, entries, []).id));
+        whole.Complete();
 
-        // 查：那一筆現在的樣子；刪除部門要多知道底下還有幾個沒刪除的子部門，復原要找出剛才刪除的那一列
-        var held = new[] { store.QueryPrincipalItem(input.id) }.OfType<vw_principal>().Where(one => one.type == type).ToList();
-        var one = held.FirstOrDefault() ?? new vw_principal();
-        var no = one.employee_no ?? "";
-        var children = input.action == "delete" && type == "organization"
-            ? store.QueryPrincipalItems(new OrgStore.Search { terms = [Is("type", "organization"), Is("org_no", no), Not("state", "deleted")], take = 1 }).total
-            : 0;
-        var removed = input.action == "restore"
-            ? store.QueryPrincipalItems(new OrgStore.Search { terms = [Is("type", "delete"), Is("target_no", no)], sort = "id", desc = true, take = 1 }).rows
-            : [];
-        var typed = (input.name ?? "").Trim() == (one.name ?? "");
-        var below = (one.role_count ?? 0) + children;
-
-        // 收齊做不成的原因
-        var reasons = new (bool When, string Text)[]
-        {
-            (held.Count == 0, "找不到這一筆，可能已經被刪除"),
-            (held.Count > 0 && input.action != "restore" && one.state == "deleted", "這一筆已經刪除了"),
-            (held.Count > 0 && !new[] { "ready", "join", "password", "suspend", "delete", "restore" }.Contains(input.action), "沒有這個動作"),
-            (input.action == "ready" && (type != "user" || one.state != "created"), "只有狀態是「建立」的人員可以辦好"),
-            (input.action == "join" && (type != "user" || one.state != "ready"), "只有狀態是「辦好」的人員可以發設定連結"),
-            (input.action == "password" && (type != "user" || one.state != "ready"), "只有狀態是「辦好」的人員可以更換密碼"),
-            (input.action == "suspend" && one.state == "suspended", "這一筆已經停用了"),
-            (input.action == "suspend" && held.Count > 0 && !typed, "名稱打得不一樣"),
-            (input.action == "delete" && type == "user" && held.Count > 0 && !typed, "名稱打得不一樣"),
-            (input.action == "delete" && type == "role" && (one.user_count ?? 0) > 0, $"還有 {one.user_count} 位人員是這個角色，先替他們換角色"),
-            (input.action == "delete" && type == "organization" && below > 0, $"這個部門底下還有 {below} 個角色或子部門，先搬走或刪除"),
-            (input.action == "restore" && (type == "user" || removed.Count == 0), "這一筆沒有被刪除"),
-            (input.action == "restore" && removed.Any(row => row.created_at < DateTime.UtcNow - Grace), "超過 10 秒，不能復原了"),
-        }.Where(each => each.When).Select(each => each.Text).ToList();
-
-        // 做：辦好、發設定連結、更換密碼、停用、刪除各寫一列事件；復原是把刪除那一列拿掉。
-        // 設定連結、信（歡迎信、新的設定連結、登入密碼已換新、停用和刪除的通知）都由資料庫在寫入時自己發、自己排；發了設定連結的，讀回這條連結交給畫面
-        var acts = new Dictionary<string, Func<Answer>>
-        {
-            ["ready"] = () => { store.InsertPrincipalList([Event("ready", no)]); return Linked(Answer.Success($"已辦好 {one.name}"), input.id, one.name); },
-            ["join"] = () => { store.InsertPrincipalList([Event("join", no)]); return Linked(Answer.Success($"已發 {one.name} 的設定連結"), input.id, one.name); },
-            ["password"] = () => { store.InsertPrincipalList([Event("password", no, RenewedBy)]); return Linked(Answer.Success($"已更換 {one.name} 的密碼"), input.id, one.name); },
-            ["suspend"] = () => { store.InsertPrincipalList([Event("suspend", no)]); return Answer.Success($"已停用 {one.name}"); },
-            ["delete"] = () => { store.InsertPrincipalList([Event("delete", no)]); return Answer.Success($"已刪除 {one.name}"); },
-            ["restore"] = () => { store.DeletePrincipalList([.. removed.Select(row => row.id ?? 0)]); return Answer.Success($"已復原 {one.name}"); },
-        };
-
-        var answer = reasons.Count > 0 ? Answer.Error(string.Join("；", reasons)) : acts[input.action]();
-        answer.id = input.id;
         return answer;
     }
 
-    /// <summary>剛發的設定連結：讀回這個人現在能用的那一條，接成跟信裡一樣的連結（站台網址＋/setup），和到期時間一起交給畫面</summary>
-    /// <param name="answer">做成的那一行字</param>
-    /// <param name="id">那個人那一列的編號</param>
-    /// <param name="name">那個人的名稱</param>
-    private Answer Linked(Answer answer, int id, string? name)
+    /// <summary>辦好：管理員把建立好的人員辦好，拿到設定連結交給本人，本人也收到歡迎信</summary>
+    public PageData.Answer Ready(string kind, int id)
     {
-        var now = store.QueryPrincipalItem(id);
-        var site = string.Concat(brands.QueryBrand()?.site).TrimEnd('/');
-        new[] { now }.OfType<vw_principal>().Where(row => !string.IsNullOrEmpty(row.setup_code)).ToList().ForEach(row =>
-        {
-            answer.link = $"{site}/setup?code={row.setup_code}";
-            answer.label = $"{name} 的設定連結";
-            answer.until = row.setup_expires_at is { } until ? TimeZoneInfo.ConvertTime(new DateTimeOffset(until, TimeSpan.Zero), Taipei).ToString("yyyy-MM-dd HH:mm") : "";
-        });
+        var held = store.QueryPrincipalItem(Types[kind], id);
+        store.InsertPrincipalList([new principal { type = "ready", parent_nos = [string.Concat(held?.employee_no)] }]);
+
+        var now = store.QueryPrincipalItem(Types[kind], id)!;
+        var answer = PageData.Answer.Success($"已辦好 {now.name}", id.ToString());
+        answer.link = now.setup_link!;
+        answer.label = $"{now.name} 的設定連結";
+        answer.until = now.setup_until_text!;
         return answer;
     }
 
-    /// <summary>哪一頁的代號換成那一頁的動作名字：people 是 People</summary>
-    /// <param name="kind">people、roles、depts</param>
-    private static string PageName(string kind) =>
-        System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(kind);
-
-    /// <summary>一個「一樣」的條件</summary>
-    /// <param name="field">哪一欄</param>
-    /// <param name="value">要一樣的值</param>
-    private static OrgStore.Term Is(string field, string value) => new() { field = field, how = "is", value = value };
-
-    /// <summary>一個「不一樣」的條件（沒有值也算不一樣）</summary>
-    /// <param name="field">哪一欄</param>
-    /// <param name="value">不能是的值</param>
-    private static OrgStore.Term Not(string field, string value) => new() { field = field, how = "not", value = value };
-
-    /// <summary>信裡的時間用的時區</summary>
-    private static readonly TimeZoneInfo Taipei = TimeZoneInfo.FindSystemTimeZoneById("Asia/Taipei");
-
-    /// <summary>「登入密碼已換新」那封信裡寫的原因：系統管理員在人員面板按了「更換密碼」</summary>
-    private const string RenewedBy = """{"reason":"系統管理員替您更換了登入密碼。","reason_short":"系統管理員更換"}""";
-
-    /// <summary>一列事件：對哪一筆做了什麼</summary>
-    /// <param name="type">ready、password、suspend、delete</param>
-    /// <param name="no">那一筆的 AD</param>
-    /// <param name="description">更換密碼時，信裡要多帶的變數（JSON）；其他的不用</param>
-    private static principal Event(string type, string no, string? description = null) =>
-        new() { type = type, parent_nos = [no], manager_nos = [], asset_codes = [], description = description };
-
-    #region 模型
-
-    /// <summary>下拉選單要列的</summary>
-    public class Options
+    /// <summary>發設定連結：管理員替辦好的人員再發一條設定連結</summary>
+    public PageData.Answer Join(string kind, int id)
     {
-        /// <summary>部門，照上下層排</summary>
-        public List<Option> orgs { get; set; } = [];
+        var held = store.QueryPrincipalItem(Types[kind], id);
+        store.InsertPrincipalList([new principal { type = "join", parent_nos = [string.Concat(held?.employee_no)] }]);
 
-        /// <summary>角色</summary>
-        public List<Option> roles { get; set; } = [];
-
-        /// <summary>人員</summary>
-        public List<Option> people { get; set; } = [];
-
-        /// <summary>功能，照功能選單的順序</summary>
-        public List<Option> assets { get; set; } = [];
+        var now = store.QueryPrincipalItem(Types[kind], id)!;
+        var answer = PageData.Answer.Success($"已發 {now.name} 的設定連結", id.ToString());
+        answer.link = now.setup_link!;
+        answer.label = $"{now.name} 的設定連結";
+        answer.until = now.setup_until_text!;
+        return answer;
     }
 
-    /// <summary>下拉選單的一項</summary>
-    public class Option
+    /// <summary>更換密碼：管理員讓人員的舊密碼失效，拿到設定連結讓本人自己設新的</summary>
+    public PageData.Answer Password(string kind, int id)
     {
-        /// <summary>值：AD，或功能的代碼</summary>
-        public string value { get; set; } = string.Empty;
+        var held = store.QueryPrincipalItem(Types[kind], id);
+        store.InsertPrincipalList([new principal { type = "password", parent_nos = [string.Concat(held?.employee_no)] }]);
 
-        /// <summary>顯示的字</summary>
-        public string label { get; set; } = string.Empty;
-
-        /// <summary>後面的小字：所屬的部門</summary>
-        public string hint { get; set; } = string.Empty;
-
-        /// <summary>[角色] 所屬部門的 AD</summary>
-        public string org { get; set; } = string.Empty;
-
-        /// <summary>[部門] 從最上層一路到它的 AD</summary>
-        public string path { get; set; } = string.Empty;
-
-        /// <summary>[部門][功能] 在第幾層，最上層是 0</summary>
-        public int level { get; set; }
-
-        /// <summary>[功能] 是不是一個畫面</summary>
-        public bool page { get; set; }
-
-        /// <summary>[功能] 那個畫面的每一顆按鈕</summary>
-        public List<Option> parts { get; set; } = [];
+        var now = store.QueryPrincipalItem(Types[kind], id)!;
+        var answer = PageData.Answer.Success($"已更換 {now.name} 的密碼", id.ToString());
+        answer.link = now.setup_link!;
+        answer.label = $"{now.name} 的設定連結";
+        answer.until = now.setup_until_text!;
+        return answer;
     }
 
-    /// <summary>查一頁資料要的</summary>
-    public class Find
+    /// <summary>停用的種類：停用、刪除這類按鈕，一種一列，停用的在前</summary>
+    public List<vw_principal> Stops() =>
+        store.QueryPrincipalItems(new PageQuery.Search { terms = [new PageQuery.Term { field = nameof(vw_principal.type), value = "stop" }], take = Most },
+            row => new vw_principal { code = row.code, name = row.name, state = row.state, icon = row.icon, warn = row.warn }).rows;
+
+    /// <summary>停用、刪除：管理員照選的那一種停用一位人員、角色或部門</summary>
+    public PageData.Answer Stop(string kind, int id, string? stop, string? name)
     {
-        /// <summary>哪一頁：people、roles、depts</summary>
-        [StringLength(20)]
-        public string kind { get; set; } = string.Empty;
+        var way = Stops().FirstOrDefault(row => row.code == stop);
+        if (way == null)
+        {
+            return PageData.Answer.Gone();
+        }
 
-        /// <summary>從第幾筆開始（第一筆是 0）</summary>
-        public int start { get; set; }
+        var held = store.QueryPrincipalItem(Types[kind], id);
+        store.InsertPrincipalList([new principal { type = way.code!, parent_nos = [string.Concat(held?.employee_no)], name = name }]);
 
-        /// <summary>拿幾筆</summary>
-        public int length { get; set; } = 10;
-
-        /// <summary>照哪一欄排（vw_principal 的欄名）；空的照這一頁原本的順序</summary>
-        [StringLength(40)]
-        public string? sort { get; set; }
-
-        /// <summary>是不是由大到小</summary>
-        public bool desc { get; set; }
-
-        /// <summary>輸入框的條件：欄名和打的字（包含）</summary>
-        public Dictionary<string, string> has { get; set; } = [];
-
-        /// <summary>下拉選單的條件：欄名和選的值（一樣）</summary>
-        public Dictionary<string, string> @is { get; set; } = [];
-
-        /// <summary>剛存好的那一筆的編號：有值時回它所在的那一頁</summary>
-        public int? seek { get; set; }
+        return PageData.Answer.Success($"已{way.name} {held!.name}", id.ToString());
     }
 
-    /// <summary>一頁資料</summary>
-    public class Sheet
+    /// <summary>復原：管理員收回剛才的停用、刪除</summary>
+    public PageData.Answer Restore(string kind, int id)
     {
-        /// <summary>這一頁的每一筆</summary>
-        public List<vw_principal> rows { get; set; } = [];
+        var held = store.QueryPrincipalItem(Types[kind], id);
+        store.DeletePrincipalList([(held?.stopped_id).GetValueOrDefault()]);
 
-        /// <summary>對得上條件的一共幾筆</summary>
-        public int total { get; set; }
-
-        /// <summary>這一頁從第幾筆開始</summary>
-        public int start { get; set; }
-
-        /// <summary>要找的那一筆對不對得上現在的條件</summary>
-        public bool seen { get; set; } = true;
+        return PageData.Answer.Success($"已復原 {held!.name}", id.ToString());
     }
-
-    /// <summary>查紀錄要的</summary>
-    public class LogFind
-    {
-        /// <summary>哪一頁：people、roles、depts</summary>
-        [StringLength(20)]
-        public string kind { get; set; } = string.Empty;
-
-        /// <summary>只看這一筆的：它的 AD；空的是這一頁的每一筆</summary>
-        [StringLength(40)]
-        public string? no { get; set; }
-
-        /// <summary>操作的人（包含打的字）</summary>
-        [StringLength(100)]
-        public string? who { get; set; }
-
-        /// <summary>哪一筆（名稱包含打的字）</summary>
-        [StringLength(100)]
-        public string? name { get; set; }
-
-        /// <summary>從第幾筆開始</summary>
-        public int skip { get; set; }
-
-        /// <summary>拿幾筆</summary>
-        public int take { get; set; } = 20;
-    }
-
-    /// <summary>一頁紀錄</summary>
-    public class LogSheet
-    {
-        /// <summary>這一頁的每一行，新的在上面</summary>
-        public List<LogLine> rows { get; set; } = [];
-
-        /// <summary>對得上條件的一共幾筆</summary>
-        public int total { get; set; }
-    }
-
-    /// <summary>紀錄的一行</summary>
-    public class LogLine
-    {
-        /// <summary>時間</summary>
-        public string at { get; set; } = string.Empty;
-
-        /// <summary>誰做的</summary>
-        public string who { get; set; } = string.Empty;
-
-        /// <summary>做了什麼</summary>
-        public string act { get; set; } = string.Empty;
-
-        /// <summary>哪一筆</summary>
-        public string name { get; set; } = string.Empty;
-
-        /// <summary>改了哪些欄位：「名稱：舊值 → 新值」</summary>
-        public List<string> notes { get; set; } = [];
-    }
-
-    /// <summary>紀錄裡改的一個欄位（vw_principal 的 changes 裡的一項）</summary>
-    public class Change
-    {
-        /// <summary>欄位的名稱</summary>
-        public string name { get; set; } = string.Empty;
-
-        /// <summary>舊值</summary>
-        public string from { get; set; } = string.Empty;
-
-        /// <summary>新值</summary>
-        public string to { get; set; } = string.Empty;
-    }
-
-    /// <summary>儲存時畫面送上來的</summary>
-    public class SaveInput : IPressed
-    {
-        /// <summary>哪一頁：people、roles、depts</summary>
-        [StringLength(20)]
-        public string kind { get; set; } = string.Empty;
-
-        /// <summary>要寫的每一筆</summary>
-        public List<Entry> rows { get; set; } = [];
-
-        string IPressed.Page => PageName(kind);
-
-        IEnumerable<string> IPressed.Keys => rows.Select(one => new[] { "edit", "add" }[Convert.ToInt32(one.id == 0)]);
-    }
-
-    /// <summary>要寫的一筆：沒送上來（空）的欄位維持原值</summary>
-    public class Entry
-    {
-        /// <summary>編號；0 是新增</summary>
-        public int id { get; set; }
-
-        /// <summary>姓名，或角色、部門的名稱</summary>
-        [StringLength(100)]
-        public string? name { get; set; }
-
-        /// <summary>[人員] 英文全名</summary>
-        [StringLength(100)]
-        public string? english_name { get; set; }
-
-        /// <summary>[人員] 本人信箱</summary>
-        [StringLength(255)]
-        public string? forward_to { get; set; }
-
-        /// <summary>[角色] 說明</summary>
-        [StringLength(500)]
-        public string? description { get; set; }
-
-        /// <summary>[人員] 主要角色的 AD</summary>
-        [StringLength(40)]
-        public string? role_no { get; set; }
-
-        /// <summary>[人員] 兼任的角色的 AD</summary>
-        public List<string>? other_role_nos { get; set; }
-
-        /// <summary>[角色] 所屬部門、[部門] 上層部門的 AD；空字串是沒有上層</summary>
-        [StringLength(40)]
-        public string? org_no { get; set; }
-
-        /// <summary>[部門] 負責人的 AD</summary>
-        public List<string>? manager_nos { get; set; }
-
-        /// <summary>[角色] 能用的功能的代碼；不能按的按鈕是「-」加按鈕的代碼</summary>
-        public List<string>? asset_codes { get; set; }
-    }
-
-    /// <summary>一筆要寫的樣子（送上來的蓋過現在的之後）</summary>
-    private sealed class Draft
-    {
-        /// <summary>編號；0 是新增</summary>
-        public int id { get; set; }
-
-        /// <summary>有編號卻找不到</summary>
-        public bool missing { get; set; }
-
-        /// <summary>它的 AD；新增的還沒有</summary>
-        public string no { get; set; } = string.Empty;
-
-        /// <summary>名稱</summary>
-        public string name { get; set; } = string.Empty;
-
-        /// <summary>英文全名</summary>
-        public string english_name { get; set; } = string.Empty;
-
-        /// <summary>本人信箱</summary>
-        public string forward_to { get; set; } = string.Empty;
-
-        /// <summary>說明</summary>
-        public string description { get; set; } = string.Empty;
-
-        /// <summary>屬於誰</summary>
-        public List<string> parents { get; set; } = [];
-
-        /// <summary>負責人</summary>
-        public List<string> managers { get; set; } = [];
-
-        /// <summary>給它的功能</summary>
-        public List<string> assets { get; set; } = [];
-
-        /// <summary>網域</summary>
-        public string? domain { get; set; }
-
-        /// <summary>要檢查的欄位：name、english_name、forward_to、description、parents、managers</summary>
-        public HashSet<string> sent { get; set; } = [];
-    }
-
-    /// <summary>對一筆做一件事時畫面送上來的</summary>
-    public class ActInput : IPressed
-    {
-        /// <summary>哪一頁：people、roles、depts</summary>
-        [StringLength(20)]
-        public string kind { get; set; } = string.Empty;
-
-        /// <summary>哪一筆的編號</summary>
-        public int id { get; set; }
-
-        /// <summary>做什麼：ready、join、password、suspend、delete、restore</summary>
-        [StringLength(20)]
-        public string action { get; set; } = string.Empty;
-
-        /// <summary>打出來的名稱：停用、刪除人員時要和那一筆的名稱一樣</summary>
-        [StringLength(100)]
-        public string? name { get; set; }
-
-        string IPressed.Page => PageName(kind);
-
-        IEnumerable<string> IPressed.Keys => [action];
-    }
-
-    /// <summary>寫入的結果：畫面要顯示的那一行字</summary>
-    public class Answer
-    {
-        /// <summary>success、error、warning、info</summary>
-        public string kind { get; set; } = "info";
-
-        /// <summary>要顯示的字</summary>
-        public string message { get; set; } = string.Empty;
-
-        /// <summary>寫的是哪一筆的編號</summary>
-        public int id { get; set; }
-
-        /// <summary>剛發的設定連結；沒發的是空的</summary>
-        public string? link { get; set; }
-
-        /// <summary>設定連結那一列的標題：「<姓名> 的設定連結」</summary>
-        public string? label { get; set; }
-
-        /// <summary>設定連結的到期時間，台北時間，2026-12-14 14:30 的格式</summary>
-        public string? until { get; set; }
-
-        /// <summary>成功</summary>
-        /// <param name="message">要顯示的字</param>
-        public static Answer Success(string message) => new() { kind = "success", message = message };
-
-        /// <summary>失敗</summary>
-        /// <param name="message">原因</param>
-        public static Answer Error(string message) => new() { kind = "error", message = message };
-    }
-
-    #endregion
 }

@@ -1,0 +1,45 @@
+@* 規則存之前：管理員看預計封鎖對象，和過去 24 小時符合紀錄，登入過的人特別標出來 *@
+@model List<Kunigo.Areas.Saas.Logic.SettingsLogic.Seen>?
+@{
+    var events = (Model ?? []).Where(row => row.kind == "event").ToList();
+    var sources = (Model ?? []).Where(row => row.kind == "source").ToList();
+}
+<section class="card mb-3" aria-label="預計封鎖對象">
+    <div class="card-header d-flex flex-wrap align-items-center gap-3 sp-head">
+        <h2 class="fs-body fw-semibold m-0 text-nowrap">預計封鎖對象</h2>
+        <span class="sp-cap">依過去 24 小時的紀錄計算@(sources.Count > 0 ? $"，共 {sources[0].total} 個" : null)</span>
+    </div>
+    <ul class="list-unstyled m-0 cp-rows">
+        @foreach (var one in sources)
+        {
+            <li class="cp-row px-3 py-2 d-flex flex-wrap column-gap-3">
+                <span class="font-monospace text-break">@one.value_text</span>
+                @if (one.people_text != null)
+                {
+                    <span class="d-flex gap-1 sp-warn"><i data-lucide="triangle-alert" class="sp-icon mt-1" aria-hidden="true"></i><span class="text-break">登入過的人：@one.people_text</span></span>
+                }
+            </li>
+        }
+    </ul>
+    <div class="card-body sp-cap" hidden="@(sources.Count > 0)">@(Model == null ? "條件完整後顯示" : events.Count == 0 ? "過去 24 小時沒有符合的紀錄" : "沒有預計封鎖對象")</div>
+</section>
+<section class="card mb-3" aria-label="過去 24 小時符合紀錄">
+    <div class="card-header d-flex flex-wrap align-items-center gap-3 sp-head">
+        <h2 class="fs-body fw-semibold m-0 text-nowrap">過去 24 小時符合紀錄</h2>
+        <span class="sp-cap">@(events.Count > 0 ? (events[0].total > events.Count ? $"最新 {events.Count} 筆，共 {events[0].total} 筆" : $"共 {events[0].total} 筆") : null)</span>
+    </div>
+    <ul class="list-unstyled m-0 cp-rows">
+        @foreach (var one in events)
+        {
+            <li class="cp-row px-3 py-2">
+                <div class="row g-1 gx-3">
+                    <span class="col-6 col-md-auto font-monospace text-nowrap">@one.at_text</span>
+                    <span class="col-6 col-md-3 font-monospace text-break">@(one.ip_text ?? "—")</span>
+                    <span class="col-6 col-md-2 text-break">@(one.who_text ?? "—")</span>
+                    <span class="col-6 col-md text-break">@(one.api_text ?? "—")</span>
+                </div>
+            </li>
+        }
+    </ul>
+    <div class="card-body sp-cap" hidden="@(events.Count > 0)">@(Model == null ? "條件完整後顯示時間、IP、帳號、站台功能" : "過去 24 小時沒有符合的紀錄")</div>
+</section>

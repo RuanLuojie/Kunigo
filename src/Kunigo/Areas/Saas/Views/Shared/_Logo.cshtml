@@ -1,0 +1,8 @@
+@* 標誌：左上角和登入相關的頁用同一個，看不清楚時後面墊一塊底；model 是大小和位置的 class *@
+@model string
+@inject Kunigo.Areas.Saas.Service.SiteStyleService style
+@{
+    Layout = null;
+    var site = style.LoadStyle();
+}
+<img class="flex-shrink-0 @Model @(site.logo_plate == null ? null : "logo-plate")" src="@site.logo_url" style="background-color: @(site.logo_plate ?? "transparent")" alt="" />

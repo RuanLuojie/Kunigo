@@ -1,2 +1,2 @@
-/* 底部狀態列（_Status）：做完一件事回的那一句 */
+/* 狀態列樣式：底部做完一件事回的那一句 */
 .status-bar { background-color: var(--bg-overlay); }

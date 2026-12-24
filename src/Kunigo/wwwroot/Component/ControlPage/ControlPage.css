@@ -1,63 +1,38 @@
-/* 控制台的樣式：動手調整設定的頁（外框、每一塊的部分視圖）共用。顏色、字、圓角、高度都用站台那一套（Layout.css 的變數）；
-   白框、說明小字、開關、只顯示的值用公版的類別（StandardPage.css）；排列和換寬度的排法都用 Bootstrap 的類別，這裡不寫 @media。
-   這裡只留 Bootstrap 沒有的：一列一條細線、清單的編號、照現在的狀態決定哪一段字、哪一組欄位出現。 */
-
-/* 「紀錄」那一塊：一定排在「功能」下面，不往左邊擠到工作區底下 */
-.cp-below { clear: right; }
-/* 狀態的燈：運作中是實心綠點，沒在運作是空心灰圈；旁邊都有字 */
+/* 控制台樣式：調整設定的頁共用的卡片、列、清單編號和照狀態出現的欄位 */
+.cp-logo { flex: none; width: 1.5rem; height: 1.5rem; object-fit: contain; }
+.cp-card:not([data-changed]) .cp-unsaved { display: none; }
 .cp-dot { flex: none; width: .5rem; height: .5rem; border-radius: 50%; border: 1.5px solid var(--fg-subtle); }
 .cp-dot.cp-on { border-color: var(--ok); background: var(--ok); }
 
-/* 右邊「功能」裡的一列：整列都按得到；工作區開著的那一列（active）是淺底、左邊一條強調色的線 */
 .cp-part { display: block; min-height: var(--touch); padding: .5rem 1rem; color: var(--fg); background: transparent;
   border: 0; border-top: var(--line) solid var(--line-color); transition: background-color var(--feedback); }
 .cp-part:hover { background: var(--bg-overlay); }
-.cp-part.active { background: var(--accent-bg); box-shadow: inset 3px 0 0 var(--accent); }
-.cp-part:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-/* 「尚未儲存」：那一列的表單改了還沒存（data-changed）才出現 */
-.cp-part:not([data-changed]) .cp-unsaved { display: none; }
+.cp-part.active { background: var(--accent-bg); color: var(--accent-text); }
+.cp-part:focus-visible { outline: 2px solid var(--accent-text); outline-offset: -2px; }
 
-/* 一列一項：列和列之間一條細線；一組裡的第一列上面是組名那一列自己的線 */
 .cp-rows .cp-row, .cp-item + .cp-item, .cp-sub, .cp-line { border-top: var(--line) solid var(--line-color); }
 .cp-rows > .cp-row:first-child { border-top: 0; }
 .cp-row label { cursor: pointer; }
-/* 開關：整格都按得到，高度夠手指按 */
 .cp-row .sp-switch { min-height: var(--touch); }
-/* 開關那一列的說明：開著、關著各寫一句，只出現對得上的那一句 */
 .cp-row:has(.form-check-input:checked) [data-when="off"],
 .cp-row:not(:has(.form-check-input:checked)) [data-when="on"] { display: none; }
 
-/* 清單的一列：整列按了展開或收起，瀏覽器自己的三角形不要；第幾個由樣式表數，移動、新增、移除之後自己重排 */
 .cp-list { counter-reset: cp-no; }
 .cp-item summary { display: block; cursor: pointer; }
 .cp-item summary::-webkit-details-marker { display: none; }
-.cp-item summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.cp-item summary:focus-visible { outline: 2px solid var(--accent-text); outline-offset: -2px; }
 .cp-no { flex: 0 0 1rem; text-align: right; font-variant-numeric: tabular-nums; }
 .cp-no::before { counter-increment: cp-no; content: counter(cp-no); }
-/* 底下那行小字對齊名稱 */
 .cp-under { padding-left: 1.5rem; }
-/* 還沒有值的地方寫 data-blank 上的字 */
-.cp-title:empty::before, .cp-fixed:empty::before { content: attr(data-blank); }
-/* 展開著寫「收起」，收著寫「修改」 */
+.cp-title:empty::before { content: attr(data-blank); }
 .cp-item details[open] > summary .cp-shut, .cp-item details:not([open]) > summary .cp-open { display: none; }
-/* 只出現選到的種類的那幾段：種類的下拉選單（cp-kind）選到哪個，另一種的字和欄位就不出現 */
 .cp-item:has(.cp-kind input[type="hidden"][value="resend"]) [data-kind="smtp"],
 .cp-item:has(.cp-kind input[type="hidden"][value="smtp"]) [data-kind="resend"] { display: none; }
-/* 清單那一列上寫的啟用著嗎：跟著這一個的開關（cp-live） */
 .cp-item:has(.cp-live:checked) [data-item-when="off"],
 .cp-item:not(:has(.cp-live:checked)) [data-item-when="on"] { display: none; }
-/* 清單裡一個都沒有時才出現的那一句 */
 .cp-list:has(> .cp-item) + .cp-blank { display: none; }
-/* 清單裡展開的那一個：它的設定往右縮、左邊一條直線 */
 .cp-sub { margin-left: 1.5rem; border-left: var(--line) solid var(--line-strong); }
 
-/* 列成表的說明（例：權杖要勾選的權限） */
-.cp-table { border-collapse: collapse; font-size: var(--text-desc); color: var(--fg-muted); }
-.cp-table td { padding: .125rem 1rem .125rem 0; vertical-align: top; }
-/* 只顯示的值：字跟輸入框裡的字對齊同一條線 */
-.cp-fixed { padding-left: .75rem; }
-/* 跟外面讀選項的那一塊（cp-reads）：正在讀（aria-busy）時寫正在讀的那一句，讀完寫讀回來的那一句；讀不到的原因用警示色 */
-.cp-reads[aria-busy="true"] .cp-idle, .cp-reads:not([aria-busy="true"]) .cp-busy { display: none; }
-.cp-idle[data-kind="error"] { color: var(--danger); }
-/* 最上面那一列：跟公版面板最上面那一列一樣高，固定不捲 */
+.cp-lines { white-space: pre-line; }
+
 .cp-bar { flex: none; min-height: 3.5rem; }

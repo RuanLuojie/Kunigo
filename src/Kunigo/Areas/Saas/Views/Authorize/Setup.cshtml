@@ -1,60 +1,45 @@
-@model Kunigo.Areas.Saas.Logic.AuthorizeLogic.SetupPage
+@* 設定密碼頁：讓拿到設定連結的人員設自己的密碼 *@
+@model Models.Shared.vw_access_key?
 @{
     Layout = "_Wall";
-    ViewData["Title"] = "設定密碼 - Kunigo";
-    ViewData["Shake"] = new[] { Model.faults }.Where(one => one.Count > 0).Select(_ => string.Empty).FirstOrDefault();
+    ViewData["Step"] = "join";
+    ViewData["Title"] = "設定密碼";
 
-    // 一格一列：欄位名稱、標籤、圖示、平常寫的說明
-    var fields = new[]
-    {
-        (key: "password", label: "密碼", icon: "lock", note: "至少 6 碼，會先查有沒有出現在外洩資料裡"),
-        (key: "again", label: "再輸入一次", icon: "lock", note: "跟上一格一樣"),
-    };
+    var gone = Model?.active != true;
+    string? password = null, again = null;
+
+    ViewData["Shake"] = gone || ViewData.ModelState.IsValid ? null : string.Empty;
 }
 
 <div data-screen="Setup">
     <div class="d-flex align-items-center gap-2 mb-4">
-        <img class="logo-pair flex-shrink-0 align-self-start" src="~/logo.svg" alt="" />
+        @await Html.PartialAsync("_Logo", "logo-pair align-self-start")
         <div class="overflow-hidden">
             <h1 class="fs-display mb-0">設定密碼</h1>
             <p class="text-body-secondary mb-0">設好密碼，這台裝置同時加入</p>
         </div>
     </div>
 
-    <p class="d-flex align-items-center gap-2 mb-0" data-role="fault" data-error="true" role="status" hidden="@(!Model.gone)">
+    <p class="d-flex align-items-center gap-2 mb-0" data-role="fault" data-error="true" role="status" hidden="@(!gone)">
         <span class="rounded-circle bg-danger text-white flex-shrink-0" data-role="dot"><i data-lucide="triangle-alert"></i></span>
         <span class="flex-fill">這條連結不能用了：已經用過、過期或重發了，請找管理員重發一條</span>
     </p>
 
-    <div class="d-grid column-gap-3 row-gap-3 align-items-start" data-grid="label" hidden="@Model.gone">
+    <div class="d-grid column-gap-3 row-gap-3 align-items-start" data-grid="label" hidden="@gone">
         <form id="FormSetup" method="post" asp-action="Setup" novalidate>
-            <input type="hidden" name="code" value="@Model.code" />
+            <input type="hidden" name="code" value="@Model?.code" />
 
             <label class="col-form-label py-0 h-control-lg d-flex align-items-center text-nowrap" for="su-email">公司信箱</label>
             <div>
                 <div class="input-group">
                     <span class="input-group-text"><i data-lucide="mail"></i></span>
-                    <input id="su-email" class="form-control" type="email" autocomplete="username" value="@Model.email" readonly />
+                    <input id="su-email" class="form-control" type="email" autocomplete="username" value="@(gone ? null : Model!.email)" readonly />
                 </div>
                 <p class="small mt-1 mb-0 text-body-secondary">之後用它登入</p>
             </div>
 
-            @foreach (var one in fields)
-            {
-                var fault = Model.faults.GetValueOrDefault(one.key);
-                <label class="col-form-label py-0 h-control-lg d-flex align-items-center text-nowrap" for="su-@one.key">@one.label</label>
-                <div>
-                    <div class="input-group">
-                        <span class="input-group-text"><i data-lucide="@one.icon"></i></span>
-                        <input id="su-@one.key" name="@one.key" class="form-control" type="password" autocomplete="new-password" maxlength="200"
-                               aria-invalid="@((fault != null).ToString().ToLowerInvariant())" aria-describedby="su-@(one.key)-note" required />
-                    </div>
-                    <p id="su-@(one.key)-note" class="d-flex align-items-center gap-2 small mt-1 mb-0" data-role="fault" data-error="@((fault != null).ToString().ToLowerInvariant())">
-                        <span class="rounded-circle bg-danger text-white flex-shrink-0" data-role="dot"><i data-lucide="triangle-alert"></i></span>
-                        <span class="flex-fill">@(fault ?? one.note)</span>
-                    </p>
-                </div>
-            }
+            @Html.EditorFor(_ => password, "Field", new { label = "密碼", icon = "lock", type = "password", auto = "new-password", max = 200, note = "至少 6 碼，很多人在用的不行" })
+            @Html.EditorFor(_ => again, "Field", new { label = "再輸入一次", icon = "lock", type = "password", auto = "new-password", max = 200, note = "跟上一格一樣" })
 
             <button type="submit" class="btn btn-primary w-100">
                 <i data-lucide="log-in"></i>

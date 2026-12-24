@@ -1,31 +1,8 @@
-/* ==========================================================================
-   Login.css — 登入頁（實機牆）
-
-   骨架與元件全用 Bootstrap 的 class 寫在標記上；這一份只留 Bootstrap 沒有的：
-   1. 實機牆  牆上中間淡淡亮一點的那一層
-   2. 登入卡  進場、錯誤時晃動
-   3. 標籤格線 標籤一欄、其餘對齊欄位起點
-   4. 說明行  欄位下面那一行一直在：平常是淡字說明，沒通過時換成紅底的原因
-   5. 圖示框  錯誤的紅圓點、已核准的圓圈、等核准的數字
-
-   色值、時間取自 Layout.css 的 :root。
-   ========================================================================== */
-
-
-/* ── 1. 實機牆 ────────────────────────────────────────────────────────────── */
-
-#loginVeil {
-    background: radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--bg-base) 55%, transparent), color-mix(in srgb, var(--bg-base) 20%, transparent) 60%);
-}
-
-
-/* ── 2. 登入卡 ────────────────────────────────────────────────────────────── */
-
+/* 登入頁樣式：登入卡、標籤格線、說明行、圖示框 */
 #loginCard {
     animation: card-in var(--enter) ease-out;
 }
 
-/* 錯誤時晃一下吸引注意：500ms、帶回彈 */
 #loginCard[data-shake] {
     animation: card-shake 500ms ease-out;
 }
@@ -52,10 +29,6 @@
     }
 }
 
-
-/* ── 3. 標籤格線 ──────────────────────────────────────────────────────────── */
-
-/* 標籤欄 ＝ 最長的標籤，欄距一個間距（column-gap-3）；表單本身不佔格，裡面的欄位直接排進這張格線 */
 [data-grid="label"] {
     grid-template-columns: max-content minmax(0, 1fr);
 }
@@ -64,14 +37,10 @@
     display: contents;
 }
 
-/* 標籤與欄位同高（h-control-lg），欄位下多一行提示時標籤仍對齊欄位；標籤以外的說明行、按鈕、「或」都放第二欄，對齊欄位起點 */
 [data-grid="label"] > :not(form, label),
 [data-grid="label"] > form > :not(label) {
     grid-column: 2;
 }
-
-
-/* ── 4. 說明行 ────────────────────────────────────────────────────────────── */
 
 [data-role="fault"][data-error="false"] {
     color: var(--bs-secondary-color);
@@ -82,7 +51,7 @@
 }
 
 [data-role="fault"][data-error="true"] {
-    padding: .5rem; /* 與 Bootstrap 的 p-2 同 */
+    padding: .5rem;
     border-radius: var(--bs-border-radius);
     background-color: var(--bs-danger-bg-subtle);
     color: var(--bs-danger-text-emphasis);
@@ -92,10 +61,6 @@
     border-color: var(--bs-form-invalid-border-color);
 }
 
-
-/* ── 5. 圖示框 ────────────────────────────────────────────────────────────── */
-
-/* 錯誤的紅圓點：與描述字同一行高，圖示收在圓裡 */
 [data-role="fault"] [data-role="dot"] {
     display: inline-flex;
     align-items: center;
@@ -110,7 +75,6 @@
     stroke-width: 2.5;
 }
 
-/* 等核准的數字：字距拉開，好在另一台裝置對照 */
 #deviceNumber {
     letter-spacing: .2em;
     text-indent: .2em;

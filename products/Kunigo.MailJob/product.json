@@ -1,1 +1,1 @@
-{ "source": "src/Kunigo.MailJob", "deploy": ["Server"] }
+{ "deploy": { "Server": "src/Kunigo.MailJob" } }

@@ -1,34 +1,10 @@
 'use strict';
 
-// Messenger.js｜通訊：跟同事傳訊息，跟自己的對話當備忘錄用
-//
-// 畫面都是站台畫的：頁面只有外框和空的容器，清單、一個對話、文件、釘選、對話框裡的每一列各是一支部分視圖，打開後和之後換內容都跟站台要同一支。這裡只做十一件事：
-//   1. 跟站台要每一塊的內容放進去；要不到時原本的留著，打字框上面那一行寫連不上
-//   2. 清單：邊打邊找、「工具」選單換顯示的種類、點一個對話打開；新訊息的對話框勾同事，勾一個開跟他的對話，勾兩個以上建群組
-//   3. 打字框：Enter 送出、Shift+Enter 換行（觸控的 Enter 是換行）；表情放進游標的位置；附上、貼上、拖進來的檔案先排在字的上面（合計最多 20MB），送出時一個檔一則；送出中轉圈
-//   4. 一則訊息的動作：回覆、轉發（對話框選對話）、釘選、複製文字、修改、刪除（10 秒內可以復原）；點一則，右上角那一排出現
-//   5. 打字框上面那一行：正在回覆、正在修改（右邊取消），或剛做了什麼（刪除時右邊復原）
-//   6. 工具欄：鑰匙、文件、釘選，按哪一個底下換成它；收起、展開回到上一次看的工具
-//   7. 鑰匙：保險箱在這台瀏覽器用鑰匙解開（PBKDF2-SHA256 推出金鑰，AES-256-CBC 解），鑰匙和解開的內容都不送出去；還沒有保險箱時設定鑰匙建一個；
-//      新增、編輯（點名稱）一組帳密，工具欄換成表單；表單最下面左邊刪除（10 秒內可以復原）；在這台瀏覽器鎖好才送出去；
-//      一組帳密可以登入（開那一組的網址）、複製帳號、複製密碼、傳到這個對話（密碼由站台用自己的鑰匙鎖住才存）
-//   8. 文件：找圖片、文件，點一段看全部；點一個、點一則釘選，對話捲到那一則、那一則亮著
-//   9. 傳來的帳密：按了才跟站台要帳號、密碼，複製的那一顆換成打勾 2 秒
-//  10. 窄螢幕一次只看一欄：一打開是清單，點對話換成對話，展開工具欄只看工具欄
-//  11. 別人做的事不用重新整理：站台推來哪一個對話變了（Server-Sent Events），跟每個對話的版本比過，變了才重畫清單、正在看的對話；
-//      斷線了瀏覽器自己接回、接回時整個比一次；沒接上時每 10 秒、接著時每 60 秒也自己比一次
-//
-// 標記上的約定：
-//   #msBox 框：data-me 是跟自己的對話；data-keyed 是有沒有保險箱；data-rooms、data-talk、data-pins、data-files、data-targets、data-secret、data-vault、data-send、data-attach、data-card、data-forward、
-//     data-edit、data-delete、data-restore、data-pin、data-unpin、data-group、data-marks、data-stream、data-vault-create、data-vault-save、data-vault-remove、data-vault-restore
-//     是那件事的網址；data-lost 是連不上時寫的那一句
-//   #msDo 只帶著防偽欄位，要送給站台的事都用它送
-//   清單、轉發的每一列 data-room 是對話的代號（p 加帳號編號、g 加群組編號）；新訊息每一列的勾選方塊 data-peer 是帳號編號
-//   #msWho（_Talk）的 data-room 是現在的對話、data-hint 是輸入框空的時候寫的字、data-closed 是不能再傳、data-found 是找不找得到這個對話
-//   一則訊息 .ms-msg：data-msg 是編號、data-type 種類、data-text 複製和修改用的字、data-who 傳的人；裡面 data-act 的是要對它做的事
-//   工具欄最上面 data-gear 的是工具（key、file、pin）；data-jump 的是捲到那一則；data-shelf 的是文件的一段；data-unpin 的是取消釘選
+// 通訊頁：讓人員在一頁裡傳訊息、看對話、用工具欄和保險箱
 (function () {
+    // 找一個：拿畫面上符合的第一個元素
     const One = (selector, root) => (root || document).querySelector(selector);
+    // 找每一個：拿畫面上符合的每一個元素
     const All = (selector, root) => [...(root || document).querySelectorAll(selector)];
 
     const box = One('#msBox');
@@ -38,28 +14,24 @@
     const rows = One('#msRows');
     const body = One('#msTalkBody');
     const note = One('#msNote');
-    const sendBtn = One('#msSendBtn');
+    note.Draw();
     const bar = One('#msBar');
     const token = One('#msDo');
     const emoji = One('#msEmoji');
-    const file = One('#msFile');
     const pick = One('#msPick');
     const fresh = One('#msNew');
     const login = One('#FormDataLogin');
-    const touch = () => window.matchMedia('(pointer: coarse)').matches;
-    const Most = 20 * 1048576;
+    const Step = 100;
     const turns = new WeakMap();
+    // 寬螢幕：畫面寬到三欄都放得下
     const wide = () => window.matchMedia('(min-width: 992px)').matches;
     const looks = ['d-flex', 'd-none', 'd-md-flex', 'd-lg-flex', 'd-inline-flex', 'd-lg-inline-flex', 'd-lg-none'];
 
-    // 現在的樣子：room 中間的對話；kind 清單顯示的種類；pane 窄螢幕看哪一欄；gear 工具欄開著的工具（空的是收起來），last 上一次開的；
-    // mode 打字框在做什麼（reply 回覆、edit 修改哪一則）；picked 加上去還沒送的檔案；look、shelf 文件的搜尋和點開的那一段；
-    // vault 保險箱解開的每一組（null 是鎖著），key 解開它的金鑰，keyed 有沒有保險箱，form 工具欄換成新增、編輯帳密的表單，editing 正在編輯的那一組（0 是新增），gone 剛刪的那一組；
-    // chosen 新訊息勾的人；moving 正在轉發的那一則；undo 復原要做的事；sending 還在送的件數；seen 每個對話上一次看到的版本
-    const now = { room: box.dataset.me, kind: 'all', pane: 'list', gear: 'key', last: 'key', mode: { kind: '', id: 0 }, picked: [], look: '', shelf: '', vault: null, key: null,
-        keyed: box.dataset.keyed === 'true', form: false, editing: 0, gone: null, chosen: [], moving: 0, undo: null, sending: 0, seen: null };
+    const now = { room: box.dataset.me, kind: 'all', pane: 'list', gear: 'key', last: 'key', mode: { kind: '', id: 0 }, look: '', shelf: '', vault: null, key: null,
+        keyed: box.dataset.keyed === 'true', form: false, editing: 0, gone: null, chosen: [], moving: 0, undo: null, said: '', sending: 0, seen: null, count: Step };
     let goneTimer = 0;
     let syncing = null;
+    let older = false;
     let again = false;
     let synced = 0;
     let queue = Promise.resolve();
@@ -70,15 +42,17 @@
     let whomTimer = 0;
     let toTimer = 0;
     let hand = '';
+    const unsent = new Map();
 
-    // 打字框上面那一行：正在回覆、正在修改時寫那一件事和取消；不然寫剛做了什麼，有復原的 10 秒後收起來；
-    // 這一行蓋在對話最下面，原本在最下面的捲到底，最新的一則不被蓋住
+    // 打字框上面那一行：讓人員看到正在回覆、修改哪一則，或剛做了什麼和復原
     function Bar(text, undo) {
         clearTimeout(calmTimer);
         now.undo = undo || null;
-        calmTimer = undo ? setTimeout(() => Bar(''), 10000) : 0;
+        calmTimer = undo ? setTimeout(() => Bar(''), Number(document.body.dataset.undo) * 1000) : 0;
+        now.said = text;
         const target = One('[data-msg="' + now.mode.id + '"]', body);
-        const line = now.mode.kind === 'reply' && target ? '正在回覆 ' + target.dataset.who : now.mode.kind === 'edit' ? '正在修改這一則' : text;
+        const doing = now.mode.kind === 'reply' && target ? '正在回覆 ' + target.dataset.who : now.mode.kind === 'edit' ? '正在修改這一則' : '';
+        const line = doing && undo ? doing : [doing, text].filter(Boolean).join('；');
         One('#msBarText').textContent = line;
         Untip(bar);
         One('#msCalm').hidden = now.mode.kind === '';
@@ -86,58 +60,56 @@
         const scroll = One('#msScroll', body);
         const end = Boolean(scroll) && scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 8;
         bar.hidden = line === '';
-        [scroll].filter(() => end).forEach((one) => { one.scrollTop = one.scrollHeight; });
+        if (end) { scroll.scrollTop = scroll.scrollHeight; }
     }
 
-    // 跟站台要、送給站台：帶著內容就是送出；連不上、登入過期被帶去登入頁是 null，並寫連不上
-    const ask = (url, sent) => fetch(url, [sent].filter(Boolean).map((one) => ({ method: 'POST', body: one }))[0])
-        .then((back) => [back].filter((one) => one.ok && !one.redirected)[0] || null).catch(() => null)
-        .then((back) => { [box.dataset.lost].filter(() => !back).forEach((text) => Bar(text)); return back; });
+    // 跟站台要資料：拿畫面、送出內容，連不上時寫出來
+    const ask = (url, sent) => window.Ask(url, sent ? { method: 'POST', body: sent } : {})
+        .then((back) => { if (!back) { Bar(window.Lost()); } return back; });
 
-    // 送一件事給站台：防偽欄位加上要送的值；回的是 {kind, message, id}，做不了的原因寫在打字框上面那一行；連不上是 null
-    function Post(url, values, more) {
-        const sent = more || new FormData(token);
-        [new FormData(token)].filter(() => more).forEach((form) => form.forEach((value, name) => sent.append(name, value)));
-        Object.entries(values).forEach(([name, value]) => sent.append(name, value));
+    // 送出一件事：讓站台做一件事，做不了的原因寫在打字框上面那一行
+    function Post(url, values) {
+        const sent = new FormData(token);
+        Pairs(values).forEach(([name, value]) => sent.append(name, value));
 
         return ask(url, sent).then((back) => back && back.json()).then((answer) => {
-            [answer].filter((one) => one && one.kind !== 'success').forEach((one) => Bar(one.message));
-            return answer && answer.kind === 'success' ? answer : null;
+            if (!answer) { return null; }
+            if (answer.kind !== 'success') { Bar(answer.message); return null; }
+            return answer;
         });
     }
 
-    // 把要到的畫面放進一個容器：同一個容器連著要好幾次，只放最後一次的；焦點原本在裡面的，放回同一個編號的元件上
+    // 換一塊畫面：把站台畫好的部分視圖放進容器，焦點留在原本的元件上
     function Put(target, url) {
         const turn = (turns.get(target) || 0) + 1;
         turns.set(target, turn);
 
         return ask(url).then((back) => back && back.text()).then((html) => {
-            const got = typeof html === 'string' && turns.get(target) === turn;
-            const held = [document.activeElement].filter((one) => one && one.id && target.contains(one)).map((one) => one.id)[0];
-
-            [html].filter(() => got).forEach((one) => {
-                Untip(target);
-                target.innerHTML = one;
-                window.lucide.createIcons();
-                [document.getElementById(held)].filter(Boolean).forEach((field) => field.focus());
-            });
-
-            return got;
+            if (html === null || turns.get(target) !== turn) { return false; }
+            const held = target.contains(document.activeElement) && document.activeElement.id;
+            Untip(target);
+            target.innerHTML = html;
+            window.lucide.createIcons();
+            if (held) { document.getElementById(held)?.focus(); }
+            return true;
         });
     }
 
-    const Url = (url, values) => url + '?' + new URLSearchParams(values);
+    // 一個值一對：一格有好幾個值時每一個各送一次
+    const Pairs = (values) => Object.entries(values).flatMap(([name, value]) => [value].flat().map((one) => [name, one]));
+    // 網址：把查詢的值接到網址後面
+    const Url = (url, values) => url + '?' + new URLSearchParams(Pairs(values));
 
-    // 換掉一個元素的顯示類別
+    // 顯示類別：換掉一個元素是顯示還是收起
     function Look(target, classes) {
         target.classList.remove(...looks);
         target.classList.add(...classes.split(' ').filter(Boolean));
     }
 
-    // 收起一塊裡面的提示框：按鈕被換掉、收起來時滑鼠移開不會觸發，提示框會留在原地
-    function Untip(root) { All('[data-bs-toggle="tooltip"]', root).forEach((tipped) => [bootstrap.Tooltip.getInstance(tipped)].filter(Boolean).forEach((tip) => tip.dispose())); }
+    // 收起提示框：按鈕換掉、收起時不讓提示框留在原地
+    function Untip(root) { All('[data-bs-toggle="tooltip"]', root).forEach((tipped) => bootstrap.Tooltip.getInstance(tipped)?.dispose()); }
 
-    // 哪幾欄看得到：寬螢幕三欄都在（工具欄收起時兩欄）；窄螢幕只看 pane 那一欄；工具欄裡換成開著的那個工具
+    // 版面：讓人員在寬、窄螢幕看到該看的那幾欄和開著的工具
     function Lay() {
         const gear = now.gear || now.last;
         Untip(box);
@@ -145,8 +117,10 @@
         Look(talk, { talk: 'd-flex', list: 'd-none d-md-flex', tool: 'd-none d-lg-flex' }[now.pane]);
         Look(tool, !now.gear ? 'd-none' : now.pane === 'tool' ? 'd-flex' : 'd-none d-lg-flex');
 
-        [One('#msPanelClose', body)].filter(Boolean).forEach((close) => Look(close, !now.gear ? 'd-none' : now.pane === 'tool' ? 'd-inline-flex' : 'd-none d-lg-inline-flex'));
-        [One('#msPanelOpen', body)].filter(Boolean).forEach((open) => Look(open, now.gear && now.pane === 'tool' ? 'd-none' : !now.gear ? 'd-inline-flex' : 'd-inline-flex d-lg-none'));
+        const close = One('#msPanelClose', body);
+        const open = One('#msPanelOpen', body);
+        if (close) { Look(close, !now.gear ? 'd-none' : now.pane === 'tool' ? 'd-inline-flex' : 'd-none d-lg-inline-flex'); }
+        if (open) { Look(open, !now.gear ? 'd-inline-flex' : now.pane === 'tool' ? 'd-none' : 'd-inline-flex d-lg-none'); }
 
         All('[data-gear]', tool).forEach((one) => one.setAttribute('aria-pressed', String(one.dataset.gear === gear)));
         One('#msLookBox').hidden = gear !== 'file';
@@ -159,75 +133,78 @@
         One('#msPins').hidden = gear !== 'pin';
     }
 
-    // ── 讀 ──
 
+    // 對話清單：照搜尋和種類重新拿左邊的清單
     const Rooms = () => Put(rows, Url(box.dataset.rooms, { find: One('#msFind').value, kind: now.kind, now: now.room }));
-    const Files = () => Put(One('#msFiles'), Url(box.dataset.files, { room: now.room, look: now.look, shelf: now.shelf }));
+    // 文件：重新拿工具欄的文件
+    const Files = () => Put(One('#msFiles'), Url(box.dataset.files, { room: now.room, find: now.look, shelf: now.shelf }));
+    // 釘選：重新拿工具欄的釘選
     const Pins = () => Put(One('#msPins'), Url(box.dataset.pins, { room: now.room }));
 
-    // 對話捲到最新的一則
-    const ToEnd = () => [One('#msScroll', body)].filter(Boolean).forEach((scroll) => { scroll.scrollTop = scroll.scrollHeight; });
-
-    // 中間的對話：放好後輸入框空的時候寫傳給誰，收起、展開的按鈕照工具欄；keep 是留在原本捲到的地方
-    function Talk(keep) {
-        const scroll = One('#msScroll', body);
-        const top = scroll ? scroll.scrollTop : 0;
-        return Put(body, Url(box.dataset.talk, { room: now.room })).then((got) => {
-            [got].filter(Boolean).forEach(() => {
-                const who = One('#msWho', body);
-                note.placeholder = who.dataset.hint;
-                Lay();
-                Ready();
-                Marks();
-                [One('#msScroll', body)].filter(Boolean).forEach((fresh) => { if (keep) { fresh.scrollTop = top; } else { ToEnd(); } });
-            });
-            return got;
+    // 對話內容：讓人員看中間的對話，輸入框寫要傳給誰；重畫時可以留在正在看的那一則，也可以拿到更早的某一則
+    function Talk(keep, seek) {
+        const view = One('#msScroll', body);
+        const line = view ? view.getBoundingClientRect().top : 0;
+        const spot = All('.ms-msg', body).find((one) => one.getBoundingClientRect().bottom > line);
+        const gap = spot ? spot.getBoundingClientRect().top - line : 0;
+        const top = view ? view.scrollTop : 0;
+        return Put(body, Url(box.dataset.talk, { room: now.room, count: now.count, seek: seek || '' })).then((got) => {
+            if (!got) { return false; }
+            now.count = Math.max(All('.ms-msg', body).length, Step);
+            note.setAttribute('placeholder', One('#msWho', body).dataset.hint);
+            Lay();
+            Unsent();
+            Ready();
+            Marks();
+            const drawn = One('#msScroll', body);
+            const same = keep && spot ? Msg(spot.dataset.msg) : null;
+            drawn.scrollTop = !keep ? drawn.scrollHeight : same ? same.getBoundingClientRect().top - drawn.getBoundingClientRect().top - gap : top;
+            return true;
         });
     }
 
-    // 工具欄開著的那個工具重新要
-    const Gear = () => ({ file: Files, pin: Pins }[now.gear || now.last] || (() => Promise.resolve()))();
+    // 更早的訊息：讓人員往上捲時接著看到更早的，正在看的那一則不動
+    function Earlier() {
+        const scroll = One('#msScroll', body);
+        if (older || !scroll || scroll.dataset.older !== 'true' || scroll.scrollTop > scroll.clientHeight || One('.dropdown-menu.show', body)) { return; }
+        older = true;
+        now.count += Step;
+        Talk(true).then((got) => { older = false; if (got) { Earlier(); } });
+    }
 
-    // 換對話：中間換成那個對話、捲到最新的一則，打字框回到傳新的一則，清單上那一列亮著
+    // 工具欄：重新拿開著的那個工具
+    const Gear = () => ({ file: Files, pin: Pins, key: () => Promise.resolve() })[now.gear || now.last]();
+
+    // 換對話：讓人員打開一個對話，從最新的一則看起
     function Open(room) {
+        if (!note.empty) { Keep(now.room, { text: note.value, files: note.files, mode: now.mode, said: '' }); }
         now.room = room;
         now.pane = 'talk';
         now.mode = { kind: '', id: 0 };
-        now.picked = [];
         now.look = '';
         now.shelf = '';
+        now.count = Step;
         One('#msLook').value = '';
-        note.value = '';
-        Chips();
+        note.Clear();
         Bar('');
         Lay();
         One('#msFind').value = '';
         return Settle(() => Promise.all([Talk(false), Rooms(), Files(), Pins()]));
     }
 
-    // ── 打字框 ──
-
-    // 送出的按鈕：輸入框是空的、還沒加檔案時不能按；修改時換成打勾，名稱是「儲存」
+    // 打字框：對話打開、還能傳時才能打字；修改時送出那一顆換成「儲存」，還有沒送完的就轉圈
     function Ready() {
         const who = One('#msWho', body);
-        const found = who && who.dataset.found === 'true';
-        const closed = Boolean(who) && who.dataset.closed === 'true';
         const edit = now.mode.kind === 'edit';
-        const busy = now.sending > 0;
-        sendBtn.setAttribute('aria-busy', String(busy));
-        note.disabled = closed;
-        One('#msAttach').disabled = closed || !found;
-        One('#msEmojiOpen').disabled = closed || !found;
-        sendBtn.disabled = !found || closed || (note.value.trim() === '' && now.picked.length === 0);
-        One('[data-look="send"]', sendBtn).hidden = edit || busy;
-        One('[data-look="save"]', sendBtn).hidden = !edit || busy;
-        One('[data-look="busy"]', sendBtn).hidden = !busy;
-        sendBtn.setAttribute('aria-label', edit ? '儲存' : '送出');
-        sendBtn.setAttribute('title', edit ? '儲存' : '送出');
-        [bootstrap.Tooltip.getInstance(sendBtn)].filter(Boolean).forEach((tip) => tip.setContent({ '.tooltip-inner': edit ? '儲存' : '送出' }));
+        const off = !who || who.dataset.found !== 'true' || who.dataset.closed === 'true';
+        note.toggleAttribute('disabled', off);
+        note.toggleAttribute('sending', now.sending > 0);
+        note.toggleAttribute('save', edit);
+        note.setAttribute('send', edit ? '儲存' : '送出');
+        One('#msEmojiOpen').disabled = off;
     }
 
-    // 輸入框回到傳新的一則
+    // 打字框歸位：回到傳新的一則
     function Calm() {
         now.mode = { kind: '', id: 0 };
         note.value = '';
@@ -237,94 +214,75 @@
         note.focus();
     }
 
-    // 回覆、修改的那一則亮著
+    // 亮著的訊息：讓人員看出正在回覆、修改哪一則
     const Marks = () => All('.ms-msg', body).forEach((one) => one.classList.toggle('ms-on', String(now.mode.id) === one.dataset.msg));
 
-    // 加上去還沒送的檔案：排在字的上面，圖片是縮圖，其他是檔案的圖示
-    function Chips() {
-        const shelf = One('#msPicked');
-        shelf.replaceChildren(...now.picked.map((one) => {
-            const chip = One('#msChipFile').content.firstElementChild.cloneNode(true);
-            const mini = One('[data-field="mini"]', chip);
-            One('[data-field="name"]', chip).textContent = one.file.name;
-            One('[data-field="size"]', chip).textContent = one.size;
-            [one.url].filter(Boolean).forEach((url) => { mini.replaceChildren(); mini.setAttribute('role', 'img'); mini.setAttribute('aria-label', one.file.name); mini.style.backgroundImage = 'url("' + url + '")'; });
-            One('[data-drop]', chip).setAttribute('aria-label', '拿掉' + one.file.name);
-            One('[data-drop]', chip).addEventListener('click', () => { now.picked = now.picked.filter((each) => each !== one); [one.url].filter(Boolean).forEach((url) => URL.revokeObjectURL(url)); Chips(); Ready(); note.focus(); });
-            return chip;
-        }));
-        shelf.hidden = now.picked.length === 0;
-        window.lucide.createIcons();
+    // 圖的大小：量出圖片的寬和高，不是圖片的是 0
+    const Measure = (one) => (one.type.startsWith('image/') ? createImageBitmap(one).then((map) => ({ width: map.width, height: map.height }), () => ({ width: 0, height: 0 })) : Promise.resolve({ width: 0, height: 0 }));
+
+    // 留著還沒送的：讓一個對話打到一半的、沒送成的，換到別的對話再回來時都還在
+    function Keep(room, left) {
+        const had = unsent.get(room) || { text: '', files: [], mode: { kind: '', id: 0 }, said: '' };
+        unsent.set(room, { text: [left.text, had.text].filter(Boolean).join('\n'), files: left.files.concat(had.files), mode: had.mode.kind === '' ? left.mode : had.mode, said: left.said || had.said });
     }
 
-    // 檔案的大小：跟訊息、文件工具上的同一種寫法，不到 1 KB 寫 B，不到 1 MB 寫 KB（四捨五入到整數），再大寫 MB（一位小數）
-    const Size = (bytes) => (bytes < 1024 ? bytes + ' B' : bytes < 1048576 ? Math.round(bytes / 1024) + ' KB' : (bytes / 1048576).toFixed(1) + ' MB');
-
-    // 加檔案（選的、貼上的、拖進來的）：合計超過 20MB 的那個不加，上面那一行寫出來；圖片先量出原本的寬高，畫的時候照比例
-    function Take(one) {
-        const photo = one.type.startsWith('image/');
-        if (now.picked.reduce((sum, each) => sum + each.file.size, 0) + one.size > Most) { Bar('檔案合計最多 20MB'); return; }
-        const measure = photo ? createImageBitmap(one).then((map) => ({ width: map.width, height: map.height }), () => ({ width: 0, height: 0 })) : Promise.resolve({ width: 0, height: 0 });
-        measure.then((size) => {
-            now.picked = now.picked.concat({ file: one, size: Size(one.size), url: photo && size.width > 0 ? URL.createObjectURL(one) : '', width: size.width, height: size.height });
-            Chips();
-            Ready();
-            note.focus();
-        });
+    // 還沒送的：讓人員在那個對話的打字框拿回字、檔案和正在回覆的那一則
+    function Unsent() {
+        const left = unsent.get(now.room);
+        if (!left) { return; }
+        unsent.delete(now.room);
+        note.value = [left.text, note.value].filter(Boolean).join('\n');
+        note.files = left.files.concat(note.files);
+        if (now.mode.kind === '') { now.mode = left.mode; }
+        Marks();
+        Bar(left.said);
+        Ready();
     }
 
-    // 送出：修改就換掉那一則的字；不然先傳字（回覆時帶著被回覆的那一則），再一個檔一則照順序傳；
-    // 按下去就清空打字框，可以接著打下一則；連著送的照打的順序一則一則送，都送完才重畫一次；傳不出去時字、回覆或修改、檔案放回來
+    // 送出：讓人員傳字和檔案，或存好修改的那一則；一件一件送，有一件沒送成就停下來，剩下的放回打字框
     function Send() {
         const text = note.value.trim();
         const mode = now.mode;
-        const files = now.picked;
+        const files = note.files;
         const room = now.room;
-        if (sendBtn.disabled) { return; }
         Emoji(false);
-        note.value = '';
+        note.Clear();
         now.mode = { kind: '', id: 0 };
-        now.picked = [];
-        Chips();
         Bar('');
         Marks();
         Ready();
 
-        const first = () => mode.kind === 'edit'
-            ? Post(box.dataset.edit, { id: mode.id, text })
-            : text ? Post(box.dataset.send, { room, text, reply: mode.kind === 'reply' ? mode.id : '' }) : Promise.resolve({ kind: 'success' });
+        const said = mode.kind === 'edit' ? [() => Post(box.dataset.edit, { message_id: mode.id, text })]
+            : text ? [(reply_id) => Post(box.dataset.send, { room, text, reply_id })] : [];
+        const steps = said.concat(files.map((one) => (reply_id) => Measure(one).then((size) => Post(box.dataset.attach, { room, ...size, reply_id, file: one }))));
+        let sent = 0;
 
         now.sending += 1;
         Ready();
-        queue = queue.then(first).then((done) => {
-            if (!done) {
-                const said = One('#msBarText').textContent;
-                [note.value === '' && now.room === room].filter(Boolean).forEach(() => { note.value = text; now.mode = mode; now.picked = files; Chips(); Marks(); Bar(said); });
-                Ready();
-                return null;
+        queue = queue.then(() => steps.reduce((line, step, at) => line.then((fine) => fine && step(at === 0 && mode.kind === 'reply' ? mode.id : '').then((done) => {
+            sent += done ? 1 : 0;
+            return Boolean(done);
+        })), Promise.resolve(true))).then((fine) => {
+            const gone = Math.max(sent - said.length, 0);
+            if (!fine) {
+                Keep(room, { text: sent < said.length ? text : '', files: files.slice(gone), mode: sent === 0 ? mode : { kind: '', id: 0 }, said: now.said });
+                Unsent();
             }
-            return files.reduce((line, one) => line.then((fine) => {
-                const sent = new FormData();
-                sent.append('file', one.file, one.file.name);
-                return Post(box.dataset.attach, { room, width: one.width, height: one.height }, sent).then((back) => fine && Boolean(back));
-            }), Promise.resolve(true)).then(() => {
-                files.forEach((one) => [one.url].filter(Boolean).forEach((url) => URL.revokeObjectURL(url)));
-            });
-        }).then(null, () => null).then(() => {
+        }).then(() => {
             now.sending -= 1;
             return now.sending === 0 ? Settle(() => Promise.all([Talk(mode.kind === 'edit'), Rooms(), Gear()])) : null;
         }).then(() => {
             Ready();
-            [note.disabled].filter((off) => !off).forEach(() => note.focus());
-            [now.sending === 0 && again].filter(Boolean).forEach(() => { again = false; Sync(); });
+            if (!note.hasAttribute('disabled')) { note.focus(); }
+            if (now.sending === 0 && again) { again = false; Sync(); }
         });
     }
 
-    // ── 一則訊息的動作 ──
 
+    // 找一則：拿畫面上那一則訊息
     const Msg = (id) => One('[data-msg="' + id + '"]', body);
 
-    // 舊的複製做法：剪貼簿不給寫時（例：沒有給網站剪貼簿的權限），放進一個看不到的框選起來複製
+    // 舊的複製：剪貼簿不給寫時照樣複製得到
     function Older(text) {
         const area = document.createElement('textarea');
         const held = document.activeElement;
@@ -335,59 +293,61 @@
         area.select();
         const done = document.execCommand('copy');
         area.remove();
-        [held].filter((one) => one && one.focus).forEach((one) => one.focus());
+        held.focus();
         return done;
     }
 
-    // 複製字，兩種做法都不行時寫出來
+    // 複製字：讓人員把字放進剪貼簿，不行時寫出來
     const Copy = (text) => (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject(new Error('no clipboard')))
         .then(() => true, () => Older(text))
         .then((done) => done || (Bar('這個瀏覽器不讓複製，請自己選取複製'), false));
 
-    // 按了複製的那一顆換成打勾 2 秒
+    // 複製好了：按了複製的那一顆換成打勾 2 秒
     function Tick(button) {
         One('[data-look="icon"]', button).hidden = true;
         One('[data-look="done"]', button).hidden = false;
         setTimeout(() => { One('[data-look="icon"]', button).hidden = false; One('[data-look="done"]', button).hidden = true; }, 2000);
     }
 
-    // 「⋯」和右上角那一排的每一件事
     const acts = {
         reply: (row) => { now.mode = { kind: 'reply', id: Number(row.dataset.msg) }; note.value = ''; Bar(''); Marks(); Ready(); note.focus(); },
-        edit: (row) => { now.mode = { kind: 'edit', id: Number(row.dataset.msg) }; note.value = row.dataset.text; Bar(''); Marks(); Ready(); note.focus(); note.setSelectionRange(note.value.length, note.value.length); },
-        copy: (row) => Copy(row.dataset.text).then((done) => { [done].filter(Boolean).forEach(() => Bar('已複製')); }),
+        edit: (row) => { now.mode = { kind: 'edit', id: Number(row.dataset.msg) }; note.value = row.dataset.text; Bar(''); Marks(); Ready(); note.focus(); note.box.setSelectionRange(note.value.length, note.value.length); },
+        copy: (row) => Copy(row.dataset.text).then((done) => { if (done) { Bar('已複製'); } }),
         pin: (row) => Post(box.dataset.pin, { id: row.dataset.msg }).then((done) => done && Settle(() => Promise.all([Talk(true), Pins()]))),
         unpin: (row) => Post(box.dataset.unpin, { id: row.dataset.msg }).then((done) => done && Settle(() => Promise.all([Talk(true), Pins()]))),
         forward: (row) => { now.moving = Number(row.dataset.msg); One('#msTo').value = ''; Targets(); bootstrap.Modal.getOrCreateInstance(pick).show(); },
         delete: (row) => Post(box.dataset.delete, { id: row.dataset.msg }).then((done) => {
             if (!done) { return null; }
-            [now.mode.id === Number(row.dataset.msg)].filter(Boolean).forEach(() => { now.mode = { kind: '', id: 0 }; note.value = ''; Ready(); });
+            if (now.mode.id === Number(row.dataset.msg)) { now.mode = { kind: '', id: 0 }; note.value = ''; Ready(); }
             const back = () => Post(box.dataset.restore, { id: done.id }).then((fine) => fine && Settle(() => Promise.all([Talk(true), Rooms(), Gear()])).then(() => Bar('')));
             return Settle(() => Promise.all([Talk(true), Rooms(), Gear()])).then(() => Bar('已刪除一則訊息', back));
         }),
-        'copy-user': (row, button) => Secret(row).then((got) => got && Copy(got.user).then((done) => { [done].filter(Boolean).forEach(() => Tick(button)); })),
-        'copy-pass': (row, button) => Secret(row).then((got) => got && Copy(got.secret).then((done) => { [done].filter(Boolean).forEach(() => Tick(button)); })),
+        'copy-user': (row, button) => Secret(row).then((got) => got && Copy(got.text).then((done) => { if (done) { Tick(button); } })),
+        'copy-pass': (row, button) => Secret(row).then((got) => got && Copy(got.secret).then((done) => { if (done) { Tick(button); } })),
     };
 
-    // 傳來的帳密：按了才跟站台要
-    const Secret = (row) => ask(Url(box.dataset.secret, { id: row.dataset.msg })).then((back) => back && back.json()).then((got) => (got && got.found ? got : null));
+    // 傳來的帳密：按了複製時才跟站台拿
+    const Secret = (row) => ask(Url(box.dataset.secret, { id: row.dataset.msg })).then((back) => back && back.json()).then((got) => (got && got.id ? got : null));
 
-    // 捲到某一則，那一則亮著；窄螢幕回到對話
+    // 找到那一則：讓人員捲到那一則、那一則亮著
     function Jump(id) {
         now.pane = 'talk';
         now.gear = wide() ? now.gear : '';
         Lay();
-        const row = Msg(id);
-        All('.ms-msg', body).forEach((one) => one.classList.toggle('ms-on', one === row));
-        [row].filter(Boolean).forEach((one) => one.scrollIntoView({ block: 'center' }));
+        return (Msg(id) ? Promise.resolve() : Talk(true, id)).then(() => {
+            const row = Msg(id);
+            All('.ms-msg', body).forEach((one) => one.classList.toggle('ms-on', one === row));
+            if (row) { row.scrollIntoView({ block: 'center' }); }
+        });
     }
 
-    // ── 轉發、新訊息的對話框 ──
 
+    // 轉發的對話框：照搜尋重新拿要轉到哪個對話
     const Targets = () => Put(One('#msToRows'), Url(box.dataset.targets, { find: One('#msTo').value }));
-    const People = () => Put(One('#msWhomRows'), Url(box.dataset.targets, { find: One('#msWhom').value, people: '1', chosen: now.chosen.map((one) => one.peer).join(' ') }));
+    // 新訊息的對話框：照搜尋重新拿同事，勾了的打勾
+    const People = () => Put(One('#msWhomRows'), Url(box.dataset.targets, { find: One('#msWhom').value, people: true, chosen: now.chosen.map((one) => one.peer) }));
 
-    // 新訊息：勾了的人排在搜尋框裡的最前面；成員上限跟著勾的人數；勾兩個人以上多出群組名稱，按鈕換成建立群組訊息
+    // 新訊息的成員：讓人員看到勾了誰、還能勾幾個，兩個人以上可以取群組名稱
     function Chosen() {
         const whom = One('#msWhom');
         All('[data-chip]', One('#msWhomBox')).forEach((one) => one.remove());
@@ -401,31 +361,37 @@
             whom.before(chip);
         });
         window.lucide.createIcons();
-        One('#msNewCount').textContent = '成員上限：' + (now.chosen.length + 1) + '/10';
+        One('#msNewCount').textContent = '成員上限：' + (now.chosen.length + 1) + '/' + box.dataset.most;
         One('#msGroup').hidden = now.chosen.length < 2;
         One('#msGroupName').placeholder = now.chosen.map((one) => one.name).join('、');
         One('#msNewGo').disabled = now.chosen.length === 0;
         One('#msNewGoText').textContent = now.chosen.length < 2 ? '建立訊息' : '建立群組訊息';
     }
 
-    // ── 保險箱 ──
 
+    // 位元組：base64 換回位元組
     const Bytes = (text) => Uint8Array.from(atob(text), (char) => char.charCodeAt(0));
+    // base64：位元組換成 base64
     const Text64 = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes)));
+    // 亂數：產生 16 位元組的鹽或初始向量
     const Random = () => crypto.getRandomValues(new Uint8Array(16));
 
-    // 用鑰匙推出金鑰：PBKDF2-SHA256，鹽和回合數存在站台；推出來的金鑰只留在這一頁，鎖上、離開就不見
+    // 不能加密：用 http 打開站台時瀏覽器不給加密，保險箱那一格寫這一句
+    const plain = '用 https 打開站台才能用保險箱';
+
+    // 推出金鑰：用鑰匙在這台瀏覽器推出解開保險箱的金鑰
     const Derive = (typed, salt, rounds) => crypto.subtle.importKey('raw', new TextEncoder().encode(typed), 'PBKDF2', false, ['deriveKey'])
         .then((base) => crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: rounds }, base, { name: 'AES-CBC', length: 256 }, false, ['encrypt', 'decrypt']));
 
-    // 解開一段亂碼、鎖住一段字：解出來不是完整的字就算解不開；鎖住時每次產生新的初始向量，交回 base64 的 {iv, cipher}
+    // 解開：用金鑰解開保險箱裡的一段亂碼
     const Unseal = (key, iv, cipher) => crypto.subtle.decrypt({ name: 'AES-CBC', iv: Bytes(iv) }, key, Bytes(cipher)).then((plain) => new TextDecoder('utf-8', { fatal: true }).decode(plain));
+    // 鎖住：用金鑰把一段字鎖成亂碼
     function Seal(key, text) {
         const iv = Random();
         return crypto.subtle.encrypt({ name: 'AES-CBC', iv }, key, new TextEncoder().encode(text)).then((cipher) => ({ iv: Text64(iv), cipher: Text64(cipher) }));
     }
 
-    // 一行說明：平常寫 data-hint，錯了換成錯誤、前面加警示圖示、輸入框標紅
+    // 一行說明：讓人員看到這一格填什麼，錯了寫原因
     function Say(says, fields, text) {
         One('[data-says]', says).textContent = text || says.dataset.hint;
         One('[data-look="warn"]', says).hidden = !text;
@@ -433,7 +399,7 @@
         fields.forEach((field) => field.classList.toggle('is-invalid', Boolean(text)));
     }
 
-    // 按鈕送出中：留在原處，圖示換成轉圈，不變灰
+    // 送出中：讓人員看到按鈕在轉圈，不會再送一次
     function Busy(button, on) {
         button.disabled = on;
         button.setAttribute('aria-busy', String(on));
@@ -441,23 +407,26 @@
         One('[data-look="busy"]', button).hidden = !on;
     }
 
-    // 跟站台要保險箱，用金鑰把每一組解開：{id, name, url, username, password, note}
-    const OpenItems = (key, vault) => Promise.all(vault.items.map((item) => Unseal(key, item.iv, item.cipher).then((json) => Object.assign({ name: '', url: '', username: '', password: '', note: '' }, JSON.parse(json), { id: item.id }))));
+    // 解開每一組：把保險箱的每一組帳密解開給畫面用
+    const OpenItems = (key, vault) => Promise.all(vault.filter((item) => item.type === 'item').map((item) => Unseal(key, item.iv, item.cipher).then((json) => Object.assign({ name: '', url: '', username: '', password: '', note: '' }, JSON.parse(json), { id: item.id }))));
+    // 重新解開：保險箱有變動時重新拿、重新解開
     const Reload = () => ask(box.dataset.vault).then((back) => back && back.json()).then((vault) => vault && now.key && OpenItems(now.key, vault).then((items) => { now.vault = items; Logins(); Lay(); }));
 
-    // 輸入鑰匙打開保險箱：驗證字解得開、解出來有字，每一組也都解得開就是對的（員工編號換過也打得開）；解的時候按鈕轉圈；錯了那一行換成錯誤、游標回到輸入框
+    // 打開保險箱：讓人員用鑰匙打開自己的保險箱，鑰匙不對時寫出來
     function Unlock() {
         const field = One('#msKeyIn');
         const says = One('#msKeySays');
         const typed = field.value;
         const wrong = (text) => { Say(says, [field], text); field.value = ''; field.focus(); };
+        if (!window.isSecureContext) { wrong(plain); return; }
         Busy(One('#msUnlock'), true);
 
         ask(box.dataset.vault).then((back) => back && back.json()).then((vault) => {
             if (!vault) { return null; }
-            if (!vault.key) { wrong('還沒有保險箱'); return null; }
-            return Derive(typed, Bytes(vault.key.salt), vault.key.iterations)
-                .then((key) => Unseal(key, vault.key.iv, vault.key.cipher).then((owner) => {
+            const lock = vault.find((one) => one.type === 'key');
+            if (!lock) { wrong('還沒有保險箱'); return null; }
+            return Derive(typed, Bytes(lock.salt), lock.iterations)
+                .then((key) => Unseal(key, lock.iv, lock.cipher).then((owner) => {
                     if (owner === '') { throw new Error('wrong key'); }
                     return OpenItems(key, vault).then((items) => ({ key, items }));
                 }))
@@ -472,26 +441,26 @@
         }).then(() => { Busy(One('#msUnlock'), false); });
     }
 
-    // 設定鑰匙的兩格：不到 8 個字、兩次不一樣時寫出來；回的是錯在哪（空字串是對的）
+    // 鑰匙檢查：設定鑰匙時找出瀏覽器不能加密、不到 8 個字、兩次不一樣
     function KeyWrong() {
         const typed = One('#msSetKeyIn').value;
-        return typed.length < 8 ? '鑰匙至少 8 個字' : typed !== One('#msSetKeyTwice').value ? '兩次輸入的鑰匙不一樣' : '';
+        return !window.isSecureContext ? plain : typed.length < 8 ? '鑰匙至少 8 個字' : typed !== One('#msSetKeyTwice').value ? '兩次輸入的鑰匙不一樣' : '';
     }
 
-    // 建保險箱：鑰匙推出金鑰，鎖住自己的 AD 當驗證字送出去；鑰匙不送出去。建好就是打開的
+    // 建保險箱：讓人員第一次設定鑰匙，鑰匙不送出去
     function CreateVault() {
         const fields = [One('#msSetKeyIn'), One('#msSetKeyTwice')];
         const says = One('#msSetKeySays');
         const button = One('#msSetKeyGo');
         const wrong = KeyWrong();
         Say(says, fields, wrong);
-        if (wrong) { (wrong === '鑰匙至少 8 個字' ? fields[0] : fields[1]).focus(); return; }
+        if (wrong) { (wrong === '兩次輸入的鑰匙不一樣' ? fields[1] : fields[0]).focus(); return; }
 
         const salt = Random();
         Busy(button, true);
-        ask(box.dataset.vault).then((back) => back && back.json()).then((vault) => vault && Derive(fields[0].value, salt, vault.rounds).then((key) => Seal(key, vault.owner).then((sealed) =>
+        ask(box.dataset.vault).then((back) => back && back.json()).then((vault) => vault && vault.find((one) => one.type === 'account')).then((holder) => holder && Derive(fields[0].value, salt, holder.iterations).then((key) => Seal(key, holder.owner_no).then((sealed) =>
             Post(box.dataset.vaultCreate, { salt: Text64(salt), iv: sealed.iv, cipher: sealed.cipher }).then((done) => {
-                if (!done) { Say(says, [], One('#msBarText').textContent); Bar(''); return; }
+                if (!done) { Say(says, [], now.said); Bar(''); return; }
                 now.key = key;
                 now.vault = [];
                 now.keyed = true;
@@ -502,7 +471,7 @@
             })))).then(() => Busy(button, false));
     }
 
-    // 新增、編輯帳密：工具欄換成表單，編輯時填好那一組，游標在名稱
+    // 帳密表單：讓人員新增、編輯一組帳密
     function Edit(one) {
         now.editing = one ? one.id : 0;
         now.form = true;
@@ -519,15 +488,15 @@
         One('#msLoginTitle').focus();
     }
 
-    // 回帳密：工具欄換回帳密；用鍵盤的，焦點回到新增的按鈕（用滑鼠、手指的不移，提示框才不會自己跳出來）
+    // 回帳密：讓人員從表單回到帳密清單
     function Back() {
         const held = login.contains(document.activeElement);
         now.form = false;
         Lay();
-        [One('#msLoginAdd')].filter((one) => held && hand === 'key' && !one.closest('[hidden]')).forEach((one) => one.focus());
+        if (held && hand === 'key') { One('#msLoginAdd').focus(); }
     }
 
-    // 顯示、藏起密碼
+    // 顯示密碼：讓人員看、藏表單裡的密碼
     function Show(on) {
         const button = One('#msLoginShow');
         One('#msLoginPass').type = on ? 'text' : 'password';
@@ -538,7 +507,7 @@
         One('[data-look="hide"]', button).hidden = !on;
     }
 
-    // 儲存一組：名稱要填；在這台瀏覽器鎖好才送出去，新增是一組新的、編輯換掉那一組的內容
+    // 儲存帳密：讓人員把一組帳密鎖好存進保險箱
     function SaveLogin() {
         const title = One('#msLoginTitle');
         const says = One('#msLoginTitleSays');
@@ -548,52 +517,52 @@
 
         const item = { name: title.value.trim(), url: One('#msLoginUrl').value.trim(), username: One('#msLoginUser').value, password: One('#msLoginPass').value, note: old ? old.note : '' };
         Busy(button, true);
-        Seal(now.key, JSON.stringify(item)).then((sealed) => Post(box.dataset.vaultSave, { id: now.editing || '', iv: sealed.iv, cipher: sealed.cipher }).then((done) => {
-            if (!done) { Say(says, [], One('#msBarText').textContent); Bar(''); return null; }
+        Seal(now.key, JSON.stringify(item)).then((sealed) => Post(box.dataset.vaultSave, { item_id: now.editing || '', iv: sealed.iv, cipher: sealed.cipher }).then((done) => {
+            if (!done) { Say(says, [], now.said); Bar(''); return null; }
             return Reload().then(() => Back());
         })).then(() => Busy(button, false));
     }
 
-    // 刪除正在編輯的那一組（表單最下面左邊的「刪除」）：直接刪、回到帳密，帳密那一欄最上面寫刪了哪一組和復原，10 秒內可以復原；刪不了的原因寫在名稱下面那一行
+    // 刪除帳密：讓人員刪掉正在編輯的那一組，10 秒內可以復原
     function DropLogin() {
         const one = (now.vault || []).find((each) => each.id === now.editing);
         const button = One('#msLoginDrop');
         if (!one) { return; }
         Busy(button, true);
         Post(box.dataset.vaultRemove, { id: one.id }).then((done) => {
-            if (!done) { Say(One('#msLoginTitleSays'), [], One('#msBarText').textContent); Bar(''); return null; }
+            if (!done) { Say(One('#msLoginTitleSays'), [], now.said); Bar(''); return null; }
             Gone({ id: done.id, name: one.name });
             return Reload().then(() => Back());
         }).then(() => Busy(button, false));
     }
 
-    // 帳密那一欄最上面那一行：剛刪了哪一組和復原，10 秒後收起來
+    // 刪掉的帳密：讓人員看到剛刪了哪一組和復原
     function Gone(gone) {
         clearTimeout(goneTimer);
         now.gone = gone;
-        goneTimer = gone ? setTimeout(() => Gone(null), 10000) : 0;
+        goneTimer = gone ? setTimeout(() => Gone(null), Number(document.body.dataset.undo) * 1000) : 0;
         Untip(One('#msLoginBar'));
         One('#msLoginBarText').textContent = gone ? '已刪除「' + gone.name + '」' : '';
         One('#msLoginBar').hidden = !gone;
     }
 
-    // 保險箱的每一組：一組一列，名稱（點了編輯）、帳號，右邊登入、複製帳號、複製密碼、傳到這個對話；沒有時寫還沒有帳密
+    // 帳密清單：讓人員看保險箱的每一組，登入、複製、傳到對話
     function Logins() {
         One('#msLoginEmpty').hidden = !(now.vault && now.vault.length === 0);
         Untip(One('#msLoginRows'));
         One('#msLoginRows').replaceChildren(...(now.vault || []).map((one) => {
             const row = One('#msLoginRow').content.firstElementChild.cloneNode(true);
-            One('[data-field="name"]', row).textContent = one.name || '';
-            One('[data-field="user"]', row).textContent = one.username || '';
+            One('[data-field="name"]', row).textContent = one.name;
+            One('[data-field="user"]', row).textContent = one.username;
             All('[data-login]', row).forEach((button) => {
                 const icon = button.innerHTML;
                 const tick = () => { button.innerHTML = '<i data-lucide="check" aria-hidden="true"></i>'; window.lucide.createIcons(); setTimeout(() => { button.innerHTML = icon; window.lucide.createIcons(); }, 2000); };
                 const run = {
                     edit: () => Edit(one),
-                    open: () => { [one.url].filter(Boolean).forEach((url) => window.open(/^https?:\/\//i.test(url) ? url : 'https://' + url, '_blank', 'noopener')); Copy(one.username || '').then((done) => done && tick()); },
-                    user: () => Copy(one.username || '').then((done) => done && tick()),
-                    pass: () => Copy(one.password || '').then((done) => done && tick()),
-                    send: () => Post(box.dataset.card, { room: now.room, name: one.name || '', user: one.username || '', pass: one.password || '' })
+                    open: () => { if (one.url) { window.open(/^https?:\/\//i.test(one.url) ? one.url : 'https://' + one.url, '_blank', 'noopener'); } Copy(one.username).then((done) => done && tick()); },
+                    user: () => Copy(one.username).then((done) => done && tick()),
+                    pass: () => Copy(one.password).then((done) => done && tick()),
+                    send: () => Post(box.dataset.card, { room: now.room, name: one.name, text: one.username, secret_plain: one.password })
                         .then((done) => { if (!done) { return null; } now.pane = 'talk'; now.gear = wide() ? now.gear : ''; Lay(); return Settle(() => Promise.all([Talk(false), Rooms(), Gear()])); }),
                 }[button.dataset.login];
                 button.addEventListener('click', run);
@@ -603,16 +572,13 @@
         window.lucide.createIcons();
     }
 
-    // ── 別人做的事 ──
+    // 對話版本：拿每個對話現在的版本
+    const Versions = () => ask(box.dataset.marks).then((back) => back && back.json()).then((list) => list && Object.fromEntries(list.map((one) => [one.room_key, one.mark])));
 
-    // 每個對話的版本：{room: mark}
-    const Versions = () => ask(box.dataset.marks).then((back) => back && back.json()).then((list) => list && Object.fromEntries(list.map((one) => [one.room, one.mark])));
+    // 自己做完一件事：記下版本再重畫，推來同一件事時不再重畫
+    const Settle = (redraw) => Versions().then((marks) => redraw().then((back) => { if (marks) { now.seen = marks; synced = Date.now(); } return back; }));
 
-    // 自己做完一件事：先記下現在的版本再重畫，推來同一件事時不再重畫；重畫時又有人改了，版本對不上，推來時照常重畫
-    const Settle = (redraw) => Versions().then((marks) => redraw().then((back) => { [marks].filter(Boolean).forEach((one) => { now.seen = one; synced = Date.now(); }); return back; }));
-
-    // 跟站台比每個對話的版本：有變的才重畫清單（順序跟著變）；正在看的對話變了才重畫它和工具欄，原本在最下面的捲到最新的一則，不然留在原處；
-    // 對話裡的選單開著時等它關了再畫；同時只比一次，比的時候又來一次就比完再比
+    // 同步：讓人員看到別人改過的對話和清單
     function Sync() {
         if (syncing) { again = true; return syncing; }
         if (now.sending > 0) { again = true; return Promise.resolve(); }
@@ -629,21 +595,19 @@
             return Promise.all([Rooms(), ...(changed.includes(now.room) ? [Talk(!end), Gear()] : [])]);
         }).then(() => {
             syncing = null;
-            [again].filter(Boolean).forEach(() => { again = false; Sync(); });
+            if (again) { again = false; Sync(); }
         });
         return syncing;
     }
 
-    // 聽站台推來的：接上（含斷線後接回）時整個比一次，推來一個對話變了也比；斷了瀏覽器自己接回
+    // 即時更新：讓畫面收到站台推來的變動
     function Listen() {
         stream = new EventSource(box.dataset.stream);
         stream.addEventListener('open', Sync);
         stream.addEventListener('message', Sync);
     }
 
-    // ── 表情 ──
-
-    // 表情放到它的按鈕旁邊：靠按鈕的左邊對齊、開在下面；下面放不下、上面比較寬就開在上面；再推回畫面裡，四邊留 8px
+    // 表情：讓表情選單開在按鈕旁邊、整個看得到
     function Emoji(open) {
         const button = One('#msEmojiOpen');
         emoji.classList.toggle('show', open);
@@ -658,16 +622,15 @@
         const up = emoji.offsetHeight > below && above > below;
         emoji.style.top = Math.round(Math.max(edge, Math.min(up ? at.top - gap - emoji.offsetHeight : at.bottom + gap, tall - edge - emoji.offsetHeight))) + 'px';
         emoji.style.left = Math.round(Math.max(edge, Math.min(at.left, document.documentElement.clientWidth - edge - emoji.offsetWidth))) + 'px';
-        [One('[data-emoji]', emoji)].filter(Boolean).forEach((first) => first.focus());
+        One('[data-emoji]', emoji).focus();
     }
 
-    // ── 接上每一個按鈕 ──
-
-    // 清單：邊打邊找（停一下才要）、點一個對話打開
     One('#msFind').addEventListener('input', () => { clearTimeout(findTimer); findTimer = setTimeout(Rooms, 250); });
-    rows.addEventListener('click', (event) => [event.target.closest('[data-room]')].filter(Boolean).forEach((one) => Open(one.dataset.room)));
+    rows.addEventListener('click', (event) => {
+        const one = event.target.closest('[data-room]');
+        if (one) { Open(one.dataset.room); }
+    });
 
-    // 「工具」選單：選的那一項打勾，第二列的小字跟著，選的不是全部時那一顆亮著
     All('[data-kind]', side).forEach((item) => item.addEventListener('click', () => {
         now.kind = item.dataset.kind;
         All('[data-kind]', side).forEach((one) => { one.classList.toggle('active', one === item); one.setAttribute('aria-checked', String(one === item)); });
@@ -676,7 +639,6 @@
         Rooms();
     }));
 
-    // 新訊息：開對話框，什麼都還沒勾
     One('#msNewOpen').addEventListener('click', () => {
         now.chosen = [];
         One('#msWhom').value = '';
@@ -685,106 +647,79 @@
         People();
         bootstrap.Modal.getOrCreateInstance(fresh).show();
     });
-    // 對話框打開時收起畫面上的提示框：遮罩蓋住按鈕後滑鼠移開不會觸發，提示框會留在對話框上面
     [fresh, pick].forEach((one) => one.addEventListener('show.bs.modal', () => Untip(document)));
     fresh.addEventListener('shown.bs.modal', () => One('#msWhom').focus());
     One('#msWhom').addEventListener('input', () => { clearTimeout(whomTimer); whomTimer = setTimeout(People, 250); });
-    One('#msWhomRows').addEventListener('change', (event) => [event.target.closest('[data-peer]')].filter(Boolean).forEach((one) => {
+    One('#msWhomRows').addEventListener('change', (event) => {
+        const one = event.target;
         now.chosen = one.checked ? now.chosen.concat({ peer: one.dataset.peer, name: one.dataset.name }) : now.chosen.filter((each) => each.peer !== one.dataset.peer);
         Chosen();
         People();
-    }));
+    });
     One('#msNewForm').addEventListener('submit', (event) => {
         event.preventDefault();
         if (now.chosen.length === 0) { return; }
         const form = event.target;
         window.Sending(form, true, event.submitter);
-        Post(box.dataset.group, { members: now.chosen.map((one) => one.peer).join(' '), name: One('#msGroupName').value }).then((done) => {
-            if (!done) { One('#msWhomHelp').textContent = One('#msBarText').textContent; One('#msWhomHelp').className = 'sp-warn'; Bar(''); return; }
+        Post(box.dataset.group, { member_ids: now.chosen.map((one) => one.peer), name: One('#msGroupName').value }).then((done) => {
+            if (!done) { One('#msWhomHelp').textContent = now.said; One('#msWhomHelp').className = 'sp-warn'; Bar(''); return; }
             One('#msWhomHelp').textContent = '把同事加進對話';
             One('#msWhomHelp').className = 'sp-cap';
             bootstrap.Modal.getOrCreateInstance(fresh).hide();
             const group = done.id.startsWith('g');
-            [now.kind === 'one' && group, now.kind === 'group' && !group].filter(Boolean).forEach(() => One('[data-kind="all"]', side).click());
+            if (now.kind === (group ? 'one' : 'group')) { One('[data-kind="all"]', side).click(); }
             Open(done.id);
         }).finally(() => window.Sending(form, false));
     });
 
-    // 轉發：搜尋名字、點一個對話就傳過去
     pick.addEventListener('shown.bs.modal', () => One('#msTo').focus());
     One('#msTo').addEventListener('input', () => { clearTimeout(toTimer); toTimer = setTimeout(Targets, 250); });
-    One('#msToRows').addEventListener('click', (event) => [event.target.closest('[data-room]')].filter(Boolean).forEach((one) => {
-        Post(box.dataset.forward, { id: now.moving, room: one.dataset.room }).then((done) => {
+    One('#msToRows').addEventListener('click', (event) => {
+        const one = event.target.closest('[data-room]');
+        if (!one) { return; }
+        Post(box.dataset.forward, { source_id: now.moving, room: one.dataset.room }).then((done) => {
             bootstrap.Modal.getOrCreateInstance(pick).hide();
             if (!done) { return; }
             Settle(() => Promise.all([one.dataset.room === now.room ? Talk(false) : Promise.resolve(), Rooms(), Gear()])).then(() => Bar(done.message));
         });
-    }));
+    });
 
-    // 中間：名字那一列的回清單、收起或展開工具欄；一則訊息的動作；點一則，那一則右上角的一排出現，再點一下收起來
     body.addEventListener('click', (event) => {
         const act = event.target.closest('[data-act]');
         const row = event.target.closest('.ms-msg');
         if (event.target.closest('#msBack')) { now.pane = 'list'; Lay(); return; }
         if (event.target.closest('#msPanelClose')) { now.gear = ''; now.pane = 'talk'; Lay(); return; }
         if (event.target.closest('#msPanelOpen')) { now.gear = now.last; now.pane = 'tool'; Lay(); Gear(); return; }
-        if (act && row) { [bootstrap.Tooltip.getInstance(act)].filter(Boolean).forEach((tip) => tip.dispose()); acts[act.dataset.act](row, act); return; }
+        if (act && row) { bootstrap.Tooltip.getInstance(act)?.dispose(); acts[act.dataset.act](row, act); return; }
         if (row && !event.target.closest('a, button')) {
             All('.ms-msg.ms-on', body).filter((one) => one !== row).forEach((one) => one.classList.remove('ms-on'));
             row.classList.toggle('ms-on');
-            // 觸控時那一排出現在那一則的下面：最後一則的那一排捲進看得到的地方
-            [One('.ms-acts', row)].filter(() => row.classList.contains('ms-on')).forEach((acts) => acts.scrollIntoView({ block: 'nearest' }));
+            if (row.classList.contains('ms-on')) { One('.ms-acts', row)?.scrollIntoView({ block: 'nearest' }); }
         }
     });
     document.addEventListener('click', (event) => {
-        [event.target.closest('.ms-msg, [data-jump]')].filter((one) => !one).forEach(() => All('.ms-msg.ms-on', body).filter((one) => String(now.mode.id) !== one.dataset.msg).forEach((one) => one.classList.remove('ms-on')));
-        [emoji.classList.contains('show') && !event.target.closest('#msEmoji, #msEmojiOpen')].filter(Boolean).forEach(() => Emoji(false));
+        if (!event.target.closest('.ms-msg, [data-jump]')) { Marks(); }
+        if (emoji.classList.contains('show') && !event.target.closest('#msEmoji, #msEmojiOpen')) { Emoji(false); }
     });
 
-    // 打字框：Enter 送出、Shift+Enter 換行，觸控的 Enter 是換行；打字、貼上檔案、拖進來的檔案；附上檔案；表情
-    note.enterKeyHint = touch() ? 'enter' : 'send';
-    note.addEventListener('input', Ready);
-    note.addEventListener('keydown', (event) => {
-        if (event.key !== 'Enter' || event.shiftKey || event.isComposing || touch()) { return; }
-        event.preventDefault();
-        Send();
-    });
-    note.addEventListener('paste', (event) => {
-        const files = [...event.clipboardData.files];
-        if (files.length === 0 || event.clipboardData.getData('text/plain') !== '') { return; }
-        event.preventDefault();
-        files.forEach(Take);
-    });
-    One('#msSend').addEventListener('submit', (event) => { event.preventDefault(); Send(); });
-    const write = One('.ms-write');
-    const ready = () => Boolean(One('#msWho', body)) && !note.disabled && One('#msWho', body).dataset.found === 'true';
-    ['dragenter', 'dragover'].forEach((name) => write.addEventListener(name, (event) => {
-        if (!event.dataTransfer.types.includes('Files') || !ready()) { return; }
-        event.preventDefault();
-        event.dataTransfer.dropEffect = 'copy';
-        write.classList.add('ms-drop');
-    }));
-    write.addEventListener('dragleave', (event) => [event.relatedTarget].filter((one) => !one || !write.contains(one)).forEach(() => write.classList.remove('ms-drop')));
-    write.addEventListener('drop', (event) => {
-        write.classList.remove('ms-drop');
-        if (!event.dataTransfer.types.includes('Files') || !ready()) { return; }
-        event.preventDefault();
-        [...event.dataTransfer.files].forEach(Take);
-    });
+    note.addEventListener('send', Send);
     One('#msCalm').addEventListener('click', Calm);
-    One('#msUndo').addEventListener('click', () => [now.undo].filter(Boolean).forEach((undo) => { now.undo = null; undo(); }));
-    One('#msAttach').addEventListener('click', () => file.click());
-    file.addEventListener('change', () => { const files = [...file.files]; file.value = ''; files.forEach(Take); });
+    One('#msUndo').addEventListener('click', () => {
+        const undo = now.undo;
+        now.undo = null;
+        undo();
+    });
     One('#msEmojiOpen').addEventListener('click', () => Emoji(!emoji.classList.contains('show')));
-    emoji.addEventListener('click', (event) => [event.target.closest('[data-emoji]')].filter(Boolean).forEach((one) => {
+    emoji.addEventListener('click', (event) => {
+        const one = event.target.closest('[data-emoji]');
+        if (!one) { return; }
         const char = one.dataset.emoji;
-        const from = note.selectionStart;
-        const to = note.selectionEnd;
+        const from = note.box.selectionStart;
+        const to = note.box.selectionEnd;
         note.value = note.value.slice(0, from) + char + note.value.slice(to);
         note.focus();
-        note.setSelectionRange(from + char.length, from + char.length);
-        Ready();
-    }));
+        note.box.setSelectionRange(from + char.length, from + char.length);
+    });
     [emoji, One('#msEmojiOpen')].forEach((one) => one.addEventListener('keydown', (event) => {
         if (event.key !== 'Escape' || !emoji.classList.contains('show')) { return; }
         Emoji(false);
@@ -792,8 +727,8 @@
     }));
     window.addEventListener('resize', () => Emoji(false));
     One('#main').addEventListener('scroll', () => Emoji(false));
+    body.addEventListener('scroll', Earlier, true);
 
-    // 工具欄：按最上面的一個工具，底下換成它；窄螢幕的回對話；鎖上；鑰匙；文件的搜尋、點開一段；點一個捲到那一則；取消釘選
     tool.addEventListener('click', (event) => {
         const gear = event.target.closest('[data-gear]');
         const jump = event.target.closest('[data-jump]');
@@ -804,43 +739,39 @@
         if (event.target.closest('#msLock')) { now.vault = null; now.key = null; now.form = false; Gone(null); Logins(); Lay(); return; }
         if (event.target.closest('[data-login-back]')) { Back(); return; }
         if (event.target.closest('#msLoginAdd, #msLoginFirst')) { Edit(null); return; }
-        if (event.target.closest('#msLoginUndo')) { [now.gone].filter(Boolean).forEach((gone) => { Gone(null); Post(box.dataset.vaultRestore, { id: gone.id }).then((done) => done && Reload()); }); return; }
+        if (event.target.closest('#msLoginUndo')) { const gone = now.gone; Gone(null); Post(box.dataset.vaultRestore, { id: gone.id }).then((done) => done && Reload()); return; }
         if (jump) { Jump(jump.dataset.jump); return; }
         if (shelf) { now.shelf = shelf.dataset.shelf; Files(); return; }
         if (unpin) { Post(box.dataset.unpin, { id: unpin.dataset.unpin }).then((done) => done && Promise.all([Talk(true), Pins()])); }
     });
     One('#msKey').addEventListener('submit', (event) => { event.preventDefault(); Unlock(); });
-    One('#msKeyIn').addEventListener('input', () => [One('#msKeySays')].filter((says) => says.classList.contains('sp-warn')).forEach((says) => Say(says, [One('#msKeyIn')], '')));
+    One('#msKeyIn').addEventListener('input', () => Say(One('#msKeySays'), [One('#msKeyIn')], ''));
 
-    // 設定鑰匙：按建立時檢查；錯過一次之後邊打邊檢查，改對了錯誤馬上拿掉
     One('#msSetKey').addEventListener('submit', (event) => { event.preventDefault(); CreateVault(); });
-    ['#msSetKeyIn', '#msSetKeyTwice'].forEach((name) => One(name).addEventListener('input', () => [One('#msSetKeySays')]
-        .filter((says) => says.classList.contains('sp-warn')).forEach((says) => Say(says, [One('#msSetKeyIn'), One('#msSetKeyTwice')], KeyWrong()))));
+    ['#msSetKeyIn', '#msSetKeyTwice'].forEach((name) => One(name).addEventListener('input', () => {
+        if (One('#msSetKeySays').classList.contains('sp-warn')) { Say(One('#msSetKeySays'), [One('#msSetKeyIn'), One('#msSetKeyTwice')], KeyWrong()); }
+    }));
 
-    // 新增、編輯帳密的表單：名稱錯過一次之後邊打邊檢查；顯示密碼；Esc 回帳密；刪除；儲存。記下最後一下是鍵盤還是滑鼠、手指，回帳密時決定焦點要不要移
     document.addEventListener('keydown', () => { hand = 'key'; }, true);
     document.addEventListener('pointerdown', () => { hand = 'pointer'; }, true);
-    login.addEventListener('keydown', (event) => [event.key === 'Escape'].filter(Boolean).forEach(() => { event.preventDefault(); Back(); }));
-    One('#msLoginTitle').addEventListener('input', () => [One('#msLoginTitleSays')].filter((says) => says.classList.contains('sp-warn'))
-        .forEach((says) => Say(says, [One('#msLoginTitle')], One('#msLoginTitle').value.trim() === '' ? '要填名稱' : '')));
+    login.addEventListener('keydown', (event) => { if (event.key === 'Escape') { event.preventDefault(); Back(); } });
+    One('#msLoginTitle').addEventListener('input', () => {
+        if (One('#msLoginTitleSays').classList.contains('sp-warn')) { Say(One('#msLoginTitleSays'), [One('#msLoginTitle')], One('#msLoginTitle').value.trim() === '' ? '要填名稱' : ''); }
+    });
     One('#msLoginShow').addEventListener('click', () => Show(One('#msLoginPass').type === 'password'));
     One('#msLoginDrop').addEventListener('click', DropLogin);
     One('#FormDataLogin').addEventListener('submit', (event) => { event.preventDefault(); SaveLogin(); });
     One('#msLook').addEventListener('input', () => { clearTimeout(lookTimer); lookTimer = setTimeout(() => { now.look = One('#msLook').value; Files(); }, 250); });
 
-    // 別人做的事：對話裡的選單關了補畫等著的；回到這一頁時比一次；沒接上時每 10 秒、接著時每 60 秒也比一次，斷掉沒再接的重接
-    body.addEventListener('hidden.bs.dropdown', () => [again].filter(Boolean).forEach(() => { again = false; Sync(); }));
-    document.addEventListener('visibilitychange', () => [document.visibilityState === 'visible'].filter(Boolean).forEach(() => Sync()));
+    body.addEventListener('hidden.bs.dropdown', () => { if (again) { again = false; Sync(); } });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { Sync(); } });
     setInterval(() => {
         const open = stream && stream.readyState === EventSource.OPEN;
-        [stream && stream.readyState === EventSource.CLOSED].filter(Boolean).forEach(() => { stream.close(); Listen(); });
-        [!open || Date.now() - synced >= 60000].filter(Boolean).forEach(() => Sync());
+        if (stream && stream.readyState === EventSource.CLOSED) { Listen(); }
+        if (!open || Date.now() - synced >= 60000) { Sync(); }
     }, 10000);
 
-    // 一打開：寬螢幕中間是跟自己的對話，右邊工具欄展開著；窄螢幕是清單。頁面只有空的容器，清單、對話、文件、釘選跟站台要同一支部分視圖畫，
-    // 對話的名字、打字框空的時候寫的字跟著對話一起來；畫好再接上即時更新
     Lay();
-    Chips();
     Ready();
     Logins();
     Settle(() => Promise.all([Talk(false), Rooms(), Files(), Pins()])).then(Listen);

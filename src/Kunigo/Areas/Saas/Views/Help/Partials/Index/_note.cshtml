@@ -1,6 +1,6 @@
-@model Kunigo.Areas.Saas.Core.HelpBlock
-@* 提醒：容易漏看、做錯會有事的一段 *@
+@* 提醒：讓人員不漏看做錯會有事的一段 *@
+@model Models.Shared.vw_help
 <div class="alert alert-light border d-flex gap-2" role="note">
     <i data-lucide="info" class="flex-shrink-0 text-primary"></i>
-    <div>@Model.text</div>
+    <div>@Model.body</div>
 </div>

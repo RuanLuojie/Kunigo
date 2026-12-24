@@ -1,1 +1,1 @@
-{ "source": "src/Kunigo", "deploy": ["Server"] }
+{ "deploy": { "Server": "src/Kunigo" } }

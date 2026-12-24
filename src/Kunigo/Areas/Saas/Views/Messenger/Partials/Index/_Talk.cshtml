@@ -1,24 +1,24 @@
-@model Kunigo.Areas.Saas.Logic.MessengerLogic.Talk
-@* 中間的對話：名字那一列和每一則訊息（舊的在上、新的在下，只有這一塊捲）。
-   名字那一列：窄螢幕左邊是回清單，寬螢幕是頭像；群組名字後面小字寫幾個人；右邊是收起、展開工具欄（哪一顆看得到由 Messenger.js 照工具欄開著沒決定）。
-   msWho 的 data-room 是這個對話的代號，data-hint 是輸入框空的時候寫的字（不能再傳時寫原因），data-closed 是對方的帳號刪除、停用了不能再傳，data-mark 是對話的版本。
-   每一則：data-msg 是編號，data-type 是種類，data-mine 是不是自己傳的，data-text 是複製、修改用的字。
-   右上角一排是回覆、轉發、「⋯」；「⋯」的選單照種類和是不是自己傳的列出能做的事（data-act 是要做的事）。 *@
+@* 對話內容：讓人員看中間這個對話的每一則和能做的事 *@
+@model Kunigo.Areas.Saas.Store.PageQuery.Found<Models.Kunigo.vw_message>
+@{
+    var room = ViewData["room"] as Models.Kunigo.vw_message;
+    var closed = !string.IsNullOrEmpty(room?.closed_text);
+}
 <div class="ms-head d-flex align-items-center gap-2 px-3 py-2 border-bottom flex-shrink-0">
     <div class="d-md-none"><button type="button" class="btn square-control-md d-inline-flex align-items-center justify-content-center text-body-secondary flex-shrink-0" id="msBack" aria-label="回清單" title="回清單" data-bs-toggle="tooltip"><i data-lucide="arrow-left" aria-hidden="true"></i></button></div>
     <span class="d-none d-md-flex">
-        @if (Model.room.group)
+        @if (room?.room_type == "group")
         {
             <span class="square-row rounded-circle bg-body-tertiary text-body-secondary d-flex align-items-center justify-content-center flex-shrink-0" aria-hidden="true"><i data-lucide="users" aria-hidden="true"></i></span>
         }
         else
         {
-            <span class="square-row rounded-circle bg-body-tertiary text-body-secondary fw-semibold d-flex align-items-center justify-content-center flex-shrink-0" aria-hidden="true">@Model.room.letter</span>
+            <span class="square-row rounded-circle bg-body-tertiary text-body-secondary fw-semibold d-flex align-items-center justify-content-center flex-shrink-0" aria-hidden="true">@room?.letter</span>
         }
     </span>
     <div class="flex-fill ms-fit d-flex align-items-baseline gap-2">
-        <h2 class="fs-body m-0 ms-cell" id="msWho" data-room="@Model.room.key" data-hint="@Model.hint" data-closed="@(Model.closed ? "true" : "false")" data-mark="@Model.mark" data-found="@(Model.found ? "true" : "false")">@Model.room.name@Model.room.tail</h2>
-        <span class="sp-cap text-nowrap" id="msSize">@Model.room.size</span>
+        <h2 class="fs-body m-0 ms-cell" id="msWho" data-room="@room?.room_key" data-hint="@(closed ? room?.closed_text : room?.hint_text)" data-closed="@(closed ? "true" : "false")" data-mark="@room?.mark" data-found="@(room != null ? "true" : "false")">@room?.name@room?.tail</h2>
+        <span class="sp-cap text-nowrap" id="msSize">@room?.member_text</span>
     </div>
     <div class="d-flex flex-shrink-0" id="msGears">
         <button type="button" class="btn square-control-md d-none align-items-center justify-content-center text-body-secondary flex-shrink-0" id="msPanelClose" aria-expanded="true" aria-controls="msTool" aria-label="收起工具欄" title="收起工具欄" data-bs-toggle="tooltip"><i data-lucide="panel-right-close" aria-hidden="true"></i></button>
@@ -26,26 +26,26 @@
     </div>
 </div>
 
-<div class="flex-fill overflow-auto ms-pane py-2" id="msScroll">
+<div class="flex-fill overflow-auto ms-pane py-2" id="msScroll" data-older="@(Model.skip > 0 ? "true" : "false")">
     @foreach (var one in Model.rows)
     {
-        var wide = Math.Max(1, one.width);
-        var tall = Math.Max(1, one.height);
+        var wide = Math.Max(1, one.width ?? 0);
+        var tall = Math.Max(1, one.height ?? 0);
         var link = Url.Action("Attachment", new { id = one.id });
-        <div class="ms-msg position-relative d-flex gap-3 px-3 py-2" data-msg="@one.id" data-type="@one.type" data-mine="@(one.mine ? "true" : "false")" data-text="@(one.type == "text" ? one.text : string.Empty)" data-word="@one.word" data-who="@one.who">
+        <div class="ms-msg position-relative d-flex gap-3 px-3 py-2" data-msg="@one.id" data-type="@one.type" data-mine="@(one.mine == true ? "true" : "false")" data-text="@(one.type == "text" ? one.text : string.Empty)" data-word="@one.word" data-who="@one.name">
             <span class="square-row rounded-circle bg-body-tertiary text-body-secondary fw-semibold d-flex align-items-center justify-content-center flex-shrink-0" aria-hidden="true">@one.letter</span>
             <div class="flex-fill ms-fit">
-                @if (one.replied)
+                @if (one.reply_id != null)
                 {
                     <div class="sp-cap ms-cell"><i data-lucide="corner-up-right" aria-hidden="true"></i> <span class="fw-semibold">@one.reply_name</span> @one.reply_text</div>
                 }
-                @if (one.forwarded)
+                @if (one.forwarded == true)
                 {
                     <div class="sp-cap"><i data-lucide="forward" aria-hidden="true"></i> 轉發</div>
                 }
-                <div class="d-flex align-items-baseline gap-2">
-                    <span class="fw-semibold">@one.who</span><span class="sp-cap">@one.at</span>
-                    @if (one.pinned)
+                <div class="d-flex flex-wrap align-items-baseline column-gap-2">
+                    <span class="fw-semibold text-break">@one.name</span><span class="sp-cap text-nowrap">@one.at_text</span>
+                    @if (one.state == "pinned")
                     {
                         <span class="sp-cap" title="已釘選"><i data-lucide="pin" aria-hidden="true"></i><span class="visually-hidden">已釘選</span></span>
                     }
@@ -63,7 +63,7 @@
                     case "file":
                         <a class="card ms-doc d-inline-flex flex-row align-items-center gap-2 px-2 py-1 mw-100" href="@Url.Action("Attachment", new { id = one.id, save = "1" })" download="@one.title" title="下載">
                             <i data-lucide="file-text" class="text-body-secondary flex-shrink-0" aria-hidden="true"></i>
-                            <span class="ms-fit"><span class="d-block fw-semibold ms-cell">@one.title</span><span class="d-block sp-cap ms-cell">@one.size</span></span>
+                            <span class="ms-fit"><span class="d-block fw-semibold ms-cell">@one.title</span><span class="d-block sp-cap ms-cell">@one.size_text</span></span>
                         </a>
                         break;
                     case "photo":
@@ -87,7 +87,7 @@
                     <ul class="dropdown-menu dropdown-menu-end" role="menu">
                         <li role="presentation"><button type="button" class="dropdown-item d-flex align-items-center gap-2" role="menuitem" data-act="reply"><i data-lucide="reply" aria-hidden="true"></i><span>回覆</span></button></li>
                         <li role="presentation"><button type="button" class="dropdown-item d-flex align-items-center gap-2" role="menuitem" data-act="forward"><i data-lucide="forward" aria-hidden="true"></i><span>轉發</span></button></li>
-                        @if (one.pinned)
+                        @if (one.state == "pinned")
                         {
                             <li role="presentation"><button type="button" class="dropdown-item d-flex align-items-center gap-2" role="menuitem" data-act="unpin"><i data-lucide="pin-off" aria-hidden="true"></i><span>取消釘選</span></button></li>
                         }
@@ -99,11 +99,11 @@
                         {
                             <li role="presentation"><button type="button" class="dropdown-item d-flex align-items-center gap-2" role="menuitem" data-act="copy"><i data-lucide="copy" aria-hidden="true"></i><span>複製文字</span></button></li>
                         }
-                        @if (one.mine && one.type == "text")
+                        @if (one.mine == true && one.type == "text")
                         {
                             <li role="presentation"><button type="button" class="dropdown-item d-flex align-items-center gap-2" role="menuitem" data-act="edit"><i data-lucide="pencil" aria-hidden="true"></i><span>修改</span></button></li>
                         }
-                        @if (one.mine)
+                        @if (one.mine == true)
                         {
                             <li role="presentation"><button type="button" class="dropdown-item d-flex align-items-center gap-2 text-danger" role="menuitem" data-act="delete"><i data-lucide="trash-2" aria-hidden="true"></i><span>刪除</span></button></li>
                         }
@@ -114,6 +114,6 @@
     }
     @if (Model.rows.Count == 0)
     {
-        <div class="px-3 py-5 text-center sp-cap">@(Model.found ? "還沒有訊息" : "找不到這個對話")</div>
+        <div class="px-3 py-5 text-center sp-cap">@(room != null ? "還沒有訊息" : "找不到這個對話")</div>
     }
 </div>

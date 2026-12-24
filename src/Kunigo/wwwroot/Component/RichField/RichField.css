@@ -1,9 +1,4 @@
-/* RichField.css｜<rich-field> 和 <rich-view> 的樣子
-   編輯框和輸入框同一套：細框、radius-sm、正在打時框變強調色；plain 的沒有外框（例：寫信的內文，跟上面的欄位一樣只有線）。
-   框上面一列圖示工具（control-md，觸控時 44），一組一組之間一條短直線；滑鼠移上去、按下各蓋一層黑色透明；
-   亮著的工具（游標所在的字有這個格式、選單或那一行開著）淺強調色底、強調色圖示；一列放不下就往右捲。
-   框下面那一行一直在：左邊寫原因（紅字、警示圖示），右邊字數，畫面不跳。顏色、尺寸取 Layout.css 的代幣。 */
-
+/* <rich-field>、<rich-view> 樣式：有格式的編輯框和顯示框 */
 rich-field {
     display: block;
     min-width: 0;
@@ -21,7 +16,7 @@ rich-field {
 }
 
 .rf:has(.rf-edit:focus) {
-    border-color: var(--accent);
+    border-color: var(--accent-text);
 }
 
 rich-field[plain] .rf {
@@ -30,7 +25,6 @@ rich-field[plain] .rf {
     border-radius: 0;
 }
 
-/* 工具列：一列，放不下往右捲；內容很長往下捲時留在最上面 */
 .rf-bar {
     position: sticky;
     top: 0;
@@ -52,7 +46,6 @@ rich-field[plain] .rf-bar {
     border-radius: 0;
 }
 
-/* 一組工具和下一組之間一條短直線 */
 .rf-gap {
     flex: none;
     align-self: stretch;
@@ -61,7 +54,6 @@ rich-field[plain] .rf-bar {
     background: var(--line-strong);
 }
 
-/* 圖示工具：沒有框；滑鼠移上去、按下各蓋一層黑色透明 */
 .rf-tool {
     --bs-btn-color: var(--fg-muted);
     --bs-btn-hover-color: var(--fg);
@@ -77,14 +69,13 @@ rich-field[plain] .rf-bar {
     border-radius: var(--radius-sm);
 }
 
-/* 亮著：淺強調色底、強調色圖示；滑鼠移上去再蓋一層 */
 .rf-tool[aria-pressed="true"],
 .rf-tool[aria-expanded="true"] {
-    --bs-btn-color: var(--accent);
+    --bs-btn-color: var(--accent-text);
     --bs-btn-bg: var(--accent-bg);
-    --bs-btn-hover-color: var(--accent);
+    --bs-btn-hover-color: var(--accent-text);
     --bs-btn-hover-bg: var(--accent-bg);
-    --bs-btn-active-color: var(--accent);
+    --bs-btn-active-color: var(--accent-text);
     --bs-btn-active-bg: var(--accent-bg);
 }
 
@@ -104,13 +95,11 @@ rich-field[plain] .rf-bar {
     flex: none;
 }
 
-/* 字的顏色那一顆：圖示底下那條線是游標所在的字現在的顏色 */
 .rf-tool[data-act="color"] .rf-icon path:last-child {
     stroke: var(--rf-now, currentColor);
     stroke-width: 3;
 }
 
-/* 工具列下面那一行（打網址、圖片大小）：一行，放不下換行 */
 .rf-row {
     display: flex;
     flex: none;
@@ -134,7 +123,6 @@ rich-field[plain] .rf-row {
     min-width: 0;
 }
 
-/* 打字的地方：字照內文；空的時候淡淡寫提示字 */
 .rf-edit {
     position: relative;
     display: flow-root;
@@ -158,7 +146,7 @@ rich-field[plain] .rf-edit {
 }
 
 .rf-edit a {
-    color: var(--accent);
+    color: var(--accent-text);
 }
 
 .rf-edit img {
@@ -167,13 +155,11 @@ rich-field[plain] .rf-edit {
     vertical-align: bottom;
 }
 
-/* 點了的那張圖：一圈強調色 */
 .rf-edit img.rf-chosen {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--accent-text);
     outline-offset: 2px;
 }
 
-/* 字的大小：編輯時是 font size 2、3、5，大小照內文算，外層有大小也不疊上去 */
 .rf-edit font[size="2"],
 .rf-size-small {
     font-size: calc(var(--text-body) * .8);
@@ -188,7 +174,6 @@ rich-field[plain] .rf-edit {
     font-size: calc(var(--text-body) * 1.25);
 }
 
-/* 框下面那一行：一直留一行的高度；左邊原因（紅字、警示圖示），右邊字數 */
 .rf-foot {
     display: flex;
     flex: none;
@@ -224,7 +209,6 @@ rich-field[plain] .rf-foot {
     color: var(--danger);
 }
 
-/* 字的大小、顏色的選單：popover 畫在最上層，位置由 Place() 照按鈕算；打勾的那一項前面一個勾、SemiBold */
 .rf-menu {
     position: fixed;
     inset: auto;
@@ -257,7 +241,6 @@ rich-field[plain] .rf-foot {
     border-radius: 2px;
 }
 
-/* <rich-view>：iframe 沒有框、高度跟著內容 */
 rich-view {
     display: block;
     min-width: 0;

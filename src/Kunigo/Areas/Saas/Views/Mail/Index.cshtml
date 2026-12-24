@@ -1,26 +1,17 @@
+@* 信件頁：讓 IT 看 Kunigo 排進來的每一封信寄得怎樣，寄不出去的重寄 *@
 @{
     Layout = "_Layout";
+    Context.Response.Opens("img-src");
     ViewData["Title"] = "信件";
 }
 
-@section Styles {
-    <link rel="stylesheet" href="~/lib/datatables/dist/css/dataTables.bootstrap5.min.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/Component/StandardPage/StandardPage.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/Component/SplitBar/SplitBar.css" asp-append-version="true" />
-}
-
-@* 信件：照公版，只看不改。查詢區、資料表、面板都由公版的程式畫，資料一次只跟站台要畫面上那一頁。 *@
 <div class="container py-3" id="mail"
-     data-list-url="@Url.Action("List")" data-log-url="@Url.Action("Log")" data-act-url="@Url.Action("Act")" data-body-url="@Url.Action("Body")">
+     data-list-url="@Url.Action("List")" data-log-url="@Url.Action("Log")" data-act-urls='@Json.Serialize(new { retry = Url.Action("Retry") })' data-body-url="@Url.Action("Body")" data-twice="@await Html.PartialAsync("_Twice")">
     @Html.AntiForgeryToken()
     <div id="page"></div>
 </div>
-@* 看一封信的面板：程式把它搬到內容區旁邊 *@
 <aside id="panel" class="offcanvas sp-panel" tabindex="-1" aria-label="信件" data-bs-backdrop="false" data-bs-scroll="true"></aside>
 
-@* 面板下面一半：信的內容。面板畫好後，程式照這一份放在欄位那一塊的下面，一開始佔面板一半的高度，跟欄位那一塊各自捲，高度不跟著信的長短變；
-   中間的線（Component/SplitBar）按住可以拖，按正中間那一顆收起信的內容，只留名稱那一列。
-   最上面一列是名稱；下面那一格放站台回的那封信（Body）：收信的人看到的樣子，密碼、加入碼遮著；那一格裡的程式不跑 *@
 <template id="mailBodySet">
     <split-bar keep="letter" fold="信的內容"></split-bar>
     <section class="d-flex flex-column overflow-hidden bg-body" aria-label="信的內容">
@@ -32,9 +23,5 @@
 </template>
 
 @section Scripts {
-    <script src="~/lib/datatables/dist/js/dataTables.min.js" asp-append-version="true"></script>
-    <script src="~/lib/datatables/dist/js/dataTables.bootstrap5.min.js" asp-append-version="true"></script>
-    <script src="~/Component/StandardPage/StandardPage.js" asp-append-version="true"></script>
-    <script src="~/Component/SplitBar/SplitBar.js" asp-append-version="true"></script>
     <script src="~/Saas/js/Mail.js" asp-append-version="true"></script>
 }

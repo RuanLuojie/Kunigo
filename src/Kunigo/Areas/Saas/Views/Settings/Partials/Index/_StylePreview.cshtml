@@ -1,0 +1,56 @@
+@* 站台樣式的預覽：照填的值畫出瀏覽器分頁、左上角、登入頁、客戶頁、分享站台網址時的樣子 *@
+@model Models.Shared.vw_site_style
+@{
+    var title = string.IsNullOrWhiteSpace(Model.title) ? "—" : Model.title;
+    var logoClass = Model.logo_plate == null ? null : "logo-plate";
+    var clientClass = Model.client_plate == null ? null : "logo-plate";
+    var logoStyle = $"background-color: {Model.logo_plate ?? "transparent"}";
+    var clientStyle = $"background-color: {Model.client_plate ?? "transparent"}";
+}
+<div class="st-look" data-ink="@Model.ink" style="@Model.theme">
+    <div class="row gx-3 gy-2">
+        <div class="col-12 col-md-4 d-flex flex-column gap-2">
+            <figure class="m-0 st-tabs">
+                <figcaption class="sp-cap mb-1">瀏覽器分頁</figcaption>
+                <div class="d-flex flex-column gap-2">
+                    <div class="st-strip" data-tone="light"><span class="st-tab"><img src="@Model.tab_url" alt="" /><span class="text-truncate">登入 - @title</span></span></div>
+                    <div class="st-strip" data-tone="dark"><span class="st-tab"><img src="@Model.tab_url" alt="" /><span class="text-truncate">登入 - @title</span></span></div>
+                </div>
+            </figure>
+
+            <figure class="m-0 st-corner">
+                <figcaption class="sp-cap mb-1">左上角</figcaption>
+                <div class="border rounded overflow-hidden bg-body">
+                    <div class="h-bar d-flex align-items-center gap-2 px-3 border-bottom"><img class="logo-line flex-shrink-0 @logoClass" src="@Model.logo_url" style="@logoStyle" alt="" /><span class="fw-semibold text-truncate">@title</span></div>
+                    <div class="p-2"><div class="st-here px-2 rounded text-truncate">監控台</div></div>
+                </div>
+            </figure>
+        </div>
+        <div class="col-12 col-md-4 d-flex flex-column gap-2">
+            <figure class="m-0 st-login">
+                <figcaption class="sp-cap mb-1">登入頁</figcaption>
+                <div class="position-relative border rounded overflow-hidden d-flex p-3 st-wall" style="@(Model.wall_color == null ? null : $"background-color: {Model.wall_color}")">
+                    <img class="position-absolute top-0 start-0 w-100 h-100 object-fit-cover" src="@Model.wall_url" alt="" hidden="@(Model.wall_color != null)" />
+                    <div class="position-relative m-auto p-3 bg-body rounded st-card">
+                        <div class="d-flex align-items-center gap-2 mb-2"><img class="logo-line flex-shrink-0 @logoClass" src="@Model.logo_url" style="@logoStyle" alt="" /><span class="fw-semibold text-break">登入 @title</span></div>
+                        <span class="btn btn-primary w-100 st-press">登入</span>
+                    </div>
+                </div>
+            </figure>
+        </div>
+        <div class="col-12 col-md-4 d-flex flex-column gap-2">
+            <figure class="m-0 st-client">
+                <figcaption class="sp-cap mb-1">客戶頁</figcaption>
+                <div class="border rounded bg-body h-bar d-flex align-items-center gap-2 px-3 overflow-hidden"><img class="logo-line flex-shrink-0 @clientClass" src="@Model.client_url" style="@clientStyle" alt="" /><span class="fw-semibold text-truncate me-auto">訂位網站</span><span class="st-here px-2 rounded text-nowrap">樣品</span></div>
+            </figure>
+
+            <figure class="m-0 st-share">
+                <figcaption class="sp-cap mb-1">站台網址貼到 LINE</figcaption>
+                <div class="border rounded overflow-hidden bg-body d-flex">
+                    <img class="object-fit-cover flex-shrink-0 @(Model.share == null ? "st-square" : "st-wide")" src="@Model.share_url" alt="" />
+                    <div class="px-2 py-1 overflow-hidden"><div class="fw-semibold text-truncate">@title</div><div class="sp-cap st-two">@Model.description</div></div>
+                </div>
+            </figure>
+        </div>
+    </div>
+</div>

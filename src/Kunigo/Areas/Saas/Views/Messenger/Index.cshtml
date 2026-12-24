@@ -1,4 +1,5 @@
-@model Kunigo.Areas.Saas.Logic.MessengerLogic.Page
+@* 通訊頁：讓人員跟同事傳訊息、看對話，用工具欄的保險箱、文件、釘選 *@
+@model Models.Kunigo.vw_message
 @{
     Layout = "_Layout";
     ViewData["Title"] = "通訊";
@@ -7,21 +8,14 @@
 }
 
 @section Styles {
-    <link rel="stylesheet" href="~/Component/StandardPage/StandardPage.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/Saas/css/Messenger.css" asp-append-version="true" />
 }
 
-@* 通訊：跟同事傳訊息，跟自己的對話當備忘錄用。一個框裡三欄，四邊留一樣的邊，整頁不捲，每一欄自己捲：
-   左邊是搜尋、「工具」選單（顯示全部、個人、群組）、新訊息和每一個對話（_Rooms）；中間是點開的那個對話（_Talk）和最下面的打字框；
-   右邊是工具欄：鑰匙（保險箱，加密、解開都在這台瀏覽器做；新增、編輯帳密是 _FormDataLogin，工具欄換成那份表單）、文件（_Files）、釘選（_Pins），可以展開、收起。
-   這一頁只畫外框和空的容器：清單、對話、文件、釘選打開後和之後換內容，都由 Messenger.js 跟站台要同一支部分視圖畫；對話的名字、打字框空的時候寫的字在 _Talk 裡，跟對話一起來，容器空著時什麼字都不顯示。
-   窄螢幕一次只看一欄。新訊息、轉發是 Bootstrap Modal，裡面的每一列是 _Targets。msDo 只帶著防偽欄位，要送給站台的事都用它送；
-   框上的 data- 是那些事的網址，data-keyed 是有沒有保險箱。別人傳、改、刪、釘選時站台從 data-stream 推來是哪一個對話，data-marks 是每個對話的版本。 *@
 <div class="container-fluid p-3 d-flex flex-column ms-fill" id="messenger">
     <h1 class="visually-hidden">通訊</h1>
     <form id="msDo" method="post" asp-action="Send" hidden></form>
 
-    <div class="ms-box ms-fill card d-flex flex-row overflow-hidden" id="msBox" data-me="@Model.me" data-keyed="@(Model.keyed ? "true" : "false")" data-lost="連不上站台，等一下再試一次"
+    <div class="ms-box ms-fill card d-flex flex-row overflow-hidden" id="msBox" data-me="@Model.room_key" data-most="@Model.most_members" data-keyed="@(ViewData["keyed"] is true ? "true" : "false")"
          data-rooms="@Url.Action("Rooms")" data-talk="@Url.Action("Talk")" data-pins="@Url.Action("Pins")" data-files="@Url.Action("Files")"
          data-targets="@Url.Action("Targets")" data-secret="@Url.Action("Secret")" data-vault="@Url.Action("Vault")"
          data-send="@Url.Action("Send")" data-attach="@Url.Action("Attach")" data-card="@Url.Action("Card")" data-forward="@Url.Action("Forward")"
@@ -29,8 +23,7 @@
          data-pin="@Url.Action("Pin")" data-unpin="@Url.Action("Unpin")" data-group="@Url.Action("Group")" data-marks="@Url.Action("Marks")" data-stream="@Url.Action("Stream")"
          data-vault-create="@Url.Action("VaultCreate")" data-vault-save="@Url.Action("VaultSave")" data-vault-remove="@Url.Action("VaultRemove")" data-vault-restore="@Url.Action("VaultRestore")">
 
-        @* 左邊：搜尋、對話的清單 *@
-        <nav id="msSide" class="ms-pane col-12 col-md-4 col-xl-3 bg-body flex-column d-flex" aria-label="對話的清單">
+        <nav id="msSide" class="ms-pane col-12 col-md-4 col-xl-3 bg-body flex-column d-flex" aria-label="對話清單">
             <div class="ms-head d-flex align-items-center p-2 border-bottom flex-shrink-0">
                 <div class="input-group flex-nowrap">
                     <input type="search" class="form-control" id="msFind" placeholder="搜尋或開始對話" aria-label="搜尋或開始對話" maxlength="200" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" />
@@ -59,34 +52,20 @@
             <div id="msRows" class="ms-mark overflow-auto flex-fill p-2 d-flex flex-column gap-1"></div>
         </nav>
 
-        @* 中間：點開的那個對話；名字那一列和每一則訊息是 _Talk，打字框一直在 *@
         <section id="msTalk" class="ms-pane col bg-body flex-column d-none d-md-flex" aria-labelledby="msWho">
             <div id="msTalkBody" class="d-flex flex-column ms-fill"></div>
-            @* 打字框：上面打字，底下一列左邊是附上檔案、表情，右邊是送出（送出中轉圈）；檔案可以拖到框上；上面那一行寫正在回覆、正在修改，或剛做了什麼。
-               空的時候寫的「傳送訊息給 <名字>」是 _Talk 帶來的，對話還沒來之前不寫字 *@
-            <form id="msSend" class="position-relative px-3 py-2 flex-shrink-0" autocomplete="off">
+            <div class="position-relative px-3 py-2 flex-shrink-0">
                 <div class="position-absolute bottom-100 start-0 end-0 d-flex align-items-center gap-2 px-3 py-1 bg-body-secondary sp-cap" role="status" id="msBar" hidden>
                     <span class="flex-fill ms-cell" id="msBarText"></span>
                     <button type="button" class="btn square-control-md d-inline-flex align-items-center justify-content-center text-body-secondary flex-shrink-0" id="msCalm" aria-label="取消" title="取消" data-bs-toggle="tooltip" hidden><i data-lucide="x" aria-hidden="true"></i></button>
                     <button type="button" class="btn square-control-md d-inline-flex align-items-center justify-content-center text-body-secondary flex-shrink-0" id="msUndo" aria-label="復原" title="復原" data-bs-toggle="tooltip" hidden><i data-lucide="undo-2" aria-hidden="true"></i></button>
                 </div>
-                <div class="ms-write">
-                    <div class="d-flex flex-wrap gap-2 mb-1" id="msPicked" hidden></div>
-                    <textarea class="ms-box-in" id="msNote" rows="1" aria-label="要傳的訊息" enterkeyhint="send" maxlength="4000"></textarea>
-                    <div class="d-flex gap-2 mt-1">
-                        <button type="button" class="btn square-control-lg ms-round d-inline-flex align-items-center justify-content-center flex-shrink-0" id="msAttach" aria-label="附上檔案" title="附上檔案" data-bs-toggle="tooltip"><i data-lucide="plus" aria-hidden="true"></i></button>
-                        <button type="button" class="btn square-control-lg ms-round d-inline-flex align-items-center justify-content-center flex-shrink-0" id="msEmojiOpen" aria-expanded="false" aria-controls="msEmoji" aria-label="表情" title="表情" data-bs-toggle="tooltip"><i data-lucide="smile" aria-hidden="true"></i></button>
-                        <button type="submit" class="btn square-control-lg ms-round d-inline-flex align-items-center justify-content-center flex-shrink-0 ms-auto" id="msSendBtn" aria-label="送出" title="送出" data-bs-toggle="tooltip" disabled>
-                            <span class="d-inline-flex" data-look="send"><i data-lucide="arrow-up" aria-hidden="true"></i></span>
-                            <span class="d-inline-flex" data-look="save" hidden><i data-lucide="check" aria-hidden="true"></i></span>
-                            <span class="spinner-border spinner-border-sm" data-look="busy" aria-hidden="true" hidden></span>
-                        </button>
-                    </div>
-                </div>
-            </form>
+                <message-field id="msNote" fid="msText" label="訊息內容" maxlength="4000" files disabled>
+                    <button type="button" class="btn mf-btn" id="msEmojiOpen" aria-expanded="false" aria-controls="msEmoji" aria-label="表情" title="表情" data-bs-toggle="tooltip" disabled><i data-lucide="smile" class="mf-icon" aria-hidden="true"></i></button>
+                </message-field>
+            </div>
         </section>
 
-        @* 最右邊：工具欄（鑰匙、文件、釘選），可以展開、收起 *@
         <aside id="msTool" class="ms-pane col-12 col-md col-lg-4 col-xl-3 bg-body flex-column d-none d-lg-flex" aria-label="工具欄">
             <div class="ms-head d-flex align-items-center gap-1 px-2 py-2 border-bottom flex-shrink-0">
                 <div class="d-lg-none"><button type="button" class="btn square-control-md d-inline-flex align-items-center justify-content-center text-body-secondary flex-shrink-0" id="msToolBack" aria-label="回對話" title="回對話" data-bs-toggle="tooltip"><i data-lucide="arrow-left" aria-hidden="true"></i></button></div>
@@ -98,7 +77,6 @@
                     <button type="button" class="btn square-control-md d-inline-flex align-items-center justify-content-center text-body-secondary flex-shrink-0" id="msLock" aria-label="鎖上" title="鎖上" data-bs-toggle="tooltip"><i data-lucide="lock" aria-hidden="true"></i></button>
                 </div>
             </div>
-            @* 文件：最上面一個搜尋框，打描述找圖片、打檔名找文件 *@
             <div class="p-2 flex-shrink-0" id="msLookBox" hidden>
                 <div class="input-group flex-nowrap">
                     <input type="search" class="form-control" id="msLook" placeholder="找圖片、文件，例：門禁卡" aria-label="打描述找圖片、文件" maxlength="200" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" />
@@ -106,8 +84,6 @@
                 </div>
             </div>
             <div class="flex-fill overflow-auto ms-pane" id="msToolBody">
-                @* 鑰匙，鎖著：正中間一把鎖，鎖下面是「鑰匙」那一格（名稱在左、輸入框佔滿右邊），打開的按鈕和下面那一行對齊輸入框那一欄、一樣寬；
-                   那一行平常寫說明、錯了換成錯誤 *@
                 <form id="msKey" class="d-flex flex-column p-3 h-100" autocomplete="off" data-gear-pane="key">
                     <div class="col"></div>
                     <div class="d-flex justify-content-center text-body-secondary ms-lock"><i data-lucide="lock" aria-hidden="true"></i></div>
@@ -120,8 +96,6 @@
                         </div>
                     </div>
                 </form>
-                @* 鑰匙，還沒有保險箱：鎖下面設定鑰匙、再輸入一次（名稱在左、輸入框佔滿右邊），建立的按鈕和下面那一行對齊輸入框那一欄、一樣寬；
-                   那一行平常寫鑰匙忘了找不回來、錯了換成錯誤 *@
                 <form id="msSetKey" class="d-flex flex-column p-3 h-100" autocomplete="off" data-gear-pane="key" novalidate>
                     <div class="col"></div>
                     <div class="d-flex justify-content-center text-body-secondary ms-lock"><i data-lucide="lock" aria-hidden="true"></i></div>
@@ -136,14 +110,12 @@
                         </div>
                     </div>
                 </form>
-                @* 鑰匙，打開後：最上面一行寫剛刪了哪一組和復原；一組帳密一列，點名稱編輯，右邊是登入、複製帳號、複製密碼、傳到這個對話 *@
                 <div id="msLogins" hidden>
                     <div class="d-flex align-items-center gap-2 px-3 py-1 bg-body-secondary sp-cap" role="status" id="msLoginBar" hidden>
                         <span class="flex-fill ms-cell" id="msLoginBarText"></span>
                         <button type="button" class="btn square-control-md d-inline-flex align-items-center justify-content-center text-body-secondary flex-shrink-0" id="msLoginUndo" aria-label="復原" title="復原" data-bs-toggle="tooltip"><i data-lucide="undo-2" aria-hidden="true"></i></button>
                     </div>
                     <div id="msLoginRows"></div>
-                    @* 保險箱裡還沒有帳密 *@
                     <div class="d-flex flex-column align-items-center gap-1 px-3 py-5 text-center" id="msLoginEmpty" hidden>
                         <span class="text-body-secondary"><i data-lucide="key-round" aria-hidden="true"></i></span>
                         <span class="fw-bold">保險箱還沒有帳密</span>
@@ -151,7 +123,6 @@
                         <button type="button" class="btn btn-primary d-inline-flex align-items-center gap-1 mt-2" id="msLoginFirst"><i data-lucide="plus" aria-hidden="true"></i><span>新增帳密</span></button>
                     </div>
                 </div>
-                @* 新增、編輯帳密：工具欄換成這份表單 *@
                 <partial name="Partials/Index/_FormDataLogin" />
                 <div id="msFiles" hidden></div>
                 <div id="msPins" hidden></div>
@@ -160,8 +131,7 @@
     </div>
 </div>
 
-@* 表情：一格一格，畫在最外層、照按鈕的位置固定在畫面上，不會被會捲的框裁掉 *@
-<div class="dropdown-menu dropdown-menu-end p-2" id="msEmoji" role="menu" aria-label="表情">
+<div class="float-menu p-2" id="msEmoji" role="menu" aria-label="表情">
     <div class="d-grid ms-emoji">
         @foreach (var one in emojis)
         {
@@ -170,7 +140,6 @@
     </div>
 </div>
 
-@* 一組帳密一列：打開保險箱後照解開的內容複製一份填上；名稱是按鈕（滑鼠移上去、手指按下去底色變深），點了編輯那一組；帳號在名稱下面 *@
 <template id="msLoginRow">
     <div class="d-flex align-items-center gap-2 px-3 py-2 border-bottom">
         <span class="flex-fill ms-fit d-flex flex-column align-items-start"><button type="button" class="btn text-start fw-semibold ms-name mw-100" data-login="edit"><span class="ms-cell" data-field="name"></span></button><span class="d-block sp-cap ms-cell mw-100" data-field="user"></span></span>
@@ -183,7 +152,6 @@
     </div>
 </template>
 
-@* 轉發：選要轉到哪一個對話，點了就傳 *@
 <div class="modal fade" id="msPick" tabindex="-1" aria-labelledby="msPickName" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
         <div class="modal-content">
@@ -202,27 +170,23 @@
     </div>
 </div>
 
-@* 新訊息：勾一個人開跟他的對話，勾兩個人以上建群組 *@
 <div class="modal fade" id="msNew" tabindex="-1" aria-labelledby="msNewName" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
         <form class="modal-content" id="msNewForm" autocomplete="off">
             <div class="modal-header align-items-start gap-2 px-3 py-2 border-bottom">
                 <div class="flex-fill ms-fit">
                     <h2 class="modal-title fs-body" id="msNewName">新訊息</h2>
-                    <div class="sp-cap" id="msNewCount">成員上限：1/10</div>
+                    <div class="sp-cap" id="msNewCount">成員上限：1/@Model.most_members</div>
                 </div>
                 <button type="button" class="btn square-control-md d-inline-flex align-items-center justify-content-center text-body-secondary" data-bs-dismiss="modal" aria-label="關閉" title="關閉"><i data-lucide="x" aria-hidden="true"></i></button>
             </div>
             <div class="px-3 py-2 border-bottom d-flex flex-column gap-1">
-                @* 搜尋框：勾了的人排在最前面，每一個後面的叉叉按了拿掉 *@
                 <div class="ms-whom" id="msWhomBox">
                     <input type="search" class="form-control" id="msWhom" placeholder="搜尋" aria-label="搜尋名字" aria-describedby="msWhomHelp" maxlength="200" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" />
                 </div>
                 <div class="sp-cap" id="msWhomHelp">把同事加進對話</div>
             </div>
-            @* 每個同事一列：頭像、名字、勾選的方塊，點整列就是勾 *@
             <div class="modal-body ms-mark p-2 d-flex flex-column gap-1" id="msWhomRows"></div>
-            @* 勾兩個人以上：多一個群組名稱，空的時候寫的是每個人的名字 *@
             <label class="d-flex align-items-center gap-2 px-3 py-2 border-top m-0" id="msGroup" hidden>
                 <span class="text-nowrap">群組名稱（選填）</span>
                 <input type="text" class="form-control" id="msGroupName" maxlength="30" autocomplete="off" />
@@ -235,18 +199,9 @@
     </div>
 </div>
 
-@* 新訊息的搜尋框裡，勾了的一個人：名字和拿掉的叉叉 *@
 <template id="msChip">
     <span class="d-inline-flex align-items-center border rounded ps-2 text-nowrap"><span data-field="name"></span><button type="button" class="btn square-control-md d-inline-flex align-items-center justify-content-center text-body-secondary flex-shrink-0" data-drop=""><i data-lucide="x" aria-hidden="true"></i></button></span>
 </template>
-
-@* 打字框上面，加上去還沒送的一個檔：縮圖或檔案的圖示、檔名、大小、拿掉 *@
-<template id="msChipFile">
-    <div class="ms-chip"><span class="ms-mini" data-field="mini"><i data-lucide="file-text" class="text-body-secondary" aria-hidden="true"></i></span><span class="ms-chip-name"><span class="d-block ms-cell" data-field="name"></span><span class="d-block sp-cap" data-field="size"></span></span><button type="button" class="btn square-control-md ms-round bg-transparent d-inline-flex align-items-center justify-content-center flex-shrink-0" data-drop="" aria-label="拿掉" title="拿掉"><i data-lucide="x" aria-hidden="true"></i></button></div>
-</template>
-
-@* 附上檔案用的選檔 *@
-<input type="file" id="msFile" multiple hidden />
 
 @section Scripts {
     <script src="~/Saas/js/Messenger.js" asp-append-version="true"></script>

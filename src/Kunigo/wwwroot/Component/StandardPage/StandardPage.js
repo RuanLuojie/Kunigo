@@ -1,44 +1,9 @@
 'use strict';
 
-// StandardPage.js｜公版：列資料的頁共用的一份框架——查詢區、資料表、右邊面板裡的表單、欄位設定、紀錄。
-//
-// 每一頁只給一份定義（StandardPage.Start(page)），畫面和操作都由這裡做；資料都跟站台要，一次只拿畫面上那一頁。
-//
-// page：
-//   root 畫查詢區和資料表的那一塊；panel 填資料的面板（Bootstrap 的 Offcanvas）；token 送出時帶的防偽權杖
-//   kind 這一頁的代號，跟站台要資料時帶著；one 一筆叫什麼（例：人員）；empty 一筆都沒有時寫的字
-//   name 一筆的名稱在資料的哪一欄；no 一筆的編號（查它的紀錄用）在資料的哪一欄；一筆的編號（id）是數字或一段字
-//   add:false 資料是固定幾筆，沒有「新增」；edit:false 這一頁只看不改。一筆沒有可以改的欄位時，那一列的操作是「查看」，面板標題是「查看 <名稱>」；watch(row) 有還在等結果的列時回 true，資料表每 15 秒重新要一次這一頁；watch:true 是一直都要
-//   groups 表單裡每一組名稱旁邊的說明（組名對到說明）；wire(ctx) 表單畫好之後叫一次，給這一頁接自己才有的事（例：用填的權杖跟站台要選項）
-//     ctx：row、form、call(url, body)、read()、box(key)、fill(key, items) 換一個下拉選單的選項、hint(組名, 字, 樣子) 換一組名稱旁邊的說明、flag(字, 樣子) 寫在面板最下面、again(字) 跟站台要這一筆新的樣子、重畫面板；renew() 跟站台要清單和這一筆新的樣子，面板裡只顯示的那幾格就地換字，回這一筆（讀不到了是 undefined）
-//   urls：options 下拉選單要列的東西（沒有要跟站台要的選項就不給）、list 一頁資料、log 一頁紀錄、save 儲存、act 對一筆做一件事
-//   fields 欄位，每一個欄位是資料表的一欄、一個查詢項目、表單的一格，順序一樣：
-//     key 顯示的字在資料的哪一欄（也是輸入框查詢、排序用的欄）；name 名稱
-//     kind：沒寫是輸入框；pick 下拉選單；many 可以選好幾個；grants 能用的功能；count 是數字（unit 是後面的單位）
-//       moment 日期和時間，none 是沒選時寫的字（例：一直擋）；switch 開關；secret 密碼、金鑰、權杖（不顯示存好的值，has 是「已經設定了」在資料的哪一欄，空著就是不更換）
-//       rows 一筆裡面的好幾列（例：寄件服務）：of 是每一列的欄位（when(item) 是這一列才有；secret 的 resetBy 是哪幾欄換了它就要重填），label 是哪一欄當這一列的名稱，badge(item) 是名稱後面的小字，fresh() 給新的一列，add 是新增那顆按鈕的字
-//     value 存的值在資料的哪一欄（pick、many、grants 用；沒寫就是 key）
-//     items(options, form, row) 給選項；none 是下拉選單最前面多一項「沒有」的字；blank 是資料表裡沒有值時寫的字（沒寫是「—」）
-//     list:false 不是資料表的欄、也不是查詢項目；form:false 不在表單裡；fixed 在表單裡只顯示、不能改（修改時才有）
-//     live(form, row) 只顯示的欄位照表單現在填的值算出來的字（新增時也有）；copy 只顯示的值旁邊有「複製」；mono 等寬字；lines 值有好幾行：只顯示的照行排，能改的是好幾行的輸入框；warn(row) 這一筆的這一格要用警示色（例：信件的狀態是被拒）；mark(row) 這一格畫成標章：solid 深色、soft 淺色，空字串是不畫標章（例：客戶的種類）
-//     once 建立後不能改：新增時才有這一格；when(row) 這一筆才有的欄位；group 表單裡排在哪一組；wide 自己佔一整列
-//     tip 欄位下面的說明：一行字、好幾行字，或 tip(options, form, row) 照表單現在的值給
-//     store:false 不存（只用來幫忙選別的欄位，例：先選部門再選角色）
-//     pri 畫面窄到放不下時藏的先後（數字大的先藏，沒寫的不藏）；off 資料表先不顯示；need 必填；indent 縮排幾層在資料的哪一欄
-//     first 新增時先填好的值（例：種類一開始是潛在客戶）
-//     carry 很多筆可以一樣的欄位：對照時可以帶入，勾很多筆時可以一起改
-//     create 可以打字新增一項，make(text, form) 跟站台新增、回 Promise（value 是新的那一項的值，why 是新增不了的原因）
-//     word 查詢區的下拉列 items 給的每一項；沒寫 word 的輸入欄位，查詢區的下拉列資料裡含打的字的值；兩種都可以直接用打的字找，都是找「包含」
-//     resets 改了它要清掉的欄位；sets(value, options) 選了它就知道的別的欄位的值
-//   acts(row) 對這一筆的動作：key 動作的代號；name、icon；look 是按鈕的樣子，有寫的在面板最上面那一列，沒寫的是紅字、在最下面那一列；gone 是做了之後這一筆就不在清單上；stay 是做了之後面板不收起，照這一筆新的樣子重畫，最下面那一列寫做了什麼（例：重寄一封信）；keep 是做之前先把表單裡改的存起來，不用另外按儲存；
-//     type：go 直接做；sure 再確認一次就做（warn 寫會發生什麼，不用打名稱）；ask 先確認（warn 寫會發生什麼，要打出名稱才能按）；undo 直接做、10 秒內可以復原；code 發一組只顯示一次的碼（可以選到期時間）
 window.StandardPage = (function () {
-    // 查詢區第一列放幾個查詢項目，其他的收在「更多條件」
     const ROW = 4;
-    // 紀錄一頁幾筆：「紀錄…」的面板、修改面板裡這一筆的紀錄
     const LOG_PAGE = 20;
     const LOG_FEW = 5;
-    // 匯出一次跟站台要幾筆；對照打字找時要幾筆
     const CHUNK = 500;
     const NEAR = 50;
 
@@ -48,6 +13,8 @@ window.StandardPage = (function () {
         trash: '<path d="M3 6h18"></path><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path><line x1="10" x2="10" y1="11" y2="17"></line><line x1="14" x2="14" y1="11" y2="17"></line>',
         ban: '<circle cx="12" cy="12" r="10"></circle><path d="m4.9 4.9 14.2 14.2"></path>',
         download: '<path d="M12 15V3"></path><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="m7 10 5 5 5-5"></path>',
+        upload: '<path d="M12 3v12"></path><path d="m17 8-5-5-5 5"></path><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>',
+        alert: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path>',
         save: '<path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"></path><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"></path><path d="M7 3v4a1 1 0 0 0 1 1h7"></path>',
         columns: '<rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M9 3v18"></path><path d="M15 3v18"></path>',
         copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path>',
@@ -57,6 +24,7 @@ window.StandardPage = (function () {
         right: '<path d="m9 18 6-6-6-6"></path>',
             unfold: '<path d="m6 9 6 6 6-6"></path>',
         check: '<path d="M20 6 9 17l-5-5"></path>',
+        link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>',
         lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path>',
         eye: '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"></path><circle cx="12" cy="12" r="3"></circle>',
         send: '<path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"></path><path d="m21.854 2.147-10.94 10.939"></path>',
@@ -82,37 +50,36 @@ window.StandardPage = (function () {
     const flip = (set, key) => { if (set.has(key)) set.delete(key); else set.add(key); };
     // 一個值是不是空的：沒填的字、一個都沒選
     const none = (value) => value === '' || value == null || (Array.isArray(value) && value.length === 0);
-    // 可以有好幾個值的欄位
+    // 多值欄位：可以有好幾個值的欄位
     const multi = (field) => ['many', 'grants'].includes(field.kind);
-    // 最近一次按下去是不是用手指：用手指打開面板時焦點停在面板，不叫出鍵盤
     let touch = false;
     document.addEventListener('pointerdown', (event) => { touch = event.pointerType === 'touch'; }, true);
 
+    // 公版的頁：照頁面給的欄位、網址和動作畫出查詢區、資料表和面板
     function Start(page) {
         const root = page.root;
         const panel = page.panel;
         const main = document.getElementById('main');
         const urls = page.urls;
-        const fields = page.fields;
-        // 登入的人在這一頁沒有的按鈕：add 是新增，edit 是修改，其他是面板上的動作；沒有的不畫
+        // 每一頁都有的兩欄：最後修改人員、最後修改時間，先不顯示；頁面自己列了的照頁面的
+        const fields = [...page.fields, ...[{ key: 'changed_by', name: '最後修改人員', form: false, off: true }, { key: 'changed_text', name: '最後修改時間', form: false, off: true }].filter((one) => !page.fields.some((each) => each.key === one.key))];
         const denied = (main.dataset.denied || '').split(' ');
         const can = (key) => !denied.includes(key);
-        // 存的值在哪一欄；查詢用哪一欄（下拉選單照存的值比，輸入框照顯示的字找）
+        // 存值欄：存的值在哪一欄，查詢用哪一欄（下拉選單照存的值比，輸入框照顯示的字找）
         const vkey = (field) => field.value || field.key;
         const picked = (field) => field.kind === 'pick';
+        // 區間：用滑桿查的欄位（例：預算），stops 是滑桿停的每一格
+        const ranged = (field) => Boolean(field.stops);
         const qkey = (field) => (picked(field) ? vkey(field) : field.key);
         const listed = fields.filter((one) => one.list !== false);
-        // 有可以很多筆一起改的欄位，面板才有「對照」；也能修改的，資料表最前面才有勾選那一欄；欄位從第 LEAD 欄開始
         const MATCH = fields.some((one) => one.carry);
         const LEAD = MATCH && can('edit') ? 1 : 0;
         // 打開一筆的那一顆：平常是「修改」；只看不改的頁是「查看」
-        // 打開一筆的那顆按鈕和面板標題：這一筆有可以改的欄位是「修改」，沒有是「查看」
         const Way = (row) => (page.edit !== false && can('edit') && fields.some((one) => one.form !== false && !one.fixed && !one.once && (!one.when || one.when(row))) ? { icon: 'pencil', name: '修改' } : { icon: 'eye', name: '查看' });
         // 下拉選單要列的東西：這一頁沒有要跟站台要的就是空的
         const offer = () => (urls.options ? call(urls.options) : Promise.resolve(null));
         const by = (key) => fields.find((one) => one.key === key);
 
-        // 面板搬到內容區旁邊：貼著內容區的右邊，從內容區最上面到最下面；打開、收起時內容區的東西不動
         main.after(panel);
         main.parentElement.classList.add('sp-host');
         const edge = () => panel.style.setProperty('--sp-top', main.offsetTop + 'px');
@@ -120,43 +87,40 @@ window.StandardPage = (function () {
         const drawer = () => bootstrap.Offcanvas.getOrCreateInstance(panel);
 
         // 跟站台要資料、送出：連不上或站台沒照格式回是 null
-        const call = (url, body) => fetch(url, body === undefined ? {} : {
+        const call = (url, body) => window.Ask(url, body === undefined ? {} : {
             method: 'POST',
             headers: { RequestVerificationToken: page.token, 'Content-Type': 'application/json' },
             body: JSON.stringify(body)
-        }).then((response) => (response.ok && !response.redirected ? response.json() : null)).catch(() => null);
-        const lost = { kind: 'error', message: '連不上站台，等一下再試一次' };
+        }).then((back) => back && back.json()).catch(() => null);
+        const lost = () => ({ kind: 'error', message: window.Lost() });
 
-        // 這一頁的設定：欄位的順序、顯示、凍結、欄寬、每頁幾筆記在這台瀏覽器，下次打開還在；查詢條件、勾選、沒存的內容只留到離開這一頁
         const saved = (() => { try { return JSON.parse(localStorage.getItem('sp:' + page.kind)) || {}; } catch (error) { return {}; } })();
         const keys = listed.map((one) => one.key);
         const view = {
             query: {}, more: false, len: [10, 25, 50, 100].includes(saved.len) ? saved.len : 10, sort: null, at: 0,
             order: [...(saved.order || []).filter((key) => keys.includes(key)), ...keys.filter((key) => !(saved.order || []).includes(key))],
-            // hidden 是使用者取消勾選的欄，kept 是使用者自己勾出來的欄，auto 是畫面放不下時藏起來的欄；colW 是調過的欄寬
             hidden: new Set((saved.hidden || listed.filter((one) => one.off).map((one) => one.key)).filter((key) => keys.includes(key))), kept: new Set(saved.kept || []), auto: new Set(), colW: saved.colW || {},
             frozen: new Set(saved.frozen || []), head: saved.head !== false,
-            // picked 是勾起來的那幾筆；drafts 是每一筆改過還沒存的內容；last 是剛存好的那一筆
             picked: new Map(), drafts: {}, last: 0
         };
         const Keep = () => localStorage.setItem('sp:' + page.kind, JSON.stringify({ len: view.len, order: view.order, hidden: [...view.hidden], kept: [...view.kept], colW: view.colW, frozen: [...view.frozen], head: view.head }));
 
-        let options = {};     // 下拉選單要列的東西
-        let data = { rows: [], total: 0, start: 0 };   // 畫面上這一頁的資料
-        let table = null;     // 現在的 DataTable
-        let fresh = false;    // 資料表剛畫：它第一次要資料就給手上這一頁，不再跟站台要
-        let built = [];       // 資料表畫出來時用的排序
+        let options = {};
+        let data = { rows: [], total: 0, skip: 0 };
+        let table = null;
+        let fresh = false;
+        let built = [];
         let noteTimer = 0;
         let queryTimer = 0;
-        let editing = null;   // 面板裡正在修改的那一筆；新增、改很多筆或面板收著時是 null
-        let opener = null;    // 打開面板的那顆按鈕，面板收起後焦點回到它
-        let openedId = null;  // 面板裡那一筆的編號：打開面板的那顆按鈕不在了（資料表重畫過），焦點回到這一筆的那一顆
-        let sheet = null;     // 面板裡的表單：form 是表單，key 是哪一筆（新增是 new，改很多筆是空的），start 是剛打開時的值
-        let turns = 0;        // 面板換過幾次內容：點外面的時候，那一下有沒有打開別的一筆
+        let editing = null;
+        let opener = null;
+        let openedId = null;
+        let sheet = null;
+        let turns = 0;
         let width = 0;
-        let watchTimer = 0;   // 15 秒後重新要這一頁
+        let watchTimer = 0;
 
-        // 一個欄位在一筆資料上存的值、顯示的字
+        // 欄位的值：一個欄位在一筆資料上存的值、顯示的字
         const raw = (field, row) => {
             const value = row[vkey(field)];
             return multi(field) ? [...(value || [])] : value ?? '';
@@ -168,20 +132,21 @@ window.StandardPage = (function () {
         const choices = (field, form, row) => (field.items ? field.items(options, form || {}, row || null) : []);
         // 標章：深色、淺色兩種
         const Mark = (look, words) => '<span class="badge ' + ({ solid: 'text-bg-dark', soft: 'bg-body-tertiary text-body border' }[look]) + '">' + words + '</span>';
-        // 格子裡顯示的字：沒有值寫「—」；超過 16 個字的分成前段和最後 6 個字，放不下時省略前段的尾巴、最後 6 個字留著
+        // 格子裡顯示的字：沒有值寫「—」；超過 6 個字的分成前段和最後幾個字，放不下時省略前段的尾巴、最後幾個字留著
         const Cell = (field, row) => {
             const chars = [...(text(field, row) || field.blank || '—')];
             const words = esc(chars.join(''));
-            const inner = chars.length > 16 ? '<span class="sp-cut" title="' + words + '"><span class="sp-cut-a">' + esc(chars.slice(0, -6).join('')) + '</span><span class="sp-cut-b">' + esc(chars.slice(-6).join('')) + '</span></span>' : words;
+            const tail = Math.min(6, Math.floor(chars.length / 3));
+            const inner = chars.length > 6 ? '<span class="sp-cut"><span class="sp-cut-a">' + esc(chars.slice(0, -tail).join('')) + '</span><span class="sp-cut-b">' + esc(chars.slice(-tail).join('')) + '</span></span>' : words;
             const toned = field.warn && field.warn(row) ? '<span class="sp-warn">' + inner + '</span>' : field.mark && field.mark(row) ? Mark(field.mark(row), inner) : inner;
             return field.indent ? '<span style="padding-left:' + (row[field.indent] || 0) * 1.25 + 'em">' + toned + '</span>' : toned;
         };
         // 名稱那一格的寬：這一塊裡最長的名稱；star 是名稱後面會有「*」
         const span = (list, star) => 'calc(' + Math.max(2, ...list.map((one) => Math.ceil([...one.name].reduce((sum, char) => sum + (char.charCodeAt(0) > 255 ? 1 : 0.56), 0) * 10) / 10)) + 'em + ' + (star ? '.75rem' : '0px') + ')';
 
-        // 紀錄的一行：時間、誰、做了什麼；named 是要不要寫出是哪一筆
-        const LogLine = (one, named) => '<li class="d-flex flex-wrap column-gap-3 py-1 sp-cap sp-log"><span class="text-nowrap">' + esc(one.at) + '</span><span class="text-nowrap sp-log-who">' + esc(one.who) + '</span>' +
-            '<span>' + esc(one.act + (named ? ' ' + one.name : '') + (one.notes.length > 0 ? '：' + one.notes.join('；') : '')) + '</span></li>';
+        // 紀錄的一行：時間、誰、用哪一台裝置、做了什麼；named 是要不要寫出是哪一筆
+        const LogLine = (one, named) => '<li class="d-flex flex-wrap column-gap-3 py-1 sp-cap sp-log"><span class="text-nowrap">' + esc(one.created_text) + '</span><span class="text-nowrap sp-log-who">' + esc(one.actor_text) + '</span><span class="sp-log-device" title="' + esc(one.device_text) + '">' + esc(one.device_text) + '</span>' +
+            '<span>' + esc(one.action_name + (named ? ' ' + one.target_name : '') + ((one.notes || []).length > 0 ? '：' + one.notes.join('；') : '')) + '</span></li>';
         const LogLines = (lines, named) => lines.map((one) => LogLine(one, named)).join('') || '<li class="sp-cap">沒有紀錄</li>';
 
         // 可以選好幾個的欄位：一顆下拉選單，選一個加一個；選好的一個一個排在上面，每一個後面有叉叉
@@ -219,9 +184,7 @@ window.StandardPage = (function () {
             return box;
         };
 
-        // 能用的功能：只列這個角色有的，一個功能一列；上面一顆下拉選單，打名稱找來加。
-        // 一列是名稱、在哪裡、不能按哪些按鈕；點開才看得到每一顆按鈕，勾著的能按；目錄那一列點開是裡面每一個畫面
-        // 值是一串代碼：有的功能寫它的代碼，不能按的按鈕寫「-」加按鈕的代碼
+        // 可用功能：只列這個角色有的，一個功能一列；上面一顆下拉選單，打名稱找來加。
         const Grants = (field, id, values, items, hold) => {
             const box = document.createElement('div');
             box.className = 'sp-many sp-grants';
@@ -237,7 +200,7 @@ window.StandardPage = (function () {
             let held = [];
             const opened = new Set();
             const seatOf = (value) => items.findIndex((one) => one.value === value);
-            // 一項的上面每一層，近的在前；一項裡面的每一個畫面
+            // 上層：一項的上面每一層，近的在前
             const above = (one) => items.slice(0, seatOf(one.value)).reverse().reduce((out, up) => (up.level < (out[out.length - 1] || one).level ? [...out, up] : out), []);
             const inside = (one) => { const rest = items.slice(seatOf(one.value) + 1); const end = rest.findIndex((each) => each.level <= one.level); return end < 0 ? rest : rest.slice(0, end); };
             const pages = (one) => (one.page ? [one] : inside(one).filter((each) => each.page));
@@ -266,13 +229,14 @@ window.StandardPage = (function () {
             };
             const draw = () => {
                 const mine = items.filter((one) => held.includes(one.value));
-                list.innerHTML = mine.map(row).join('') || '<li class="list-group-item sp-cap">' + esc(field.blank) + '</li>';
+                list.innerHTML = mine.map(row).join('') || (field.blank ? '<li class="list-group-item sp-cap">' + esc(field.blank) + '</li>' : '');
                 adder.hidden = shut();
                 adder.Fill(items.map((one) => ({ value: one.value, label: one.label, hint: [where(one), one.page ? '' : pages(one).length + ' 個畫面', owner(one) ? '已經有' : ''].filter(Boolean).join('，') })));
+                adder.text.dataset.empty = held.length > 0 ? '加功能' : hold;
                 adder.value = '';
             };
             const show = (value) => { const at = list.querySelector('[data-value="' + CSS.escape(value) + '"]'); at.scrollIntoView({ block: 'nearest' }); (at.querySelector('button') || at).focus({ preventScroll: true }); };
-            // 上層有了，底下各自的不用再記；沒有那個畫面，它不能按的按鈕也不用記
+            // 整理：上層有了，底下各自的不用再記；沒有那個畫面，它不能按的按鈕也不用記
             const tidy = () => {
                 held = held.filter((value) => { const one = items[seatOf(value)]; return !one || !above(one).some((up) => held.includes(up.value)); });
                 const gone = items.filter((one) => one.page && !owner(one)).flatMap((page) => page.parts.map((part) => '-' + part.value));
@@ -307,7 +271,6 @@ window.StandardPage = (function () {
                     const one = items[seatOf(out.dataset.drop)];
                     const from = items[seatOf(out.dataset.from)];
                     held = held.filter((value) => value !== (from || one).value);
-                    // 從目錄裡拿掉一個畫面：目錄換成裡面其他的每一項
                     if (from) {
                         const path = [one, ...above(one)].map((each) => each.value);
                         const rest = [from, ...inside(from).filter((each) => path.includes(each.value) && !each.page)].flatMap((up) => inside(up).filter((each) => each.level === up.level + 1 && !path.includes(each.value)));
@@ -329,12 +292,12 @@ window.StandardPage = (function () {
             return box;
         };
 
-        // 欄位下面的說明：一行小字（可以好幾行），前面空出名稱的寬；沒有說明就拿掉。一行可以是一張表（一列一項，每一項幾格）
-        const Tip = (box, words) => {
+        // 欄位下面的說明：一行小字（可以好幾行），前面空出名稱的寬；沒有說明就拿掉。一行可以是一張表（一列一項，每一項幾格）；bad 是寫錯在哪裡，紅字、前面有圖示
+        const Tip = (box, words, bad) => {
             const lines = (Array.isArray(words) ? words : [words || '']).filter((one) => one !== '');
             box.querySelector(':scope > .sp-tip')?.remove();
             box.classList.toggle(box.classList.contains('sp-wide') ? 'flex-sm-wrap' : 'flex-wrap', lines.length > 0);
-            if (lines.length > 0) box.insertAdjacentHTML('beforeend', '<div class="sp-tip"><div class="sp-cap">' + lines.map((one) => (Array.isArray(one) ? '<table><tbody>' + one.map((cells) => '<tr>' + cells.map((cell) => '<td>' + esc(cell) + '</td>').join('') + '</tr>').join('') + '</tbody></table>' : '<div>' + esc(one) + '</div>')).join('') + '</div></div>');
+            if (lines.length > 0) box.insertAdjacentHTML('beforeend', '<div class="sp-tip"><div class="sp-cap' + (bad ? ' sp-warn' : '') + '">' + (bad ? icon('alert') : '') + lines.map((one) => (Array.isArray(one) ? '<table><tbody>' + one.map((cells) => '<tr>' + cells.map((cell) => '<td>' + esc(cell) + '</td>').join('') + '</tr>').join('') + '</tbody></table>' : '<div>' + esc(one) + '</div>')).join('') + '</div></div>');
         };
 
         // 開關：值是開著或關著
@@ -344,6 +307,37 @@ window.StandardPage = (function () {
             box.innerHTML = '<input class="form-check-input" type="checkbox" role="switch" id="' + id + '">';
             Object.defineProperty(box, 'value', { get: () => box.firstElementChild.checked, set: (on) => { box.firstElementChild.checked = on === true || on === 'true'; } });
             box.value = value;
+            return box;
+        };
+
+        // 選檔：值是這次新選的檔（檔名和內容），沒換檔是空的一串；按鈕右邊寫檔名，存著的那一個按了就下載；超過 max MB 的不讀，原因寫在 fault
+        const Files = (field, id, now) => {
+            const box = document.createElement('div');
+            box.className = 'sp-file d-flex flex-wrap align-items-center gap-2';
+            box.innerHTML = button('btn-outline-secondary', 'upload', now.name ? '換檔案' : '選檔案', 'id="' + id + '"') + '<span class="text-break" role="status"></span><input type="file" class="d-none" tabindex="-1" aria-hidden="true">';
+            const [open, said, input] = box.children;
+            input.accept = field.accept;
+            let held = [];
+            const draw = () => { said.innerHTML = held.length > 0 ? esc(held[0].name) : now.name ? '<a href="' + esc(now.href) + '" download>' + esc(now.name) + '</a>' : '<span class="sp-cap">還沒選</span>'; };
+            box.fault = '';
+            Object.defineProperty(box, 'value', { get: () => [...held], set: (files) => { held = [...(files || [])]; box.fault = ''; draw(); } });
+            open.addEventListener('click', () => input.click());
+            input.addEventListener('change', (event) => {
+                event.stopPropagation();
+                const [file] = input.files;
+                if (!file) return;
+                input.value = '';
+                const over = file.size > field.max * 1048576;
+                const reader = new FileReader();
+                reader.addEventListener('loadend', () => {
+                    held = [{ name: file.name, content: String(reader.result || '').split(',')[1] || '' }];
+                    box.fault = over ? '檔案最大 ' + field.max + ' MB' : reader.error ? '這個檔案讀不到，再選一次' : '';
+                    draw();
+                    box.dispatchEvent(new CustomEvent('change', { bubbles: true }));
+                });
+                reader.readAsDataURL(over ? new Blob([]) : file);
+            });
+            draw();
             return box;
         };
 
@@ -382,7 +376,6 @@ window.StandardPage = (function () {
                     const one = document.createElement('li');
                     one.className = 'sp-row';
                     one.dataset.at = at;
-                    // 窄螢幕一行放不下時，右邊的小字和按鈕換到下一行，不把面板撐寬
                     one.innerHTML = '<div class="d-flex flex-wrap align-items-center gap-2 sp-row-head"><span class="sp-row-no">' + (at + 1) + '</span>' +
                         '<button type="button" class="btn p-0 border-0 d-inline-flex align-items-center gap-1 text-truncate sp-row-open" data-row="open" aria-expanded="' + open.has(item) + '">' + icon('right') + '<span class="text-truncate">' + esc(title(item)) + '</span></button>' +
                         '<span class="sp-cap text-nowrap me-auto sp-row-badge">' + esc(field.badge ? field.badge(item) : '') + '</span>' +
@@ -410,7 +403,6 @@ window.StandardPage = (function () {
                 line.querySelector('.sp-row-badge').textContent = field.badge ? field.badge(item) : '';
                 if (event.type === 'change' && control.matches('combo-field')) {
                     event.stopPropagation();
-                    // 換了種類這類的值：存好的密碼、金鑰不再算數，要重填
                     field.of.filter((one) => one.kind === 'secret' && (one.resetBy || []).includes(control.dataset.sub)).forEach((one) => { item[one.has] = false; item[one.key] = ''; });
                     line.querySelector('.sp-row-body').replaceWith(body(item, Number(line.dataset.at)));
                     tell();
@@ -433,7 +425,6 @@ window.StandardPage = (function () {
                 })[hit.dataset.row]();
                 draw();
                 if (hit.dataset.row !== 'open') tell();
-                // 焦點留在同一列的名稱上；新增的停在它的第一個欄位
                 const seat = { add: held.length - 1, up: at - 1, down: at + 1, drop: Math.min(at, held.length - 1), open: at }[hit.dataset.row];
                 const line = list.children[seat];
                 ((hit.dataset.row === 'add' && line.querySelector('.sp-row-body input')) || (line && line.querySelector('.sp-row-open')) || box.querySelector('[data-row="add"]')).focus({ preventScroll: true });
@@ -442,10 +433,36 @@ window.StandardPage = (function () {
             return box;
         };
 
-        // 一組「名稱：控制項」。as 是 pick 用站台共用的下拉選單（act、find 是打字那一列的字、打字格的提示字，search 是下拉本身就是輸入框），many 是可以選好幾個，grants 是能用的功能，switch 是開關，secret 是不顯示的密碼，rows 是好幾列，area 是好幾行的輸入框，fixed 是只顯示的字，其他是一行的輸入框
-        // need 是必填，名稱後面有「*」；hold 是空著時寫的字；tip 是下面的說明
+        // 滑桿：一條上面兩個圓鈕，選從哪一格到哪一格；值是「從,到」兩格的位置，整條都選是空的
+        const Range = (field, id) => {
+            const last = field.stops.length - 1;
+            const box = document.createElement('div');
+            box.className = 'sp-range';
+            box.innerHTML = '<span class="sp-cap" role="status"></span><div>' + ['最少', '最多'].map((end, at) => '<input type="range" class="form-range" id="' + (at === 0 ? id : id + '-to') + '" min="0" max="' + last + '" step="1" aria-label="' + esc(field.name + end) + '">').join('') + '</div>';
+            const [low, high] = box.querySelectorAll('input');
+            const ends = () => [Number(low.value), Number(high.value)];
+            const draw = () => {
+                const [from, to] = ends();
+                box.firstElementChild.textContent = from === 0 && to === last ? '全部' : to === last ? field.stops[from].label + '以上' : from === 0 ? field.stops[to].label + '以內' : field.stops[from].label + '到 ' + field.stops[to].label;
+                box.style.setProperty('--sp-from', from / last * 100 + '%');
+                box.style.setProperty('--sp-to', to / last * 100 + '%');
+                [low, high].forEach((one) => one.setAttribute('aria-valuetext', field.stops[one.value].label));
+            };
+            box.addEventListener('input', (event) => {
+                if (event.target === low) low.value = Math.min(Number(low.value), Number(high.value) - 1);
+                else high.value = Math.max(Number(high.value), Number(low.value) + 1);
+                draw();
+            });
+            Object.defineProperty(box, 'value', {
+                get: () => { const [from, to] = ends(); return from === 0 && to === last ? '' : from + ',' + to; },
+                set: (text) => { const [from, to] = text ? String(text).split(',') : [0, last]; low.value = from; high.value = to; draw(); }
+            });
+            box.value = '';
+            return box;
+        };
+
+        // 一組「名稱：控制項」。as 是 pick 用站台共用的下拉選單（act、find 是打字那一列的字、打字格的提示字，search 是下拉本身就是輸入框），many 是可以選好幾個，grants 是可用功能，range 是滑桿，switch 是開關，secret 是不顯示的密碼，rows 是好幾列，file 是選一個檔（now 是存著的那一個），area 是好幾行的輸入框，fixed 是只顯示的字，其他是一行的輸入框
         const pair = (field, key, id, value, items, more) => {
-            // 只顯示的字：名稱對著第一行（sp-text 讓那一行跟旁邊輸入框裡的字同高）；好幾行的輸入框：名稱一樣在左邊那一欄，對著框裡的第一行（sp-area）；佔滿整列的（sp-wide）窄螢幕名稱移到上面
             const wide = field.wide && ['area', 'fixed'].includes(more.as);
             const flow = wide ? ' flex-column flex-sm-row gap-1 gap-sm-2 align-items-stretch align-items-sm-start sp-wide' : ' gap-2';
             const tall = ['many', 'grants', 'rows', 'area'].includes(more.as) || more.as === 'fixed';
@@ -460,7 +477,7 @@ window.StandardPage = (function () {
                 return box;
             }
             const one = more.as === 'many' ? Many(field, id, value, items, more.hold) : more.as === 'grants' ? Grants(field, id, value, items, more.hold) : more.as === 'switch' ? Switch(field, id, value) :
-                more.as === 'rows' ? Rows(field, id, value) : document.createElement(more.as === 'pick' ? 'combo-field' : more.as === 'moment' ? 'date-time-field' : more.as === 'area' ? 'textarea' : 'input');
+                more.as === 'range' ? Range(field, id) : more.as === 'rows' ? Rows(field, id, value) : more.as === 'file' ? Files(field, id, more.now) : document.createElement(more.as === 'pick' ? 'combo-field' : more.as === 'moment' ? 'date-time-field' : more.as === 'area' ? 'textarea' : 'input');
             one.dataset.key = key;
             if (more.as === 'pick') {
                 one.setAttribute('label', field.name);
@@ -493,7 +510,7 @@ window.StandardPage = (function () {
             if (more.as === 'moment') {
                 one.className = 'flex-grow-1';
                 one.setAttribute('fid', id);
-                one.setAttribute('empty', field.none || '');
+                one.setAttribute('empty', more.hold || field.none || '');
                 one.setAttribute('value', value);
             }
             box.append(one);
@@ -503,25 +520,27 @@ window.StandardPage = (function () {
         // 一塊區域裡每一個控制項現在的值：好幾個值的是一串，開關是開或關，其他是字
         const read = (area) => [...area.querySelectorAll('[data-key]')].reduce((all, one) => ({ ...all, [one.dataset.key]: Array.isArray(one.value) || typeof one.value === 'boolean' ? one.value : String(one.value || '').trim() }), {});
 
-        // 現在的查詢條件：輸入框、打關鍵字的下拉是包含打的字（數字的欄位只留數字），下拉選單是一樣
+        // 現在的查詢條件：輸入框、打關鍵字的下拉是包含打的字（數字的欄位只留數字），下拉選單是一樣，滑桿是從哪個數到哪個數
+        const cut = (one, at) => one.stops[view.query[one.key].split(',')[at]].value;
+        const ends = (key, at) => Object.fromEntries(listed.filter((one) => ranged(one) && !none(view.query[one.key]) && cut(one, at) != null).map((one) => [one[key], String(cut(one, at))]));
         const terms = () => ({
-            has: Object.fromEntries(listed.filter((one) => !picked(one) && !none(view.query[one.key])).map((one) => [one.key, one.kind === 'count' ? view.query[one.key].replace(/\D/g, '') || view.query[one.key] : view.query[one.key]])),
-            is: Object.fromEntries(listed.filter((one) => picked(one) && !none(view.query[vkey(one)])).map((one) => [vkey(one), view.query[vkey(one)]]))
+            has: Object.fromEntries(listed.filter((one) => !picked(one) && !ranged(one) && !none(view.query[one.key])).map((one) => [one.key, one.kind === 'count' ? view.query[one.key].replace(/\D/g, '') || view.query[one.key] : view.query[one.key]])),
+            is: Object.fromEntries(listed.filter((one) => picked(one) && !none(view.query[vkey(one)])).map((one) => [vkey(one), view.query[vkey(one)]])),
+            least: ends('high', 0),
+            most: ends('low', 1)
         });
         const asking = () => listed.some((one) => !none(view.query[qkey(one)]));
 
-        // 跟站台要畫面上那一頁；seek 是剛存好的那一筆，有的話要它所在的那一頁。回傳那一筆對不對得上現在的查詢條件
+        // 要一頁：跟站台要畫面上那一頁，seek 是剛存好的那一筆，有的話要它所在的那一頁
         async function Fetch(seek) {
             const got = await call(urls.list, { kind: page.kind, start: view.at * view.len, length: view.len, sort: view.sort ? view.sort.key : null, desc: Boolean(view.sort && view.sort.desc), ...terms(), seek: seek ? String(seek) : null });
             clearTimeout(watchTimer);
-            // 一直都要的那種，這一次連不上，15 秒後照樣再要；連上了，連不上的那一句拿掉
             if (page.watch === true) watchTimer = setTimeout(Beat, 15000);
-            if (!got) { Note(lost.message, null, 'sp-warn'); return true; }
+            if (!got) { Note(view.lost, null, 'sp-warn'); return true; }
             if ((document.getElementById('note') || {}).textContent === lost.message) Note('');
             data = got;
-            view.at = Math.floor(got.start / view.len);
+            view.at = Math.floor(got.skip / view.len);
             if (typeof page.watch === 'function' && got.rows.some(page.watch)) watchTimer = setTimeout(Beat, 15000);
-            // 這一頁沒有資料、前面還有（例：最後一頁唯一的一筆刪掉了）：換到最後一頁
             if (got.rows.length === 0 && got.total > 0) { view.at = Math.ceil(got.total / view.len) - 1; return Fetch(); }
             return got.seen;
         }
@@ -533,20 +552,19 @@ window.StandardPage = (function () {
         async function Again() {
             await Fetch();
             if (!table) return;
-            if (table.page.info().start !== data.start) { Grid(); return; }
+            if (table.page.info().start !== data.skip) { Grid(); return; }
             fresh = true;
             table.draw(false);
         }
-        // 要資料、畫資料表
+        // 載入：要資料、畫資料表
         async function Load(seek) {
             const seen = await Fetch(seek);
             Grid();
             typedFind.forEach((one) => Near(one, data.rows));
             return seen;
         }
-        // 查詢區打字找的欄位（沒有固定幾個值、沒給 word 的選項）
-        const typedFind = listed.filter((one) => !picked(one) && !one.word);
-        // 查詢區的下拉第一項是「全部」；固定幾個值的、有 word 的列給的選項
+        const typedFind = listed.filter((one) => !picked(one) && !ranged(one) && !one.word);
+        // 查詢區選項：下拉第一項是「全部」，固定幾個值的、有 word 的列給的選項
         const queryItems = (one) => [{ value: '', label: '全部' }, ...(picked(one) || one.word ? choices(one).filter((item) => item.value !== '') : [])];
         // 打字找的欄位：清單列這幾筆資料在這一欄的值，同一個值只列一次；選著的值留著
         function Near(one, rows) {
@@ -566,25 +584,21 @@ window.StandardPage = (function () {
             });
         }
 
-        // 畫查詢區、資料表的外框
+        // 外框：畫查詢區、資料表的外框
         function Show() {
             root.innerHTML =
-                // 查詢區和結果各一塊框，上下排；各自是：名稱一列（按鈕排在名稱旁邊）、一條線、內容
                 '<form id="query" class="card mb-3" autocomplete="off" aria-labelledby="queryName" style="--sp-name:' + span(listed, false) + '">' +
                     '<div class="card-header d-flex flex-wrap align-items-center gap-3 sp-head"><h1 id="queryName" class="fs-body fw-semibold m-0 text-nowrap">查詢' + page.one + '</h1>' + (page.add === false || !can('add') ? '' : button('btn-primary', 'plus', '新增', 'id="add"')) +
                         '<button type="button" id="moreBtn" class="btn btn-outline-secondary dropdown-toggle text-nowrap ms-auto" aria-controls="qMore"></button></div>' +
                     '<div class="card-body">' +
                     '<div id="qMain" class="row row-cols-1 row-cols-md-2 row-cols-xl-4 g-2"></div>' +
                     '<div id="qMore" class="row row-cols-1 row-cols-md-2 row-cols-xl-4 g-2 mt-0"></div>' +
-                    // 查詢項目一改就查，沒有「查詢」按鈕；右下是「清除條件」
                     '<div class="d-flex justify-content-end mt-3">' +
                     '<button type="button" id="clear" class="btn btn-outline-secondary text-nowrap">清除條件</button></div>' +
                 '</div></form>' +
                 '<section id="gridBox" class="card" aria-labelledby="listName">' +
                     '<div class="card-header d-flex flex-wrap align-items-center gap-2 sp-head"><h2 id="listName" class="fs-body fw-semibold m-0 me-2">' + page.one + '清單</h2>' +
-                        // 勾了幾筆才出現的「一次改這 N 筆」
                         '<span id="bulk"></span><span id="note" class="me-auto d-flex align-items-center gap-2" role="status"></span>' +
-                        // 名稱那一列的右邊：第幾筆到第幾筆、共幾筆；每頁幾筆；「工具」選單
                         '<span id="tally" class="text-body-secondary text-nowrap"></span>' +
                         '<span class="d-flex align-items-center gap-2 text-nowrap sp-len"><span>每頁</span><span id="lenBox"></span><span>筆</span></span>' +
                         '<div class="dropdown"><button type="button" id="tools" class="btn btn-outline-secondary dropdown-toggle text-nowrap" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">工具</button>' +
@@ -602,7 +616,6 @@ window.StandardPage = (function () {
                     '<table id="grid" class="table table-hover align-middle"></table>' +
                 '</div></section>';
 
-            // 每頁幾筆：站台共用的下拉選單
             const len = document.createElement('combo-field');
             len.id = 'len';
             len.setAttribute('label', '每頁筆數');
@@ -612,22 +625,25 @@ window.StandardPage = (function () {
             len.value = String(view.len);
             document.getElementById('lenBox').append(len);
 
-            // 查詢項目就是資料表的欄位，照同一個順序：第一列的先顯示，其他的收在「更多條件」，都是下拉選單：打字格一直都在，第一項是「全部」
-            // 固定幾個值的選一個；其他的多一列「找「打的字」」
-            listed.forEach((one, at) => {
-                const more = { hold: '全部', as: 'pick', search: true, find: '搜尋' + one.name, create: !picked(one), act: picked(one) ? '' : '找「{}」' };
-                document.getElementById(at < ROW ? 'qMain' : 'qMore').append(pair(one, qkey(one), 'q-' + one.key, '', queryItems(one), more));
+            listed.forEach((one) => {
+                const more = { hold: '全部', as: ranged(one) ? 'range' : 'pick', search: true, find: '搜尋' + one.name, create: !picked(one), act: picked(one) ? '' : '找「{}」' };
+                document.getElementById('qMain').append(pair(one, qkey(one), 'q-' + one.key, '', queryItems(one), more));
             });
-            More();
+            Arrange();
             document.getElementById('moreBtn').hidden = listed.length <= ROW;
-            // 「工具」選單貼著視窗排（不佔內容區的位置），打開時內容區不會被撐高、多出捲軸
             bootstrap.Dropdown.getOrCreateInstance(document.getElementById('tools'), { popperConfig: (base) => ({ ...base, strategy: 'fixed' }) });
             Cols();
         }
 
+        // 查詢項目的先後：跟資料表的欄位一樣，前 4 個一直看得到，其他的收在「更多條件」
+        function Arrange() {
+            view.order.map(by).forEach((one, at) => document.getElementById(at < ROW ? 'qMain' : 'qMore').append(root.querySelector('#query .sp-pair[data-field="' + qkey(one) + '"]')));
+            More();
+        }
+
         // 「更多條件」：收著時寫收起來的條件填了幾個；沒有填任何條件時「清除條件」不能按
         function More() {
-            const filled = listed.slice(ROW).filter((one) => !none(view.query[qkey(one)])).length;
+            const filled = view.order.slice(ROW).map(by).filter((one) => !none(view.query[qkey(one)])).length;
             document.getElementById('qMore').hidden = !view.more;
             const btn = document.getElementById('moreBtn');
             btn.textContent = view.more ? '收起條件' : '更多條件' + (filled > 0 ? '（已填 ' + filled + ' 個）' : '');
@@ -635,7 +651,7 @@ window.StandardPage = (function () {
             document.getElementById('clear').disabled = !asking();
         }
 
-        // 照查詢區現在填的條件查，從第一頁開始；勾起來的取消，免得改到查詢之後看不到的那幾筆
+        // 查詢：照查詢區現在填的條件從第一頁查，勾起來的取消
         function Query() {
             clearTimeout(queryTimer);
             view.query = read(document.getElementById('query'));
@@ -653,8 +669,7 @@ window.StandardPage = (function () {
             return [...keep.filter((one) => view.frozen.has(one.key)), ...keep.filter((one) => !view.frozen.has(one.key))];
         };
 
-        // 畫資料表；畫面窄到欄位放不下時，照 pri 一欄一欄藏（數字大的先藏），藏到放得下；凍結的、使用者自己勾出來的不藏
-        // 能藏的都藏了還放不下：欄和欄靠近一點，長的字縮到放得下，最短 8 個字寬
+        // 資料表：畫資料表，畫面窄到放不下時照 pri 一欄一欄藏，凍結的、使用者勾出來的不藏
         function Grid() {
             view.auto = new Set();
             const box = document.getElementById('gridBox');
@@ -674,7 +689,6 @@ window.StandardPage = (function () {
 
         // 畫一次資料表：資料是手上這一頁；之後換頁、按表頭排序，資料表自己再跟站台要那一頁
         function Build() {
-            // 舊的資料表拆掉之前先不聽它的重畫：拆的時候它還會畫一次，那時欄位已經換了
             if (table) { table.off('draw'); table.destroy(); document.getElementById('grid').replaceChildren(); }
             const cols = shown();
             const frozen = cols.filter((one) => view.frozen.has(one.key)).length;
@@ -689,7 +703,6 @@ window.StandardPage = (function () {
                 serverSide: true,
                 ajax: (request, done) => {
                     if (fresh) { fresh = false; give(request, done); return; }
-                    // 排序跟畫出來時一樣就是只換頁；不一樣是按了表頭
                     const order = request.order.map((one) => [one.column, one.dir]);
                     if (JSON.stringify(order) !== JSON.stringify(built)) {
                         built = order;
@@ -700,15 +713,13 @@ window.StandardPage = (function () {
                 },
                 autoWidth: false, searching: false,
                 pageLength: view.len,
-                displayStart: data.start,
+                displayStart: data.skip,
                 order: built,
                 columns: [
-                    // 勾選：一列一個勾，表頭的勾是這一頁全選（畫好之後才放進表頭）；固定在最左邊；沒有可以很多筆一起改的欄位就沒有這一欄
-                    ...[{
+                    ...(LEAD === 0 ? [] : [{
                         title: '', data: null, orderable: false, className: 'sp-fz sp-pick', width: '2.75rem',
                         render: (cell, type, row) => '<label class="sp-tick"><input type="checkbox" class="form-check-input" data-pick aria-label="勾選 ' + esc(row[page.name]) + '"' + (view.picked.has(row.id) ? ' checked' : '') + '></label>'
-                    }].slice(0, LEAD),
-                    // 每一欄都當成字：資料表不自己猜成數字（猜成數字會靠右排）
+                    }]),
                     ...cols.map((one, at) => ({
                         title: esc(one.name), data: null, type: 'string',
                         className: [at < frozen ? 'sp-fz' : '', at === frozen - 1 ? 'sp-fz-end' : ''].join(' ').trim(),
@@ -716,23 +727,19 @@ window.StandardPage = (function () {
                     })),
                     { title: '操作', data: null, orderable: false, className: 'sp-act', width: '6rem', render: (none, type, row) => button('btn-sm btn-outline-secondary', Way(row).icon, Way(row).name, 'data-act="edit"') }
                 ],
-                // 換頁：上一頁、頁碼、下一頁；頁多時第 1 頁和最後一頁的頁碼一直在，不另外放「第一頁」「最後一頁」
                 layout: { topStart: null, topEnd: null, bottomStart: null, bottomEnd: { paging: { type: 'simple_numbers' } } },
                 language: { zeroRecords: blank, emptyTable: blank, paginate: { previous: icon('left'), next: icon('right') }, aria: { orderable: '：按了照這一欄排', orderableReverse: '：按了反過來排', orderableRemove: '：按了不照這一欄排', paginate: { previous: '上一頁', next: '下一頁', number: '第 ' } } },
-                // 修改中的那一筆、剛存好的那一筆，重畫之後一樣有底色
                 createdRow: (line, row) => { line.dataset.id = row.id; line.classList.toggle('sp-on', Boolean(editing) && editing.id === row.id); line.classList.toggle('sp-last', row.id === view.last); }
             });
-            // 資料表包進自己的框，左右、上下捲都在這個框裡
             const wrap = document.createElement('div');
             wrap.className = 'sp-scroll';
             document.getElementById('grid').before(wrap);
             wrap.append(document.getElementById('grid'));
-            // 表頭最前面那一格：這一頁全選的勾
-            [table.column(0).header()].slice(0, LEAD).forEach((first) => {
-                (first.querySelector('.dt-column-title') || first).innerHTML = '<label class="sp-tick"><input type="checkbox" class="form-check-input" id="pickAll" aria-label="這一頁全選"></label>';
+            if (LEAD === 1) {
+                const first = table.column(0).header();
+                first.querySelector('.dt-column-title').innerHTML = '<label class="sp-tick"><input type="checkbox" class="form-check-input" id="pickAll" aria-label="這一頁全選"></label>';
                 first.removeAttribute('aria-label');
-            });
-            // 表頭：拖欄名換順序；右邊那條線拖了調寬、點兩下自動調寬；凍結的欄，欄名前面有取消凍結的按鈕
+            }
             cols.forEach((one, at) => {
                 const head = table.column(at + LEAD).header();
                 head.dataset.key = one.key;
@@ -757,16 +764,14 @@ window.StandardPage = (function () {
             Stick();
         }
 
-        // 凍結的欄位各自貼在左邊第幾 px；第一欄從框的左邊再往外 1px 開始（跟樣式裡操作欄貼右邊的位置一樣）
+        // 凍結：凍結的欄位各自貼在左邊第幾 px
         function Stick() {
             const grid = document.getElementById('grid');
             const wrap = grid.parentElement;
-            // 凍結標題列時，資料表最高到內容區的底，往下捲時標題列留在上面；內容區剩的高度放不下幾筆（不到 320）時不限高，資料表跟著整頁捲
             const room = main.clientHeight - (wrap.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop) - 72;
             wrap.style.maxHeight = view.head && room >= 320 ? room + 'px' : '';
             Size();
-            // 名稱那一列右邊：這一頁是第幾筆到第幾筆、共幾筆
-            document.getElementById('tally').textContent = data.total === 0 ? '共 0 筆' : '第 ' + (data.start + 1) + ' 到 ' + (data.start + data.rows.length) + ' 筆，共 ' + data.total + ' 筆';
+            document.getElementById('tally').textContent = data.total === 0 ? '共 0 筆' : '第 ' + (data.skip + 1) + ' 到 ' + (data.skip + data.rows.length) + ' 筆，共 ' + data.total + ' 筆';
             let left = -1;
             grid.querySelectorAll('thead th.sp-fz').forEach((head, at) => {
                 [head, ...table.column(at).nodes().toArray()].forEach((cell) => { cell.style.left = left + 'px'; });
@@ -789,8 +794,8 @@ window.StandardPage = (function () {
             document.getElementById('bulk').innerHTML = view.picked.size > 0 ? button('btn-outline-secondary', 'pencil', '一次改這 ' + view.picked.size + ' 筆', 'id="bulkEdit"') : '';
         }
 
-        // 一欄剛好放得下的寬：欄名（連排序的箭頭）和這一頁每一筆裡最長的字
         const ruler = document.createElement('canvas').getContext('2d');
+        // 合適欄寬：一欄照表頭和格子裡的字算出放得下的寬
         function Fit(field) {
             const grid = document.getElementById('grid');
             const head = grid.querySelector('thead th[data-key="' + field.key + '"]');
@@ -816,7 +821,6 @@ window.StandardPage = (function () {
             const cols = shown();
             cols.forEach((one) => { view.colW[one.key] = view.colW[one.key] || Fit(one); });
             const sum = cols.reduce((all, one) => all + view.colW[one.key], 0);
-            // 資料表至少跟框一樣寬；勾選欄 44；操作欄不寫寬，拿剩下的寬，最少 96
             grid.style.width = 'max(100%, ' + (sum + 44 * LEAD + 96) + 'px)';
             // 欄寬寫在表頭和 colgroup 兩個地方：資料表有 colgroup 時以它為準
             const each = (at) => (at < LEAD ? '44px' : at - LEAD < cols.length ? view.colW[cols[at - LEAD].key] + 'px' : '');
@@ -827,14 +831,14 @@ window.StandardPage = (function () {
             document.querySelectorAll('#grid thead th[data-key]').forEach((head) => { view.colW[head.dataset.key] = view.colW[head.dataset.key] || head.offsetWidth; });
         }
 
-        // 資料表上面那一行：寫剛才做了什麼；能復原的後面有「復原」，10 秒後收掉
+        // 資料表上面那一行：寫剛才做了什麼；能復原的後面有「復原」，過了時間就收掉
         function Note(words, undo, look) {
             const note = document.getElementById('note');
             clearTimeout(noteTimer);
             note.innerHTML = '<span class="' + (look || 'sp-done') + '">' + esc(words) + '</span>' + (undo ? '<button type="button" class="btn btn-link p-0">復原</button>' : '');
             if (undo) {
                 note.querySelector('button').addEventListener('click', undo);
-                noteTimer = setTimeout(() => note.querySelector('button')?.remove(), 10000);
+                noteTimer = setTimeout(() => note.querySelector('button')?.remove(), Number(document.body.dataset.undo) * 1000);
             }
         }
 
@@ -843,7 +847,6 @@ window.StandardPage = (function () {
             const line = document.querySelector('#grid tr[data-id="' + id + '"]');
             if (!line) return;
             const wrap = document.getElementById('grid').parentElement;
-            // 先在資料表自己的框裡捲（標題列底下才算看得到），再看內容區要不要捲
             const head = document.querySelector('#grid thead').offsetHeight;
             const inWrap = [line.getBoundingClientRect(), wrap.getBoundingClientRect()];
             wrap.scrollTop += Math.min(inWrap[0].top - inWrap[1].top - head, 0) + Math.max(inWrap[0].bottom - inWrap[1].bottom, 0);
@@ -852,7 +855,6 @@ window.StandardPage = (function () {
         }
 
         // 寫好之後：選項重要一次、資料表換到那一筆所在的那一頁、那一筆有底色；資料表上面寫做了什麼
-        // id 是 0 就留在原本那一頁（改很多筆、那一筆已經不在清單上）
         async function Done(id, words, undo) {
             view.last = id;
             await Refresh();
@@ -869,7 +871,6 @@ window.StandardPage = (function () {
         }
 
         // 做了之後面板不收起（例：重寄一封信）：資料表照現在的條件重新要，面板照這一筆新的樣子重畫，最上面那一列寫做了什麼
-        // 這一筆讀不到了（例：同時被別人刪掉）：面板收起，做了什麼寫在資料表上面
         async function Stay(id, words) {
             await Again();
             const now = await Now(id);
@@ -883,25 +884,41 @@ window.StandardPage = (function () {
             panel.querySelector('.sp-form-head [data-act="cancel"]').focus({ preventScroll: true });
         }
 
-        // 離開面板裡現在的東西：修改中的那一列不再有底色
-        // done 是存好了或刪掉了；不是的話，表單改過還沒存的內容留著，下次打開同一筆時還在
-        function Leave(done) {
+        // 新增時一起多做了一件事（例：儲存並辦好）：資料表停在新的那一筆，面板換成那一筆，最上面那一列寫做出了什麼
+        async function Made(answer) {
+            const from = opener;
+            Leave(true);
+            view.last = answer.id;
+            await Refresh();
+            await Load(answer.id);
+            Land(answer.id);
+            const now = await Now(answer.id);
+            if (!now) { Shut(true); Note(answer.message); return; }
+            Open(now);
+            opener = from;
+            await sheet.form.Told(answer);
+        }
+
+        // 離開面板裡現在的東西：改過還沒存的和打開時看到的一起留著，資料表上面寫再打開會在（next 是接著打開的那一筆，同一筆就不寫）；修改中的那一列不再有底色
+        const LEFT = '還沒儲存，再打開會在';
+        function Leave(done, next) {
             if (sheet && sheet.key) {
                 const typed = read(sheet.form);
-                if (!done && JSON.stringify(typed) !== sheet.start) view.drafts[sheet.key] = typed; else delete view.drafts[sheet.key];
+                const kept = !done && JSON.stringify(typed) !== sheet.start;
+                if (kept) view.drafts[sheet.key] = { typed, was: sheet.was }; else delete view.drafts[sheet.key];
+                if (kept && sheet.key !== next) Note(LEFT, null, 'sp-cap');
             }
             sheet = null;
             editing = null;
             document.querySelectorAll('#grid tr.sp-on').forEach((one) => one.classList.remove('sp-on'));
         }
 
-        // 收起面板
+        // 收起面板：收起右邊的面板
         function Shut(done) {
             Leave(done);
             drawer().hide();
         }
 
-        // 面板要收起時（按「取消」、按 Esc、存好了）：焦點原本在面板裡的，回到打開面板的那顆按鈕
         panel.addEventListener('hide.bs.offcanvas', (event) => {
             const inside = event.target.contains(document.activeElement);
             Leave();
@@ -909,26 +926,22 @@ window.StandardPage = (function () {
             if (inside) (opener && opener.isConnected ? opener : same || main).focus({ preventScroll: true });
         });
 
-        // 點面板外面的任何地方：那一下照樣做它的事（按鈕、選單），做完面板收起；那一下打開的是別的一筆，面板就換成那一筆
-        // 按下去在面板裡、放開在外面的（例：選取輸入框裡的字）不算；用鍵盤按外面的按鈕也不算
         let outside = false;
-        const beyond = (event) => panel.classList.contains('show') && !event.composedPath().includes(panel);
+        const beyond = (event) => panel.classList.contains('show') && !event.composedPath().some((one) => one === panel || one.classList?.contains('modal'));
         document.addEventListener('pointerdown', (event) => { outside = beyond(event); }, true);
         document.addEventListener('click', (event) => {
             if (!outside || event.detail === 0 || !beyond(event)) return;
             const seen = turns;
             setTimeout(() => {
                 if (turns !== seen || !panel.classList.contains('show')) return;
-                const kept = Boolean(sheet && sheet.key && JSON.stringify(read(sheet.form)) !== sheet.start);
                 Shut();
-                if (kept) Note('還沒儲存，再打開會在', null, 'sp-cap');
             });
         }, true);
 
-        // 面板收起、資料表重畫之後，焦點回到那一筆的「修改」（那一筆不在這一頁就不動）
+        // 焦點回去：面板收起、資料表重畫之後，焦點回到那一筆的「修改」
         const Back = (id) => document.querySelector('#grid tr[data-id="' + id + '"] [data-act="edit"]')?.focus({ preventScroll: true });
 
-        // 把一樣東西放進面板、打開面板。面板蓋在內容區右邊，查詢區和資料表不動
+        // 打開面板：把一樣東西放進面板、打開面板，查詢區和資料表不動
         function Slide(inner, name, from) {
             opener = from;
             turns += 1;
@@ -942,20 +955,23 @@ window.StandardPage = (function () {
         // 打開填資料的面板：row 是要修改的那一筆，新增時是 null；many 是勾起來要一起改的那幾筆
         function Open(row, many) {
             const from = document.activeElement;
-            Leave();
+            const key = many ? '' : row ? String(row.id) : 'new';
+            Leave(false, key);
+            if (view.drafts[key] && document.getElementById('note').textContent === LEFT) Note('');
             editing = row;
             openedId = row && !many ? row.id : null;
             const form = Form(row, many);
             Slide(form, many ? '一次改 ' + many.length + ' 筆' : row ? Way(row).name + ' ' + row[page.name] : '新增' + page.one, from);
-            sheet = { form, key: many ? '' : row ? String(row.id) : 'new', start: JSON.stringify(read(form)) };
-            // 上次改過還沒存的內容放回表單
-            if (view.drafts[sheet.key]) form.Draft(view.drafts[sheet.key], JSON.parse(sheet.start));
+            // start 是現在的值，was 是這個人打開時看到的值：填到一半再打開的，是上一次打開的那時候
+            const draft = view.drafts[key];
+            const start = read(form);
+            sheet = { form, key, start: JSON.stringify(start), was: draft ? draft.was : start };
+            if (draft) form.Draft(draft.typed, start);
             document.querySelectorAll('#grid tbody tr').forEach((one) => one.classList.toggle('sp-on', row !== null && one.dataset.id === String(row.id)));
-            // 焦點移進面板：停在第一個欄位；用手指打開的停在面板，不叫出鍵盤
             (touch ? panel : panel.querySelector('.sp-fields input, .sp-fields textarea, .sp-fields button') || panel).focus({ preventScroll: true });
         }
 
-        // 打開這一頁的紀錄：新的在上面，刪掉的那幾筆也在；一次只拿一頁（20 筆），最上面那一列右邊是「關閉」，底下照操作的人、哪一筆查，最下面是第幾筆到第幾筆、共幾筆和換頁
+        // 打開這一頁的紀錄：新的在上面，刪掉的那幾筆也在；一次只拿一頁（20 筆），最上面那一列右邊是「關閉」，底下照操作人員、操作對象查，最下面是第幾筆到第幾筆、共幾筆和換頁
         function OpenLog() {
             Leave();
             const box = document.createElement('div');
@@ -966,32 +982,46 @@ window.StandardPage = (function () {
                 '<div class="offcanvas-body sp-groups"><div class="sp-group"><ul class="list-unstyled m-0"></ul></div></div>' +
                 '<div class="flex-shrink-0 border-top px-3 py-2 d-flex flex-wrap align-items-center gap-2 sp-form-foot">' +
                     '<span class="text-body-secondary text-nowrap me-auto sp-log-tally" role="status"></span>' +
-                    '<nav aria-label="紀錄換頁"><ul class="pagination m-0">' +
-                        '<li class="page-item"><button type="button" class="page-link" data-go="-1" aria-label="上一頁">' + icon('left') + '</button></li>' +
-                        '<li class="page-item"><button type="button" class="page-link" data-go="1" aria-label="下一頁">' + icon('right') + '</button></li>' +
-                    '</ul></nav></div>';
-            // 查詢項目和公版的查詢區一樣是「名稱：輸入框」
+                    '<nav aria-label="紀錄換頁"><ul class="pagination m-0"></ul></nav></div>';
             const query = box.querySelector('.sp-log-query');
-            [{ key: 'who', name: '操作的人' }, { key: 'name', name: '哪一筆' }].forEach((one) => query.append(pair(one, one.key, 'log-' + one.key, '', [{ value: '', label: '全部' }],
+            [{ key: 'actor_text', name: '操作人員' }, { key: 'target_name', name: '操作對象' }].forEach((one) => query.append(pair(one, one.key, 'log-' + one.key, '', [{ value: '', label: '全部' }],
                 { hold: '全部', as: 'pick', search: true, find: '搜尋' + one.name, create: true, act: '找「{}」' })));
-            // 下拉列這幾筆紀錄在這一格的值，同一個值只列一次；選著的值留著
+            // 紀錄選項：下拉列這幾筆紀錄在這一格的值，同一個值只列一次
             const near = (key, rows) => {
                 const pick = query.querySelector('[data-key="' + key + '"]');
                 pick.Fill([{ value: '', label: '全部' }, ...[...new Set([...rows.map((row) => String(row[key] ?? '').trim()), pick.value].filter((text) => text !== ''))].map((text) => ({ value: text, label: text }))]);
             };
             let at = 0;
+            let total = 0;
             let timer = 0;
-            // 照現在的條件拿第 at 頁，畫出來
+            // 頁碼：most 是最多幾格，放不下的寫「…」，第 1 頁和最後一頁一直在
+            const seats = (count, most) => {
+                const edge = most - 3;
+                const side = (most - 5) / 2;
+                const line = (from, to) => Array.from({ length: to - from + 1 }, (none, step) => from + step);
+                return count <= most ? line(0, count - 1) : at < edge ? [...line(0, edge), null, count - 1] : at >= count - edge ? [0, null, ...line(count - 1 - edge, count - 1)] : [0, null, ...line(at - side, at + side), null, count - 1];
+            };
+            // 換頁的按鈕：先照 7 格畫，超出面板就照 5 格畫
+            const turnPage = () => {
+                const count = Math.max(Math.ceil(total / LOG_PAGE), 1);
+                const list = box.querySelector('.pagination');
+                const step = (to, inner, name) => '<li class="page-item' + (to === at ? ' active' : '') + '"><button type="button" class="page-link" data-go="' + to + '" aria-label="' + name + '"' + (to === at ? ' aria-current="page"' : '') + (to < 0 || to >= count ? ' disabled' : '') + '>' + inner + '</button></li>';
+                [7, 5].some((most) => {
+                    list.innerHTML = step(at - 1, icon('left'), '上一頁') + seats(count, most).map((one) => (one === null ? '<li class="page-item disabled"><span class="page-link">…</span></li>' : step(one, one + 1, '第 ' + (one + 1) + ' 頁'))).join('') + step(at + 1, icon('right'), '下一頁');
+                    return list.scrollWidth <= list.closest('.sp-form-foot').clientWidth - 32;
+                });
+            };
+            // 畫紀錄：照現在的條件拿第 at 頁畫出來
             const draw = async () => {
                 const got = (await call(urls.log, { kind: page.kind, ...read(query), skip: at * LOG_PAGE, take: LOG_PAGE })) || { rows: [], total: 0 };
-                ['who', 'name'].forEach((key) => near(key, got.rows));
+                ['actor_text', 'target_name'].forEach((key) => near(key, got.rows));
                 box.querySelector('ul.list-unstyled').innerHTML = LogLines(got.rows, true);
                 box.querySelector('.sp-groups').scrollTop = 0;
                 box.querySelector('.sp-log-tally').textContent = got.total === 0 ? '共 0 筆' : '第 ' + (at * LOG_PAGE + 1) + ' 到 ' + (at * LOG_PAGE + got.rows.length) + ' 筆，共 ' + got.total + ' 筆';
-                box.querySelector('[data-go="-1"]').disabled = at === 0;
-                box.querySelector('[data-go="1"]').disabled = (at + 1) * LOG_PAGE >= got.total;
+                total = got.total;
+                turnPage();
             };
-            // 條件一選就從第一頁查；打字時停下來 300 毫秒，下拉換成含打的字的紀錄裡的值，注音還在選字時不換
+            // 打字查紀錄：條件一選就從第一頁查，打字停 300 毫秒後換下拉選項，注音選字時不換
             const typing = (event) => {
                 if (!event.target.matches('.cbf-trigger') || event.isComposing) return;
                 const key = event.target.closest('[data-key]').dataset.key;
@@ -1012,7 +1042,7 @@ window.StandardPage = (function () {
             });
             box.addEventListener('click', (event) => {
                 const go = event.target.closest('[data-go]');
-                if (go) { at += Number(go.dataset.go); draw(); }
+                if (go && Number(go.dataset.go) !== at) { at = Number(go.dataset.go); draw(); }
                 if (event.target.closest('[data-act="close"]')) Shut();
             });
             draw();
@@ -1022,20 +1052,17 @@ window.StandardPage = (function () {
 
         // 表單：row 是要修改的那一筆，新增時是 null；many 是要一起改的那幾筆。最上面是名稱和按鈕，中間是欄位（一列 2 組），最下面是紅字的動作
         function Form(row, many) {
-            // 改很多筆時只列很多筆可以一樣的欄位；建立後不能改的欄位新增時才有；只顯示的欄位修改時才有（照表單算出來的新增時也有）；這一筆才有的欄位照 when
-            // 沒有「修改」的人：打開一筆，每一格只顯示；能用的功能照樣列出來、不能改（shut）
             const inputs = (row && !can('edit') ? fields.map((one) => (one.fixed ? one : { ...one, fixed: true, shut: one.kind === 'grants', need: false, tip: '' })) : fields).filter((one) => one.form !== false && (!one.when || one.when(row)) && (many ? one.carry && !one.once : one.once ? !row : !one.fixed || row || one.live));
             const typedIn = inputs.filter((one) => !one.fixed);
             const stored = typedIn.filter((one) => one.store !== false);
             // 一個欄位空著的值：好幾個值的是空的一串，開關是關著，其他是空的字
-            const bare = (one) => (multi(one) || one.kind === 'rows' ? [] : one.kind === 'switch' ? false : '');
-            // 改很多筆時每個欄位都是空的，空的就是不改；密碼、金鑰、權杖不放存好的值
-            const start = typedIn.reduce((all, one) => ({ ...all, [vkey(one)]: !many && row && one.kind !== 'secret' ? raw(one, row) : !many && !row && one.first !== undefined ? one.first : bare(one) }), {});
-            // 只顯示的欄位寫的字；欄位下面的說明
+            const bare = (one) => (multi(one) || ['rows', 'file'].includes(one.kind) ? [] : one.kind === 'switch' ? false : '');
+            const start = typedIn.reduce((all, one) => ({ ...all, [vkey(one)]: !many && row && !['secret', 'file'].includes(one.kind) ? raw(one, row) : !many && !row && one.first !== undefined ? one.first : bare(one) }), {});
+            // 顯示的字：只顯示的欄位寫的字
             const shownText = (one, typed) => (one.live ? one.live(typed, row) : text(one, row));
             const tipOf = (one, typed) => (typeof one.tip === 'function' ? one.tip(options, typed, row) : one.tip);
             const keep = [{ value: '', label: '不改', hint: '' }];
-            // 一個欄位在表單現在的值底下的選項；改很多筆時下拉選單第一項是「不改」；有「沒有」那一項的排在最前面
+            // 選項：一個欄位在表單現在的值底下的選項，改很多筆時第一項是「不改」
             const offered = (one, typed) => {
                 const list = choices(one, typed, row);
                 const top = one.none && !many ? [{ value: '', label: one.none, hint: '' }] : [];
@@ -1047,26 +1074,22 @@ window.StandardPage = (function () {
             form.className = 'd-flex flex-column h-100 sp-form';
             form.autocomplete = 'off';
             form.style.setProperty('--sp-name', span(inputs, true));
-            // 紅字的動作（停用、刪除）在最下面那一列，其他動作在最上面那一列
+            // 放在下面：紅字的動作（停用、刪除）在最下面那一列，其他在最上面
             const atFoot = (one) => !one.look;
-            const actButton = (one) => button(one.look || 'btn-outline-danger', one.icon, one.name, 'data-act="act" data-at="' + acts.indexOf(one) + '"');
+            const actButton = (one) => button(one.look || 'btn-outline-danger', one.icon, one.name, 'data-act="act" data-does="' + one.key + '" data-at="' + acts.indexOf(one) + '"');
             form.innerHTML =
-                // 最上面那一列：左邊是名稱和一行字，右邊是對照、動作、「取消」「儲存」，緊接著排、一起靠右，放不下換到下一行也靠右；按了要確認的動作，確認蓋在這一列上面
-                '<div class="flex-shrink-0 d-grid sp-form-top"><div class="offcanvas-header flex-shrink-0 py-2 border-bottom flex-wrap justify-content-end gap-2 sp-form-head"><h2 class="fs-body fw-semibold m-0">' + (many ? '一次改 ' + many.length + ' 筆' : row ? Way(row).name + ' ' + esc(title) : '新增' + page.one) + '</h2>' +
-                    '<span class="sp-flag me-auto" role="status"></span>' +
-                    // 對照旁邊的「帶入」選了對照才出現；改很多筆時沒有對照
+                '<div class="flex-shrink-0 d-grid sp-form-top"><div class="offcanvas-header flex-shrink-0 py-2 border-bottom flex-wrap justify-content-end gap-2 sp-form-head"><div class="flex-fill d-flex flex-wrap align-items-center column-gap-2"><h2 class="fs-body fw-semibold m-0">' + (many ? '一次改 ' + many.length + ' 筆' : row ? Way(row).name + ' ' + esc(title) : '新增' + page.one) + '</h2>' +
+                    '<span class="sp-flag me-auto" role="status"></span></div>' +
                     (many || !MATCH || typedIn.length === 0 ? '' : '<div class="d-flex align-items-center gap-2 sp-ref"><label class="text-nowrap" for="refPick">對照</label>' + button('btn-outline-secondary', 'copy', '帶入', 'data-act="carry" hidden') + '</div>') +
-                    // 這一筆的動作和「取消」「儲存」一起換行，「取消」「儲存」不分開；沒有可以改的欄位：只有「關閉」
                     '<span class="d-flex flex-wrap justify-content-end gap-2">' + acts.filter((one) => !atFoot(one)).map(actButton).join('') +
                     '<span class="d-flex gap-2">' +
                         '<button type="button" class="btn btn-outline-secondary" data-act="cancel">' + (typedIn.length > 0 ? '取消' : '關閉') + '</button>' +
+                        (!row && !many && page.both && can(page.both.key) ? button('btn-outline-secondary', page.both.icon, page.both.name, 'data-act="both"') : '') +
                         (typedIn.length > 0 ? '<button type="submit" class="btn btn-primary d-inline-flex align-items-center gap-1 text-nowrap">' + icon('save') + '<span>' + (many ? '改這 ' + many.length + ' 筆' : '儲存') + '</span></button>' : '') +
                     '</span></span>' +
                 '</div>' +
-                // 最上面那一列的確認：跟那一列疊在同一格，至少跟那一列一樣高；比它高的時候這一格跟著變高，下面的表單往下移
                 '<div class="offcanvas-header z-1 bg-body py-2 border-bottom d-none flex-wrap gap-2 sp-form-head sp-form-ask"></div></div>' +
                 '<div class="offcanvas-body sp-groups"></div>' +
-                // 最下面那一列：紅字的動作和一行字；按了，整列換成確認。沒有紅字的動作就沒有這一列
                 (acts.some(atFoot) ? '<div class="flex-shrink-0 border-top px-3 py-2 d-flex flex-wrap align-items-center gap-2 sp-form-foot">' +
                     acts.filter(atFoot).map(actButton).join('') +
                     '<span class="sp-flag me-auto" role="status"></span>' +
@@ -1074,7 +1097,6 @@ window.StandardPage = (function () {
                 '<div class="flex-shrink-0 border-top px-3 py-2 d-none flex-wrap align-items-center gap-2 sp-form-ask"></div>' : '');
             const [top, body, foot, askLow] = form.children;
             const [head, askTop] = top.children;
-            // 一次改很多筆：最上面列出勾的是哪幾筆（超過 5 筆只列前 5 筆），再一行說明怎麼填
             if (many) {
                 const lead = document.createElement('div');
                 lead.className = 'sp-lead';
@@ -1082,7 +1104,6 @@ window.StandardPage = (function () {
                     '<p class="m-0">要改哪個欄位就填哪個，填了的會寫進這 ' + many.length + ' 筆；寫「不改」的欄位，每一筆都維持原本的值</p>';
                 body.append(lead);
             }
-            // 欄位照組排：一組一塊，有組名的最上面寫組名和說明；沒寫組的排在最前面那一塊
             const sets = new Map();
             const setOf = (name) => {
                 if (sets.has(name)) return sets.get(name);
@@ -1096,39 +1117,31 @@ window.StandardPage = (function () {
             };
             inputs.forEach((one) => {
                 const set = setOf(many ? '' : one.group || '');
-                const as = one.fixed && !one.shut ? 'fixed' : ['pick', 'many', 'grants', 'switch', 'secret', 'rows', 'moment'].includes(one.kind) ? one.kind : one.lines ? 'area' : '';
-                const box = pair(one, vkey(one), 'f-' + one.key, one.shut ? raw(one, row) : one.fixed ? shownText(one, start) : start[vkey(one)], (one.fixed && !one.shut) || as === 'rows' ? [] : offered(one, start),
-                    { hold: many && as !== 'grants' ? '不改' : as === 'many' ? '加一個' : as === 'grants' ? '加功能' : as === 'pick' ? '選一個' : as === 'secret' ? (row && row[one.has] ? '已設定，要更換才填' : '') : one.hold || '', create: one.create && !many, as, need: one.need && !many, tip: many ? '' : tipOf(one, start), warn: Boolean(one.fixed && one.warn && row && one.warn(row)), mark: one.fixed && one.mark && row ? one.mark(row) : '' });
+                const as = one.fixed && !one.shut ? 'fixed' : ['pick', 'many', 'grants', 'switch', 'secret', 'rows', 'moment', 'file'].includes(one.kind) ? one.kind : one.lines ? 'area' : '';
+                const box = pair(many ? { ...one, blank: '' } : one, vkey(one), 'f-' + one.key, one.shut ? raw(one, row) : one.fixed ? shownText(one, start) : start[vkey(one)], (one.fixed && !one.shut) || as === 'rows' ? [] : offered(one, start),
+                    { hold: many ? '不改' : as === 'many' ? '加一個' : as === 'grants' ? '加功能' : as === 'pick' ? '選一個' : as === 'secret' ? (row && row[one.has] ? '已設定，要更換才填' : '') : one.hold || '', create: one.create && !many, as, need: one.need && !many, tip: many ? '' : tipOf(one, start), warn: Boolean(one.fixed && one.warn && row && one.warn(row)), mark: one.fixed && one.mark && row ? one.mark(row) : '', now: { name: row ? text(one, row) : '', href: row && one.href ? one.href(row) : '' } });
                 if (one.shut) box.querySelector('.sp-grants').Lock(true);
-                // 改很多筆時，能用的功能先收著，勾了「改這個欄位」才出現
-                if (many && as === 'grants') {
-                    const lock = document.createElement('label');
-                    lock.className = 'form-check d-flex align-items-center gap-2 m-0 ps-0';
-                    lock.innerHTML = '<input type="checkbox" class="form-check-input m-0" data-touch="' + vkey(one) + '"><span>改這個欄位</span>';
-                    const inner = box.lastElementChild;
-                    const hold = document.createElement('div');
-                    hold.className = 'sp-many';
-                    inner.before(hold);
-                    hold.append(lock, inner);
-                    inner.classList.add('d-none');
-                    lock.firstElementChild.addEventListener('change', (event) => { event.stopPropagation(); inner.classList.toggle('d-none', !event.target.checked); });
-                }
-                // 一格：「名稱：控制項」，和對照那一筆在這個欄位的值；值排在右邊，窄螢幕時在下面一行、前面空出名稱的寬；沒選對照時不顯示
                 const cell = document.createElement('div');
                 cell.className = 'col d-flex flex-column flex-md-row gap-1 gap-md-3' + (one.wide || as === 'rows' ? ' w-100' : '');
                 const other = document.createElement('div');
                 other.className = 'col d-none align-items-center gap-2 sp-ref-val';
                 other.innerHTML = '<span class="sp-name d-md-none"></span><span class="text-truncate" data-ref="' + one.key + '"></span>';
-                // 同一列的兩格不一樣高時（一格有說明）每一格貼著上面排；窄螢幕一列一格，控制項佔滿整列
                 box.classList.add('align-self-md-start');
                 cell.append(box, other);
                 set.lastElementChild.append(cell);
             });
-            // 表單裡的值一改：照表單算的那幾格、照表單給的說明跟著換
+            // 哪裡不對：選的檔不能放上去的原因；可以放是空的字
+            const faultOf = (one) => (one.kind === 'file' ? form.querySelector('[data-key="' + vkey(one) + '"]').fault || (one.wrong ? one.wrong() : '') : '');
+            // 表單裡的值一改：照表單算的那幾格、照表單給的說明跟著換；選的檔不對，說明換成原因
             const follow = () => {
                 const typed = read(form);
                 inputs.filter((one) => one.fixed && one.live).forEach((one) => { form.querySelector('#f-' + one.key).textContent = one.live(typed, row) || '—'; });
-                inputs.filter((one) => typeof one.tip === 'function' && !many).forEach((one) => Tip(form.querySelector('.sp-pair[data-field="' + vkey(one) + '"]'), one.tip(options, typed, row)));
+                inputs.filter((one) => (typeof one.tip === 'function' || (one.kind === 'file' && !one.fixed)) && !many).forEach((one) => {
+                    const fault = one.fixed ? '' : faultOf(one);
+                    const at = form.querySelector('.sp-pair[data-field="' + vkey(one) + '"]');
+                    at.classList.toggle('sp-wrong', fault !== '');
+                    Tip(at, fault || tipOf(one, typed), fault !== '');
+                });
             };
             // 面板開著時換成這一筆現在的樣子：只顯示的那幾格換字，其他的不動
             const renew = async () => {
@@ -1139,7 +1152,6 @@ window.StandardPage = (function () {
             };
             form.addEventListener('input', follow);
             form.addEventListener('change', follow);
-            // 這一筆的紀錄：表單最下面，新的在上面；先拿最新的 5 筆，還有更早的就寫共幾筆，按「更早的紀錄」再拿 5 筆
             if (row && !many) {
                 const log = document.createElement('fieldset');
                 log.className = 'sp-group';
@@ -1147,7 +1159,7 @@ window.StandardPage = (function () {
                     '<div class="d-flex align-items-center gap-2 sp-cap sp-log-more d-none"><span></span><button type="button" class="btn btn-link p-0">更早的紀錄</button></div>';
                 const list = log.querySelector('ul');
                 const more = async () => {
-                    const got = (await call(urls.log, { kind: page.kind, no: String(row[page.no]), skip: list.querySelectorAll('.sp-log').length, take: LOG_FEW })) || { rows: [], total: 0 };
+                    const got = (await call(urls.log, { kind: page.kind, target_no: String(row[page.no]), skip: list.querySelectorAll('.sp-log').length, take: LOG_FEW })) || { rows: [], total: 0 };
                     list.insertAdjacentHTML('beforeend', list.children.length === 0 ? LogLines(got.rows, false) : got.rows.map((one) => LogLine(one, false)).join(''));
                     const seen = list.querySelectorAll('.sp-log').length;
                     log.querySelector('.sp-log-more').classList.toggle('d-none', seen >= got.total);
@@ -1179,17 +1191,15 @@ window.StandardPage = (function () {
                 at.value = values[vkey(one)];
             });
 
-            // 上次改過還沒存的內容：放回表單，最上面寫出來；「還原」回到資料原本的值
             form.Draft = (values, origin) => {
                 put(values);
                 const strip = document.createElement('div');
                 strip.className = 'sp-draft d-flex align-items-center gap-2';
                 strip.innerHTML = '<span>這是上次沒存的內容</span><button type="button" class="btn btn-link p-0">還原</button>';
-                strip.querySelector('button').addEventListener('click', () => { put(origin); strip.remove(); });
+                strip.querySelector('button').addEventListener('click', () => { put(origin); sheet.was = origin; strip.remove(); });
                 body.prepend(strip);
             };
 
-            // 對照：先列畫面上這一頁的其他每一筆；打字時跟站台找名稱對得上的。選了一筆，它每個欄位的值排在表單同一個欄位的右邊，表單裡填的字不動
             const hint = fields.find((one) => one.kind === 'pick' && one.form !== false);
             const others = new Map();
             const ref = document.createElement('combo-field');
@@ -1206,6 +1216,7 @@ window.StandardPage = (function () {
                 ref.setAttribute('fid', 'refPick');
                 ref.setAttribute('empty', '不對照');
                 ref.setAttribute('placeholder', '打名稱找');
+                ref.toggleAttribute('finder', true);
                 form.querySelector('.sp-ref label').after(ref);
                 offer(data.rows);
                 let seeking = 0;
@@ -1216,7 +1227,7 @@ window.StandardPage = (function () {
                     seeking = setTimeout(async () => {
                         if (typed === '') return;
                         const got = await call(urls.list, { kind: page.kind, start: 0, length: NEAR, has: { [page.name]: typed }, is: {} });
-                        if (got) got.rows.filter((one) => !row || one.id !== row.id).forEach((one) => others.set(String(one.id), one));
+                        if (got) offer(got.rows);
                     }, 300);
                 });
                 ref.addEventListener('change', (event) => {
@@ -1224,7 +1235,6 @@ window.StandardPage = (function () {
                     const on = Boolean(other());
                     form.classList.toggle('sp-refon', on);
                     form.querySelector('[data-act="carry"]').hidden = !on;
-                    // 選了對照：表單一列 1 組，右邊那一半給對照的值
                     form.querySelectorAll('.sp-fields').forEach((one) => one.classList.toggle('row-cols-lg-2', !on));
                     form.querySelectorAll('.sp-ref-val').forEach((one) => { one.classList.toggle('d-none', !on); one.classList.toggle('d-flex', on); });
                     form.querySelectorAll('[data-ref]').forEach((one) => {
@@ -1235,7 +1245,7 @@ window.StandardPage = (function () {
                 });
             }
 
-            // 面板最上面那一列列出還有紅框的欄位名稱；都沒有了就清掉
+            // 缺的欄位：面板最上面那一列列出還有紅框的欄位名稱，都沒有了就清掉
             const owe = () => {
                 const left = typedIn.filter((one) => box(vkey(one)).closest('.sp-pair').classList.contains('sp-bad'));
                 flag(left.length > 0 ? '要填：' + left.map((one) => one.name).join('、') : '', left.length > 0 ? 'sp-warn' : '');
@@ -1250,7 +1260,6 @@ window.StandardPage = (function () {
             form.addEventListener('input', mend);
             form.addEventListener('change', mend);
 
-            // 選了下拉選單：打的是新的一項就當場新增；要清掉的欄位清掉；選了它就知道的別的欄位帶出來；其他欄位的選項照現在的值重列
             form.addEventListener('change', async (event) => {
                 const field = typedIn.find((one) => vkey(one) === (event.target.dataset || {}).key && one.kind === 'pick');
                 if (!field) return;
@@ -1286,33 +1295,53 @@ window.StandardPage = (function () {
                 ask.classList.toggle('d-flex', on);
                 if (!on) ask.replaceChildren();
             };
+            // 存不了的原因：太長的字寫是哪一格，其他的照站台回的
+            const why = (answer) => (answer.faults || []).map((one) => {
+                const field = stored.find((each) => vkey(each) === one.field);
+                const most = one.message.match(/最多 (\d+) 個字$/);
+                return field && most ? field.name + (field.need ? '要 1–' : '最多 ') + most[1] + ' 個字' : one.message;
+            }).filter((one, index, all) => all.indexOf(one) === index).join('；') || answer.message;
+            // 要存的一筆：每一格的值；選了檔的那一格是檔名和內容，沒選的不送
+            const packed = (typed, held) => Object.assign({}, ...held.map((one) => (one.kind === 'file' ? typed[vkey(one)].map((file) => ({ [one.key]: file.name, content: file.content }))[0] : { [vkey(one)]: typed[vkey(one)] })));
+            // 打開時看到的：有好幾個值的欄位（例：負責人）時一起送，資料庫只動改過的那幾個，別人剛加的還在
+            const seen = (held, rows) => (held.some(multi) ? { was: rows.map((one) => ({ id: one.id, ...Object.fromEntries(held.filter((field) => field.kind !== 'file').map((field) => [vkey(field), one[vkey(field)]])) })) } : {});
             // 對這一筆做一件事（keep 的先存表單）：做不成，原因寫在那顆按鈕所在的那一列
             const run = async (act, more) => {
                 const typed = read(form);
                 if (act.keep && JSON.stringify(typed) !== sheet.start) {
-                    const kept = (await call(urls.save, { kind: page.kind, rows: [{ id: row.id, ...Object.fromEntries(stored.map((one) => [vkey(one), typed[vkey(one)]])) }] })) || lost;
-                    if (kept.kind !== 'success') { turn(false, atFoot(act)); flag(kept.message, 'sp-warn', null, atFoot(act)); return null; }
+                    const kept = (await call(urls.save, { kind: page.kind, rows: [{ id: row.id, ...packed(typed, stored) }], ...seen(stored, [{ id: row.id, ...sheet.was }]) })) || lost();
+                    if (kept.kind !== 'success') { turn(false, atFoot(act)); flag(why(kept), 'sp-warn', null, atFoot(act)); return null; }
                     sheet.start = JSON.stringify(typed);
+                    sheet.was = typed;
                 }
-                const answer = (await call(urls.act, { kind: page.kind, id: String(row.id), action: act.key, ...more })) || lost;
+                const answer = (await call(urls.act[act.key], { kind: page.kind, id: String(row.id), ...more })) || lost();
                 if (answer.kind !== 'success') { turn(false, atFoot(act)); flag(answer.message, 'sp-warn', null, atFoot(act)); return null; }
                 return answer;
             };
-            // 做成了：面板收起、資料表停在那一筆；能復原的，資料表上面多一顆「復原」，10 秒內按了就回來
+            // 做成了：面板收起、資料表停在那一筆；能復原的，資料表上面多一顆「復原」，按了就回來
             const finish = async (act, answer) => {
                 view.picked.delete(row.id);
                 if (act.stay) { await Stay(row.id, answer.message); return; }
                 Shut(true);
                 await Done(act.gone ? 0 : row.id, answer.message, act.type === 'undo' ? async () => {
-                    const back = (await call(urls.act, { kind: page.kind, id: String(row.id), action: 'restore' })) || lost;
+                    const back = (await call(urls.act.restore, { kind: page.kind, id: String(row.id) })) || lost();
                     if (back.kind !== 'success') { Note(back.message, null, 'sp-warn'); return; }
                     await Done(row.id, back.message);
                 } : null);
             };
             // 做成了、發了一條連結的（例：設定連結）：連結寫在這一列，旁邊「複製」和到期時間，按「關閉」才收起面板；沒有連結的照常收起
             const done = async (act, answer) => {
-                if (!answer.link) { await finish(act, answer); return; }
                 const ask = atFoot(act) ? askLow : askTop;
+                if (answer.made && page.made) {
+                    ask.innerHTML = '<span class="sp-done">' + esc(answer.message) + '</span>' +
+                        '<span class="d-flex gap-2 ms-auto"><button type="button" class="btn btn-outline-secondary" data-ask="no">關閉</button>' +
+                        '<a class="btn btn-outline-secondary text-nowrap" href="' + esc(page.made.href + '#id=' + encodeURIComponent(answer.made)) + '">' + esc(page.made.name) + '</a></span>';
+                    turn(true, atFoot(act));
+                    ask.querySelector('[data-ask="no"]').addEventListener('click', () => finish({ ...act, stay: false }, answer));
+                    ask.querySelector('a').focus();
+                    return;
+                }
+                if (!answer.link) { await finish(act, answer); return; }
                 ask.innerHTML = '<span class="text-nowrap">' + esc(answer.label) + '</span><code class="fs-body user-select-all text-break">' + esc(answer.link) + '</code>' +
                     button('btn-outline-secondary', 'copy', '複製', 'data-ask="copy"') + '<span class="sp-cap me-auto">' + esc(answer.until + ' 前有效，只能用一次') + '</span>' +
                     '<button type="button" class="btn btn-outline-secondary" data-ask="no">關閉</button>';
@@ -1324,7 +1353,6 @@ window.StandardPage = (function () {
             const ways = {
                 go: async (act) => { const answer = await run(act, {}); if (answer) await done(act, answer); },
                 undo: async (act) => { const answer = await run(act, {}); if (answer) await finish(act, answer); },
-                // 再確認一次就做：左邊寫會發生什麼，右邊「取消」和動作，放得下就排同一行、這一列不變高，放不下時兩顆按鈕一起換到下一行靠右；不用打名稱；打開時游標在「取消」上，連按兩下 Enter 不會就做下去
                 sure: (act) => {
                     const ask = atFoot(act) ? askLow : askTop;
                     const swap = (on) => turn(on, atFoot(act));
@@ -1335,7 +1363,6 @@ window.StandardPage = (function () {
                     ask.querySelector('[data-ask="yes"]').addEventListener('click', async () => { const answer = await run(act, {}); if (answer) await done(act, answer); });
                     ask.querySelector('[data-ask="no"]').focus();
                 },
-                // 要確認的：寫會發生什麼，打出它的名稱才能按
                 ask: (act) => {
                     const ask = atFoot(act) ? askLow : askTop;
                     const swap = (on) => turn(on, atFoot(act));
@@ -1354,13 +1381,11 @@ window.StandardPage = (function () {
             };
 
             form.addEventListener('click', (event) => {
-                // 只顯示的值旁邊的「複製」
                 const copy = event.target.closest('[data-copy]');
                 if (copy) copyText(form.querySelector('#' + copy.dataset.copy), copy.lastElementChild);
                 const act = (event.target.closest('[data-act]') || { dataset: {} }).dataset;
                 ({
                     cancel: () => Shut(),
-                    // 帶入：很多筆可以一樣的欄位裡還空著的，填成對照那一筆的值；帶入之後可以復原
                     carry: () => {
                         const before = read(form);
                         const take = typedIn.filter((one) => one.carry && none(before[vkey(one)]) && !none(raw(one, other())));
@@ -1368,70 +1393,77 @@ window.StandardPage = (function () {
                         take.forEach((one) => box(vkey(one)).closest('.sp-pair').classList.remove('sp-bad'));
                         flag(take.length > 0 ? '已帶入 ' + take.length + ' 個欄位' : '沒有可以帶入的欄位', 'sp-done', take.length > 0 ? { name: '復原', run: () => { put(Object.fromEntries(take.map((one) => [vkey(one), before[vkey(one)]]))); flag('', ''); } } : null);
                     },
+                    both: () => { both = event.target.closest('[data-act]'); form.requestSubmit(); both = null; },
                     act: () => { flag('', ''); if (foot) flag('', '', null, true); ways[acts[act.at].type](acts[act.at]); }
                 })[act.act]?.();
             });
 
-            // 儲存：必填沒填的全部標紅框、最上面那一列一次列出來，不儲存；填好了送給站台，寫不成的原因寫在最上面那一列、填的值留著；寫成了資料表停在那一筆
+            // 儲存時多做一件事的那一顆（例：儲存並辦好）：按的是它才有
+            let both = null;
             form.addEventListener('submit', async (event) => {
                 event.preventDefault();
+                const extra = both;
                 const typed = read(form);
-                const missing = typedIn.filter((one) => one.need && !many && none(typed[vkey(one)]));
+                const missing = typedIn.filter((one) => one.need && !many && none(typed[vkey(one)]) && !(one.kind === 'file' && row));
                 form.querySelectorAll('.sp-pair').forEach((one) => one.classList.toggle('sp-bad', missing.some((each) => vkey(each) === one.dataset.field)));
                 if (missing.length > 0) {
                     owe();
                     form.querySelector('#f-' + missing[0].key)?.focus();
                     return;
                 }
-                // 送給站台：回應回來之前儲存鈕轉圈，再按不送
-                window.Sending(form, true, event.submitter);
+                const wrong = typedIn.find((one) => !many && faultOf(one) !== '');
+                if (wrong) {
+                    flag(wrong.name + '不能用，原因寫在下面', 'sp-warn');
+                    form.querySelector('#f-' + wrong.key).focus();
+                    return;
+                }
+                window.Sending(form, true, extra || event.submitter);
                 try {
-                    const send = (rows) => call(urls.save, { kind: page.kind, rows }).then((answer) => answer || lost);
-                    // 改很多筆：有填的欄位才改，一次存進勾的每一筆；存完可以復原
+                    const send = (rows, was) => call(extra ? urls.both : urls.save, { kind: page.kind, rows, ...was }).then((answer) => ({ ...(answer || lost()), message: why(answer || lost()) }));
                     if (many) {
-                        const touched = (one) => (one.kind === 'grants' ? form.querySelector('[data-touch="' + vkey(one) + '"]').checked : !none(typed[vkey(one)]));
+                        const touched = (one) => !none(typed[vkey(one)]);
                         const filled = stored.filter(touched);
-                        // 只填了不存的欄位（例：只選了部門）：它只用來挑別的欄位
                         const helpers = typedIn.filter((one) => one.store === false && touched(one));
                         if (filled.length === 0) { flag('還沒有填要改的欄位' + (helpers.length > 0 ? '（' + helpers.map((one) => one.name).join('、') + '只用來挑選，要再選下一格）' : ''), 'sp-warn'); return; }
-                        const values = Object.fromEntries(filled.map((one) => [vkey(one), typed[vkey(one)]]));
+                        const values = packed(typed, filled);
                         const before = many.map((one) => ({ id: one.id, ...Object.fromEntries(filled.map((field) => [vkey(field), raw(field, one)])) }));
-                        const answer = await send(many.map((one) => ({ id: one.id, ...values })));
+                        const answer = await send(many.map((one) => ({ id: one.id, ...values })), seen(filled, before));
                         if (answer.kind !== 'success') { flag(answer.message, 'sp-warn'); return; }
                         view.picked.clear();
                         Shut(true);
                         await Done(0, '已修改 ' + many.length + ' 筆', async () => {
-                            const back = await send(before);
+                            const back = await send(before, seen(filled, many.map((one) => ({ id: one.id, ...values }))));
                             if (back.kind !== 'success') { Note(back.message, null, 'sp-warn'); return; }
                             await Done(0, '已復原 ' + many.length + ' 筆');
                         });
                         return;
                     }
                     if (row && JSON.stringify(typed) === sheet.start) { Shut(true); Note('沒有改動 ' + title); Back(row.id); return; }
-                    const answer = await send([{ id: row ? row.id : 0, ...Object.fromEntries(stored.map((one) => [vkey(one), typed[vkey(one)]])) }]);
+                    const answer = await send([{ id: row ? row.id : null, ...packed(typed, stored) }], row ? seen(stored, [{ id: row.id, ...sheet.was }]) : {});
                     if (answer.kind !== 'success') { flag(answer.message, 'sp-warn'); return; }
+                    if (extra) { await Made(answer); return; }
                     Shut(true);
                     await Done(answer.id, (row ? '已儲存 ' : '已新增 ') + (answer.name || typed[page.name] || title));
                 } finally {
                     window.Sending(form, false);
                 }
             });
-            // 這一頁自己才有的事（例：用填的權杖跟站台要下拉選單的選項）
-            // hint 換掉一組名稱旁邊的說明（例：選項讀不到的原因）
+            // 這一筆剛做好的那一件事：最上面那一列寫做出了什麼
+            form.Told = (answer) => done({ look: 'btn-outline-secondary', type: 'go' }, answer);
+            // 欄位提示：在一組欄位旁寫一句提示字，交給這一頁自己的程式用
             const caption = (name, words, look) => { const at = setOf(name).querySelector('[data-hint]'); at.textContent = words; at.className = 'fw-normal ms-2 ' + (look || 'sp-cap'); };
-            if (page.wire) page.wire({ row, many, form, call, flag, again: (words) => Stay(row.id, words), renew, hint: caption, read: () => read(form), box, fill: (key, items) => { const at = box(key); const held = at.value; at.Fill(items); at.value = held; } });
+            if (page.wire) page.wire({ row, many, form, call, flag, copy: copyText, follow, again: (words) => Stay(row.id, words), renew, hint: caption, read: () => read(form), box, fill: (key, items) => { const at = box(key); const held = at.value; at.Fill(items); at.value = held; } });
             return form;
         }
 
         // 匯出：查出來的每一筆（照現在的排序），欄位和順序照畫面上顯示的，第一列是欄名；一次跟站台要一段，要完存成 CSV 檔
-        // 開頭是 = + - @ 的字前面加一個單引號，Excel 打開時不會當成公式
         async function Export() {
             const cell = (words) => '"' + String(words).replace(/^([=+\-@])/, "'$1").replace(/"/g, '""') + '"';
             const cols = shown();
             const rows = [];
             for (let start = 0; start === rows.length && start < Math.max(data.total, 1); start += CHUNK) {
                 const got = await call(urls.list, { kind: page.kind, start, length: CHUNK, sort: view.sort ? view.sort.key : null, desc: Boolean(view.sort && view.sort.desc), ...terms() });
-                if (!got) { Note(lost.message, null, 'sp-warn'); return; }
+                if (!got) { Note(window.Lost(), null, 'sp-warn'); return; }
                 rows.push(...got.rows);
             }
             const link = document.createElement('a');
@@ -1464,8 +1496,7 @@ window.StandardPage = (function () {
             document.querySelectorAll('[data-width]').forEach((one) => one.classList.toggle('active', one.dataset.width === 'auto' && Object.keys(view.colW).length === 0));
         }
 
-        // ── 操作 ──────────────────────────────────────────────
-        // 查詢項目選了就查（在下面的 change）；打字找的欄位打字時停下來 300 毫秒，下拉換成資料裡含打的字的值，注音還在選字時不換
+        // 打字找：查詢區打字停下來時，跟站台要含那個字的值列在下拉
         const typing = (event) => {
             if (!event.target.matches('#query .cbf-trigger') || event.isComposing) return;
             const one = typedFind.find((each) => qkey(each) === event.target.closest('[data-key]').dataset.key);
@@ -1484,12 +1515,10 @@ window.StandardPage = (function () {
 
         root.addEventListener('click', (event) => {
             const hit = (pick) => event.target.closest(pick);
-            // 「新增」、某一列的「修改」、勾了幾筆的「一次改這 N 筆」：表單開在右邊的面板
             if (hit('#add')) Open(null);
             if (hit('#grid button[data-act="edit"]')) Open(table.row(hit('tr')).data());
             if (hit('#bulkEdit')) Open(null, [...view.picked.values()]);
             if (hit('#moreBtn')) { view.more = !view.more; More(); }
-            // 「清除條件」：每個查詢項目清空，照沒有條件查
             if (hit('#clear')) { document.querySelectorAll('#query [data-key]').forEach((one) => { one.value = ''; }); Query(); }
             // 「工具」選單：「欄位…」把選單換成欄位設定；「匯出」存成 CSV 檔；「紀錄…」在面板列出這一頁的紀錄
             const menu = () => bootstrap.Dropdown.getOrCreateInstance(document.getElementById('tools'));
@@ -1497,7 +1526,6 @@ window.StandardPage = (function () {
             if (hit('[data-tool="export"]')) { menu().hide(); Export(); }
             if (hit('[data-tool="log"]')) { menu().hide(); OpenLog(); }
             if (hit('.sp-ice') && hit('.sp-col')) { flip(view.frozen, hit('.sp-col').dataset.key); Keep(); Cols(); Grid(); }
-            // 全部欄寬：平均分配是每一欄一樣寬、剛好佔滿；自動調整是回到資料表自己排
             if (hit('[data-width]')) {
                 const each = Math.max(64, Math.floor((document.getElementById('grid').parentElement.clientWidth - 44 * LEAD - 96) / shown().length));
                 view.colW = hit('[data-width]').dataset.width === 'even' ? Object.fromEntries(shown().map((one) => [one.key, each])) : {};
@@ -1507,9 +1535,7 @@ window.StandardPage = (function () {
         });
 
         root.addEventListener('change', (event) => {
-            // 查詢區的下拉選單選了就查
-            if (event.target.closest('#query combo-field')) Query();
-            // 勾一筆；表頭的勾是這一頁全勾或全不勾
+            if (event.target.closest('#query combo-field, #query .sp-range')) Query();
             if (event.target.matches('[data-pick]')) {
                 const row = table.row(event.target.closest('tr')).data();
                 if (view.picked.has(row.id)) view.picked.delete(row.id); else view.picked.set(row.id, row);
@@ -1521,7 +1547,6 @@ window.StandardPage = (function () {
             }
             if (event.target.closest('#cols')) {
                 const key = event.target.closest('.sp-col').dataset.key;
-                // 只剩一欄顯示時，那一欄不能取消
                 if (!event.target.checked && shown().length === 1) { event.target.checked = true; return; }
                 view.hidden[event.target.checked ? 'delete' : 'add'](key);
                 view.kept[event.target.checked ? 'add' : 'delete'](key);
@@ -1529,11 +1554,9 @@ window.StandardPage = (function () {
                 Grid();
             }
             if (event.target.id === 'headFix') { view.head = event.target.checked; Keep(); Grid(); }
-            // 每頁幾筆：換了就從第一頁開始
             if (event.target.id === 'len') { view.len = Number(event.target.value) || view.len; view.at = 0; Keep(); Load(); }
         });
 
-        // 拖曳改順序：欄位設定裡拖到哪一列上面放開，就排到那一列前面；表頭拖欄名到另一欄上面放開，往右拖排到它後面、往左拖排到它前面
         let dragged = '';
         const spots = '.sp-col, #grid thead th[data-key]';
         root.addEventListener('dragstart', (event) => { dragged = (event.target.closest(spots) || { dataset: {} }).dataset.key || ''; });
@@ -1554,11 +1577,25 @@ window.StandardPage = (function () {
             dragged = '';
             Keep();
             Cols();
+            Arrange();
             Grid();
+        });
+        // 複製格子的字：前段和後段接成同一行
+        root.addEventListener('copy', (event) => {
+            const grid = event.target.closest?.('#grid');
+            if (!grid) return;
+            grid.classList.add('sp-copy');
+            event.clipboardData.setData('text/plain', String(window.getSelection()));
+            grid.classList.remove('sp-copy');
+            event.preventDefault();
+        });
+        // 看全文：字被切掉的格子，滑過寫出全部的字
+        root.addEventListener('mouseover', (event) => {
+            const cell = event.target.closest('#grid tbody td:not(.sp-act):not(.sp-pick)');
+            if (cell) cell.title = [cell, ...cell.querySelectorAll('.sp-cut-a')].some((one) => one.scrollWidth > one.clientWidth + 1) ? cell.textContent : '';
         });
         root.addEventListener('dragend', () => { dragged = ''; document.querySelectorAll(spots).forEach((one) => one.classList.remove('sp-over')); });
 
-        // 表頭右邊那條線：拖了調那一欄的寬；點兩下調到剛好放得下那一欄最長的字
         root.addEventListener('mousedown', (event) => {
             const grip = event.target.closest('.sp-size');
             if (!grip) return;
@@ -1582,10 +1619,8 @@ window.StandardPage = (function () {
             Cols();
         });
 
-        // 「工具」選單收起來之後，下次打開先看到選單
         root.addEventListener('hidden.bs.dropdown', () => { document.getElementById('toolList').hidden = false; document.getElementById('colPanel').hidden = true; });
 
-        // 畫面寬度變了：重算要藏哪幾欄
         window.addEventListener('resize', () => {
             if (!table) return;
             edge();
@@ -1594,11 +1629,19 @@ window.StandardPage = (function () {
             Room();
         });
 
-        // 打開頁面：選項到了畫外框，再要第一頁資料
         offer().then((got) => {
             options = got || {};
             Show();
             return Load();
+        }).then(async () => {
+            // 從別頁指名要看的那一筆（網址的 #id=）：停在它所在的那一頁、打開它
+            const asked = new URLSearchParams(location.hash.slice(1)).get('id');
+            const now = asked ? await Now(asked) : null;
+            if (!now) return;
+            history.replaceState(history.state, '', location.pathname + location.search);
+            await Load(asked);
+            Land(asked);
+            Open(now);
         });
     }
 

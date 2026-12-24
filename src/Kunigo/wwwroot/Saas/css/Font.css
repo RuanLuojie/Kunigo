@@ -1,0 +1,4 @@
+/* 站台的字型：每一頁和信的內容都從這裡拿 */
+@import url("../../lib/ibm-plex-sans/ibm-plex-sans.css");
+@import url("../../lib/ibm-plex-mono/ibm-plex-mono.css");
+@import url("../../lib/noto-sans-tc/noto-sans-tc.css");

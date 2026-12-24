@@ -1,16 +1,21 @@
-@model Kunigo.Areas.Saas.Logic.DesignLogic.Top
-@* 最上面那一列的右半：版本的下拉選單（新的在上）、確認到哪裡了、確認或取消確認的按鈕。
-   一個版本的 data-kind 是怎麼看它：page 放在中間那一格，link 另開分頁，file 下載；data-href 是網址或檔案的網址，
-   data-pages 是有哪幾頁（檔、名稱、跟上一版比有沒有改）。data-unseen 是最新的那一版客戶還沒看過的頁。 *@
-<div class="dropdown" data-now="@Model.now" data-unseen="@Model.unseen">
+@* 版本和確認：最上面那一列的右半，讓看的人換版本、確認或取消確認 *@
+@using System.Text.Json
+@using Kunigo.Areas.Saas.Logic
+@model List<Models.Kunigo.vw_pm>
+@{
+    var pages = (List<List<DesignBundle.Page>>)ViewData["pages"]!;
+    var book = ViewData["book"] as Models.Kunigo.vw_design;
+    var review = ViewData["review"] as Models.Kunigo.vw_pm;
+}
+<div class="dropdown" data-now="@Model[0].version" data-unseen="@ViewData["unseen"]">
     <button type="button" class="btn btn-outline-secondary text-nowrap" id="dsVersion" data-bs-toggle="dropdown" aria-expanded="false" aria-label="版本"><span data-role="version"></span><i data-lucide="chevron-down" aria-hidden="true"></i></button>
     <ul class="dropdown-menu" aria-labelledby="dsVersion">
-        @foreach (var one in Model.versions)
+        @foreach (var (one, held) in Model.Zip(pages))
         {
-            <li><button type="button" class="dropdown-item d-flex align-items-baseline gap-3" data-v="@one.no" data-kind="@one.kind" data-name="@one.name" data-href="@one.href" data-pages="@one.pages"><span>第 @one.no 版</span><span class="sp-cap ms-auto">@one.at</span></button></li>
+            <li><button type="button" class="dropdown-item d-flex align-items-baseline gap-3" data-v="@one.version" data-pages="@JsonSerializer.Serialize(held)"><span>第 @one.version 版</span><span class="sp-cap ms-auto">@one.at_text</span></button></li>
         }
     </ul>
 </div>
-<span class="ms-auto sp-cap text-truncate d-none d-md-inline" data-agreed="@Model.agreed">@Model.agree_text</span>
-<button type="button" class="btn btn-outline-secondary text-nowrap flex-shrink-0 ms-auto ms-md-0" data-do="unagree" hidden="@(!Model.can_cancel)">取消確認</button>
-<button type="button" class="btn btn-primary text-nowrap flex-shrink-0 ms-auto ms-md-0" data-do="agree" hidden="@(!Model.can_agree)"><i data-lucide="check" aria-hidden="true"></i><span>確認這一版</span></button>
+<span class="ms-auto sp-cap text-truncate d-none d-md-inline" data-agreed="@string.Concat(book?.version)">@book?.agreed_text</span>
+<button type="button" class="btn btn-outline-secondary text-nowrap flex-shrink-0 ms-auto ms-md-0" data-do="unagree" hidden="@(review?.can_cancel != true)">取消確認</button>
+<button type="button" class="btn btn-primary text-nowrap flex-shrink-0 ms-auto ms-md-0" data-do="agree" hidden="@(review?.can_agree != true)"><i data-lucide="check" aria-hidden="true"></i><span>確認這一版</span></button>

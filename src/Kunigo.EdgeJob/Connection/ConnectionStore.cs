@@ -1,27 +1,36 @@
-using Models.Edge;
+using Models.Shared;
 
 namespace Kunigo.EdgeJob.Connection;
 
-/// <summary>連線資訊資料存取：edge 庫的 vw_connection（Cloudflare 一列，權杖已解開）</summary>
-/// <remarks>每一輪都重讀：管理員在 Kunigo 的管理畫面改了，存了就生效，不用重啟。</remarks>
-public class ConnectionStore(EdgeDbContext db)
+/// <summary>連線資訊資料存取：讀 vw_connection，換新的權杖存回去</summary>
+public class ConnectionStore(SharedDbContext db)
 {
-    #region 統一的查詢來源
+    #region 專用查詢方法
 
-    /// <summary>每一個外面服務的連線資訊</summary>
-    private IQueryable<vw_connection> ValidRows => db.vw_connections;
+    /// <summary>連線資訊：拿出一個外面服務（例：cloudflare）的網址、權杖、連接的狀態</summary>
+    public vw_connection? QueryConnectionItem(string type) =>
+        db.vw_connections.FirstOrDefault(row => row.type == type);
+
+    /// <summary>連線資訊：列出每一個外面服務的</summary>
+    public List<vw_connection> QueryConnectionItems() => [.. db.vw_connections];
 
     #endregion
 
-    #region 專用查詢方法
+    #region 基本 CRUD 操作
 
-    /// <summary>一個服務的連線資訊；沒有那一列是空的</summary>
-    /// <param name="type">哪一個服務：cloudflare</param>
-    public vw_connection? QueryConnectionItem(string type) =>
-        ValidRows.FirstOrDefault(row => row.type == type);
-
-    /// <summary>每一個服務的連線資訊</summary>
-    public List<vw_connection> QueryConnectionItems() => [.. ValidRows];
+    /// <summary>connection 的寫入：編號是 0 的新增，有編號的整列換成送來的值（created_at 不換；沒送新的權杖就留著原本的）</summary>
+    public void InsertConnectionList(IReadOnlyList<connection> rows)
+    {
+        try
+        {
+            db.connections.UpdateRange(rows);
+            db.SaveChanges();
+        }
+        finally
+        {
+            db.ChangeTracker.Clear();
+        }
+    }
 
     #endregion
 }

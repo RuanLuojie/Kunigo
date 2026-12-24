@@ -1,40 +1,44 @@
-@model Kunigo.Areas.Saas.Logic.AuthorizeLogic.NotMePage
+@model Models.Shared.vw_access_key?
 @{
     Layout = "_Wall";
-    ViewData["Title"] = "登出所有裝置 - Kunigo";
+    ViewData["Step"] = "closed";
+    var mailbox = Model?.step == "mailbox_back";
+    var panel = Model == null ? "invalid" : Model.active == true ? "ask" : "done";
+
+    ViewData["Title"] = panel == "invalid" ? "連結不能用" : mailbox ? "換回原本的信箱" : "登出所有裝置";
 }
 
-<div data-panel="ask" hidden="@(Model.answer != "")">
+<div data-panel="ask" hidden="@(panel != "ask")">
     <div class="d-flex align-items-center gap-2 mb-4">
-        <img class="logo-pair flex-shrink-0 align-self-start" src="~/logo.svg" alt="" />
+        @await Html.PartialAsync("_Logo", "logo-pair align-self-start")
         <div class="overflow-hidden">
-            <h1 class="fs-display mb-0">登出所有裝置</h1>
-            <p class="text-body-secondary mb-0">這不是你登入的，就把每一台裝置都登出</p>
+            <h1 class="fs-display mb-0">@(mailbox ? "換回原本的信箱" : "登出所有裝置")</h1>
+            <p class="text-body-secondary mb-0">@(mailbox ? "本人信箱不是你要換的，就換回原本的" : "這不是你登入的，就把每一台裝置都登出")</p>
         </div>
     </div>
     <form method="post" asp-action="NotMe">
-        <input type="hidden" name="token" value="@Model.token" />
-        <button type="submit" class="btn btn-primary w-100"><i data-lucide="log-out"></i><span>登出所有裝置</span></button>
+        <input type="hidden" name="token" value="@Model?.code" />
+        <button type="submit" class="btn btn-primary w-100"><i data-lucide="@(mailbox ? "undo-2" : "log-out")"></i><span>@(mailbox ? "換回原本的信箱" : "登出所有裝置")</span></button>
     </form>
 </div>
 
-<div data-panel="logged_out" hidden="@(Model.answer != "logged_out")">
+<div data-panel="done" hidden="@(panel != "done")">
     <div class="d-flex align-items-center gap-2 mb-4">
-        <img class="logo-pair flex-shrink-0 align-self-start" src="~/logo.svg" alt="" />
+        @await Html.PartialAsync("_Logo", "logo-pair align-self-start")
         <div class="overflow-hidden">
-            <h1 class="fs-display mb-0">已登出所有裝置</h1>
-            <p class="text-body-secondary mb-0">每一台裝置都已登出</p>
+            <h1 class="fs-display mb-0">@(mailbox ? "已換回原本的信箱" : "已登出所有裝置")</h1>
+            <p class="text-body-secondary mb-0">@(mailbox ? "之後的信寄到原本的信箱" : "每一台裝置都已登出")</p>
         </div>
     </div>
-    <p class="mb-3">密碼可能已經外洩，請聯絡規定人員更換密碼。</p>
+    <p class="mb-3">@(mailbox ? "換了信箱之後才加入的裝置都登出了。密碼不能用時，請管理員發一條設定連結。" : "密碼可能已經外洩，請聯絡規定人員更換密碼。")</p>
     <a class="btn btn-primary w-100" asp-action="Index"><i data-lucide="log-in"></i><span>回到登入頁</span></a>
 </div>
 
-<div data-panel="invalid" hidden="@(Model.answer != "invalid")">
+<div data-panel="invalid" hidden="@(panel != "invalid")">
     <div class="d-flex align-items-center gap-2 mb-4">
-        <img class="logo-pair flex-shrink-0 align-self-start" src="~/logo.svg" alt="" />
+        @await Html.PartialAsync("_Logo", "logo-pair align-self-start")
         <div class="overflow-hidden">
-            <h1 class="fs-display mb-0">登出所有裝置</h1>
+            <h1 class="fs-display mb-0">連結不能用</h1>
             <p class="text-body-secondary mb-0">這個連結無法使用，可能已經用過或過期了</p>
         </div>
     </div>

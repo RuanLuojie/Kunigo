@@ -1,7 +1,14 @@
-<!-- 每一支 .NET 程式編譯出來、在本機跑的檔放到專案根目錄的 out/compile/<程式>/，中間檔放 out/compile/<程式>/obj/，不放在 src/<程式>/ 裡；MSBuild 會自己往上找到這一份 -->
+<!-- 每一支 .NET 程式編譯出來、在本機跑的檔放到專案根目錄的 out/compile/<程式>/<模式>/，中間檔放 out/compile/<程式>/obj/，不放在 src/<程式>/ 裡；MSBuild 會自己往上找到這一份 -->
+<!-- 套件的版本和指紋記在每一支程式的 packages.lock.json -->
+<!-- 給別人的那一份（Release）不帶除錯檔，程式裡就沒有這台電腦的資料夾路徑 -->
+<!-- 版本編號只寫在 database/Postgres/version.sql，程式和資料庫都照它 -->
 <Project>
   <PropertyGroup>
-    <OutputPath>$(MSBuildThisFileDirectory)out\compile\$(MSBuildProjectName)\</OutputPath>
+    <Version>$([System.Text.RegularExpressions.Regex]::Replace($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)database/Postgres/version.sql')), "(?s).*'([0-9.]+)'.*", '%241'))</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <BaseOutputPath>$(MSBuildThisFileDirectory)out\compile\$(MSBuildProjectName)\</BaseOutputPath>
+    <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)out\compile\$(MSBuildProjectName)\obj\</BaseIntermediateOutputPath>
   </PropertyGroup>

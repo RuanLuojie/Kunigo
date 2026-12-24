@@ -1,8 +1,4 @@
-@* 新增、編輯一組帳密：欄位有 4 個，不放對話框，工具欄換成這份表單（窄螢幕一樣是整個工具欄）。
-   最上面一列是回帳密的按鈕和「新增帳密」或「編輯帳密」；名稱要填，網址、帳號、密碼選填，每一格名稱在左、輸入框佔滿右邊；
-   每一格下面那一行對齊輸入框、一直在，平常寫這一格拿來做什麼，錯了換成錯誤；
-   最下面左邊「刪除」（新增時還沒有可以刪的，不能按），右邊「取消」「儲存」。
-   按儲存時由 Messenger.js 在這台瀏覽器用保險箱的金鑰鎖好才送出去，站台只存鎖好的內容。 *@
+@* 帳密表單：讓人員在保險箱新增、編輯一組帳密 *@
 <form id="FormDataLogin" class="d-flex flex-column" autocomplete="off" novalidate hidden>
     <div class="d-flex align-items-center gap-1 px-2 py-1 border-bottom flex-shrink-0">
         <button type="button" class="btn square-control-md d-inline-flex align-items-center justify-content-center text-body-secondary flex-shrink-0" data-login-back="" aria-label="回帳密" title="回帳密" data-bs-toggle="tooltip"><i data-lucide="chevron-left" aria-hidden="true"></i></button>

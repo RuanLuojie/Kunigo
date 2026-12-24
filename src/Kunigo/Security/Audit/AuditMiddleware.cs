@@ -5,38 +5,28 @@ using Kunigo.Security.Ticket;
 
 namespace Kunigo.Security.Audit;
 
-/// <summary>請求紀錄：每次請求一列（type＝request），照實記下事實；是哪一種請求由資料庫算</summary>
-/// <remarks>不記請求內文、cookie 的值；送來的每一項照原樣（偵測規則看它）。登入者 AD：登入身分（Security/Ticket）；被擋的理由：BlockMiddleware 放在 Items。</remarks>
+/// <summary>請求紀錄：讓監控台看得到每一次請求</summary>
 public class AuditMiddleware(RequestDelegate next)
 {
-    /// <summary>Items 裡放被擋理由的鍵（BlockMiddleware 寫）</summary>
-    public const string BlockedBy = "blocked_by";
-
-    /// <summary>請求結束後寫入</summary>
-    /// <param name="context">本次請求</param>
-    /// <param name="sev">事件紀錄</param>
+    /// <summary>記下請求：處理之前先把送來的全部讀好，請求結束後寫進事件紀錄</summary>
     public async Task InvokeAsync(HttpContext context, AuditService sev)
     {
         var watch = Stopwatch.StartNew();
 
-        // 數站台回了幾個位元組：回應的出口換成會數的那一個
         var body = context.Features.GetRequiredFeature<IHttpResponseBodyFeature>();
         var counter = new CountingStream(body.Stream);
         context.Features.Set<IHttpResponseBodyFeature>(new StreamResponseBodyFeature(counter, body));
 
+        var visit = await context.ReadVisitAsync();
+
         await next(context);
 
-        await sev.LoadAccessLoggedAsync(
-            context.Visit(),
-            context.Response.StatusCode,
-            context.Response.ContentType,
-            counter.Written,
-            context.GetEndpoint()?.DisplayName,
-            context.Items[BlockedBy] as string,
-            context.Response.Headers.Location.ToString(),
-            context.TraceIdentifier,
-            watch.Elapsed,
-            context.User.EmployeeNo(),
-            context.RequestAborted);
+        visit.employee_no = context.User.EmployeeNo();
+        visit.status_code = context.Response.StatusCode;
+        visit.response_type = context.Response.ContentType;
+        visit.response_length = counter.Written;
+        visit.redirect_to = context.Response.Headers.Location;
+        visit.duration_ms = Math.Round((decimal)watch.Elapsed.TotalMilliseconds, 2);
+        sev.LoadAccessLogged(visit);
     }
 }

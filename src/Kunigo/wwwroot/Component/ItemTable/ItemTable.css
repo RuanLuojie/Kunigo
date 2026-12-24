@@ -1,0 +1,15 @@
+/* 項目表樣式：一張報價單的每一項和合計，數字靠右、等寬；窄的時候數量和單價寫在名稱下面 */
+.it-room { container-type: inline-size; }
+.it-table { border-collapse: collapse; }
+.it-table :is(th, td) { padding: .5rem 0 .5rem 1rem; vertical-align: baseline; text-align: end; }
+.it-table :is(th, td):first-child { padding-inline-start: 0; text-align: start; }
+.it-table thead th { font-size: var(--text-desc); font-weight: 400; color: var(--fg-muted); white-space: nowrap; }
+.it-table tr { border-bottom: var(--line) solid var(--line-color); }
+.it-table tfoot tr { border-bottom: 0; }
+.it-table td:not(:first-child) { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.it-less { display: none; font-family: var(--mono); }
+.it-sum { font-weight: 600; }
+@container (max-width: 30rem) {
+    .it-more { display: none; }
+    .it-less { display: block; }
+}

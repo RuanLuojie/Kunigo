@@ -1,21 +1,24 @@
-@model Kunigo.Areas.Saas.Logic.MessengerLogic.RoomList
-@* 對話框裡的每一列，搜尋的字標出來：
-   新訊息（kind 是 people）：每個同事一列，頭像、名字、勾選的方塊，點整列就是勾；data-peer 是帳號編號、data-name 是名字；到上限時還沒勾的不能勾。
-   轉發（kind 是 targets）：每個同事和每個群組一列，data-room 是對話的代號，點了就傳過去。 *@
-@foreach (var one in Model.rows)
+@* 選對話：讓人員在轉發、新訊息的對話框選要傳給誰 *@
+@using Kunigo.Areas.Saas.Core
+@model List<Models.Kunigo.vw_message>
+@{
+    var find = ViewData["find"] as string;
+    var chosen = (List<int>)ViewData["chosen"]!;
+}
+@foreach (var one in Model)
 {
-    if (Model.kind == "people")
+    if (ViewData["people"] is true)
     {
         <label class="ms-pick">
             <span class="square-row rounded-circle bg-body-tertiary text-body-secondary fw-semibold d-flex align-items-center justify-content-center flex-shrink-0" aria-hidden="true">@one.letter</span>
-            <span class="flex-fill ms-cell">@foreach (var part in one.parts) { if (part.hit) { <mark>@part.text</mark> } else { @part.text } }</span>
-            <input type="checkbox" class="form-check-input m-0 flex-shrink-0" data-peer="@one.peer" data-name="@one.name" checked="@one.picked" disabled="@one.off" />
+            <span class="flex-fill ms-cell">@Html.Marked(one.name, find)</span>
+            <input type="checkbox" class="form-check-input m-0 flex-shrink-0" data-peer="@one.peer_id" data-name="@one.name" checked="@chosen.Contains(one.peer_id ?? 0)" disabled="@(!chosen.Contains(one.peer_id ?? 0) && chosen.Count + 1 >= one.most_members)" />
         </label>
     }
     else
     {
-        <button type="button" class="ms-pick" data-room="@one.key" data-name="@one.name@one.tail">
-            @if (one.group)
+        <button type="button" class="ms-pick" data-room="@one.room_key" data-name="@one.name@one.tail">
+            @if (one.room_type == "group")
             {
                 <span class="square-row rounded-circle bg-body-tertiary text-body-secondary d-flex align-items-center justify-content-center flex-shrink-0" aria-hidden="true"><i data-lucide="users" aria-hidden="true"></i></span>
             }
@@ -23,11 +26,11 @@
             {
                 <span class="square-row rounded-circle bg-body-tertiary text-body-secondary fw-semibold d-flex align-items-center justify-content-center flex-shrink-0" aria-hidden="true">@one.letter</span>
             }
-            <span class="flex-fill ms-cell">@foreach (var part in one.parts) { if (part.hit) { <mark>@part.text</mark> } else { @part.text } }@one.tail</span>
+            <span class="flex-fill ms-cell">@Html.Marked(one.name, find)@one.tail</span>
         </button>
     }
 }
-@if (Model.rows.Count == 0)
+@if (Model.Count == 0)
 {
-    <div class="px-2 py-4 text-center sp-cap">@Model.blank</div>
+    <div class="px-2 py-4 text-center sp-cap">找不到「@(find?.Trim())」</div>
 }

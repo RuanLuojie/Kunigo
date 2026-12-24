@@ -1,103 +1,52 @@
-/* 通訊的樣式：一個框裡三欄（清單、對話、工具欄），四邊留一樣的邊，整頁不捲，每一欄自己捲。
-   顏色、字、圓角、高度都用站台那一套（Layout.css 的變數）；說明小字、紅字用公版的類別（StandardPage.css）；
-   換寬度的排法都用 Bootstrap 的格線和斷點類別，這裡只補 Bootstrap 沒有的。 */
-
-/* 填滿上一層剩下的高度，裡面太長時自己捲 */
+/* 通訊頁樣式：三欄排法、訊息和保險箱的樣子 */
 .ms-fill { flex: 1 1 0; min-height: 0; }
-/* 外框：欄和欄之間的線，是框的底色從 1px 的縫露出來 */
 .ms-box.card { min-height: 24rem; gap: var(--line); background: var(--line-color); }
 .ms-pane { min-width: 0; min-height: 0; }
-/* 放進彈性排列的格子可以縮到比內容窄，長字才截得掉 */
 .ms-fit { min-width: 0; }
-/* 一格一行，太長的字省略 */
 .ms-cell { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* 清單的一列：現在看的那一個底色亮著、粗字 */
 .ms-pick { display: flex; align-items: center; gap: .75rem; width: 100%; min-height: var(--touch); padding: .25rem .5rem; text-align: start; color: var(--fg);
   background: transparent; border: 0; border-radius: var(--radius-sm); transition: background-color var(--feedback); }
 .ms-pick:hover { background: var(--bg-overlay); }
-.ms-pick[aria-current="true"] { background: var(--accent-bg); color: var(--accent); font-weight: 600; }
-.ms-pick:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-/* 三欄最上面那一列一樣高（頭像的高度加上下的間距和底下的線），線才連成一條 */
+.ms-pick[aria-current="true"] { background: var(--accent-bg); color: var(--accent-text); font-weight: 600; }
+.ms-pick:focus-visible { outline: 2px solid var(--accent-text); outline-offset: -2px; }
 .ms-head { min-height: calc(var(--row) + 1rem + var(--line)); }
-/* 一則訊息：滑過去、點了一下的那一則、捲到的那一則底色亮著 */
 .ms-msg { transition: background-color var(--feedback); }
 .ms-msg.ms-on { background: var(--bg-overlay); }
-/* 訊息的字：照原本的換行排 */
 .ms-text { white-space: pre-wrap; overflow-wrap: anywhere; }
-/* 訊息右上角那一排動作：平常看不到、按不到；滑過去、點了那一則、用鍵盤移到裡面時出現 */
 .ms-acts { top: .25rem; right: 1rem; opacity: 0; pointer-events: none; }
-/* 打字框上面那一行出現時蓋在對話最下面：對話底下多留那一行的高度，最新的一則捲得到它上面 */
 #msTalk:has(#msBar:not([hidden])) #msScroll { padding-bottom: calc(var(--control-md) + 1rem); }
-/* 滑鼠移上去才亮、才出現動作；觸控點一下才出現（點過的地方不會一直留著 hover） */
 @media (hover: hover) {
     .ms-msg:hover { background: var(--bg-overlay); }
     .ms-msg:hover .ms-acts { opacity: 1; pointer-events: auto; }
 }
 .ms-msg.ms-on .ms-acts, .ms-msg:focus-within .ms-acts, .ms-acts:has(.dropdown-menu.show) { opacity: 1; pointer-events: auto; }
-/* 觸控：點一下，那一排出現在那一則的下面、靠右，不蓋住名字、時間和字；字那一塊至少佔滿頭像右邊，那一排才會換到下一行 */
 @media (hover: none) {
     .ms-msg { flex-wrap: wrap; row-gap: .25rem; }
-    .ms-msg > .ms-fit { min-width: calc(100% - var(--row) - 1rem); }
+    .ms-msg > .ms-fit { width: calc(100% - var(--row) - 1rem); }
     .ms-acts { position: static !important; display: none !important; margin-inline-start: auto; }
     .ms-msg.ms-on .ms-acts, .ms-msg:focus-within .ms-acts, .ms-acts:has(.dropdown-menu.show) { display: flex !important; }
 }
-/* 工具欄最上面的工具、清單的「工具」：現在看的那一個、選的不是全部時亮著 */
-.ms-tool[aria-pressed="true"], .ms-tool[data-on="true"] { color: var(--accent) !important; background: var(--accent-bg); }
-/* 保險箱鎖著時正中間那一把鎖 */
+.ms-tool[aria-pressed="true"], .ms-tool[data-on="true"] { color: var(--accent-text) !important; background: var(--accent-bg); }
 .ms-lock svg { width: 4rem; height: 4rem; stroke-width: 1.5; }
-/* 表情：一列六格；畫在最外層、照按鈕的位置固定在畫面上，不會被會捲的框裁掉 */
 .ms-emoji { grid-template-columns: repeat(6, max-content); }
 #msEmoji { position: fixed; inset: auto; margin: 0; }
-/* 訊息裡的圖片：最高 12rem */
 .ms-shot { max-height: 12rem; }
-/* 工具欄裡一格圖片：填滿那一格、裁成同一個比例 */
 .ms-thumb { background: center / cover no-repeat; }
-/* 新訊息的搜尋框：勾了的人和打字的地方在同一個框裡，放不下就換行；框的樣子跟站台的輸入框一樣 */
 .ms-whom { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; padding-inline: .25rem; border-radius: var(--radius-sm); background: var(--bg-panel); box-shadow: inset 0 0 0 1px var(--field-line); }
-.ms-whom:focus-within { box-shadow: inset 0 0 0 1px var(--accent); }
+.ms-whom:focus-within { box-shadow: inset 0 0 0 1px var(--accent-text); }
 .ms-whom > .form-control, .ms-whom > .form-control:focus { flex: 1 1 8rem; width: auto; min-width: 8rem; border-color: transparent; background: transparent; box-shadow: none; }
-/* 打字框：一個大圓角的框，上面打字，底下一列是圓的按鈕；字一行起跳，跟著內容長高，最高 8 行 */
-.ms-write { --ms-ctl: var(--control-lg); padding: .5rem; border: var(--line) solid var(--field-line); border-radius: calc(var(--ms-ctl) / 2 + .5rem); background: var(--bg-panel); }
-.ms-write:focus-within { border-color: var(--accent); }
-.ms-write .ms-round { border: 0; border-radius: 50%; background-color: var(--bg-muted); color: var(--fg); }
-.ms-write .ms-round:hover { background-image: linear-gradient(var(--hover), var(--hover)); }
-.ms-write .ms-round:disabled { color: var(--fg-subtle); opacity: 1; }
-/* 加上去還沒送的檔案：縮圖或檔案的圖示、檔名、大小、拿掉 */
-.ms-chip { display: flex; align-items: center; gap: .5rem; max-width: 100%; padding: .25rem; border: var(--line) solid var(--field-line); border-radius: calc(var(--radius-lg) + .25rem); }
-.ms-chip-name { min-width: 0; max-width: 10rem; font-size: var(--text-desc); line-height: var(--line-desc); }
-.ms-mini { display: grid; place-items: center; flex: none; width: calc(var(--line-desc) * 2); height: calc(var(--line-desc) * 2); border-radius: var(--radius-lg); background: var(--bg-muted) center / cover; }
-.ms-write #msSendBtn:not(:disabled) { background-color: var(--fg); color: var(--bg-panel); }
-textarea.ms-box-in { display: block; width: 100%; field-sizing: content; max-height: calc(var(--line-body) * 8 + .5rem); padding: .25rem .5rem; border: 0; outline: 0;
-  background: transparent; color: var(--fg); font-size: var(--text-body); line-height: var(--line-body); resize: none; }
-@media (pointer: coarse) {
-    .ms-write { --ms-ctl: var(--touch); }
-    .ms-write .ms-round svg { width: var(--text-display); height: var(--text-display); }
-    textarea.ms-box-in { font-size: var(--text-display); line-height: var(--line-display); max-height: calc(var(--line-display) * 8 + .5rem); }
-}
-/* 輸入框空的時候寫的字只佔一行，太長省略，輸入框不會因為名字長變高 */
-textarea.ms-box-in::placeholder { color: var(--fg-subtle); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* 搜尋符合的字：清單上看得出是哪幾個字 */
-.ms-mark mark { padding: 0; color: var(--accent); background: transparent; font-weight: 600; }
-/* 選單裡選了的那一項前面的勾：沒選的留著位置，字才對齊 */
+.ms-mark mark { padding: 0; color: var(--accent-text); background: transparent; font-weight: 600; }
 .ms-tick { visibility: hidden; }
 .dropdown-item.active .ms-tick { visibility: visible; }
-/* 文件卡片：整張可以按，按了下載 */
 a.ms-doc { color: var(--fg); text-decoration: none; transition: background-color var(--feedback); }
 a.ms-doc:hover { background-color: var(--bg-overlay); }
-/* 一組「名稱 輸入框」：名稱在左，名稱欄 = 最長的名稱，和輸入框之間一個間距；輸入框佔滿右邊剩下的寬。
-   名稱以外的（說明那一行、送出的按鈕）都放在輸入框那一欄，左邊、右邊跟輸入框對齊；說明下面跟下一格拉開一段，按鈕上面跟輸入框拉開一段 */
 .ms-pair { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: .25rem .5rem; }
 .ms-pair > * { grid-column: 2; }
 .ms-pair > label { grid-column: 1; }
 .ms-pair-says { margin-bottom: .5rem; }
 .ms-pair > .ms-go { margin-top: .25rem; }
-/* 保險箱的一組：名稱是站台的按鈕（滑鼠移上去、按下去各蓋一層），按了編輯；字跟底下的帳號對齊，左右各留一點讓底色包住字；觸控時跟其他按鈕一樣 44 高 */
 .ms-name { --bs-btn-padding-x: .25rem; margin-inline-start: -.25rem; min-height: var(--line-body); }
 .ms-name > span { min-width: 0; }
 @media (pointer: coarse) { .ms-name { min-height: var(--touch); } }
-/* 把檔案拖到打字框上：框的線亮著 */
-.ms-write.ms-drop { border-color: var(--accent); }
-/* 用 hidden 收起來的那幾塊：蓋過 Bootstrap 的 display 類別 */
 #msBox [hidden], #msNew [hidden] { display: none !important; }
-/* 送出中的按鈕留在原處轉圈，不變灰 */
 #msBox .btn[aria-busy="true"]:disabled { opacity: 1; }

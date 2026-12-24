@@ -1,55 +1,34 @@
 // DateTimeField.js｜<date-time-field>：日期與時間選在同一顆，取代原生 input[type=datetime-local]
-//
-// 照「datetime-local 套件設計」的 DateTimeField 做（另加只選月份的一種）：觸發鈕顯示目前的值，點開是 540 寬的面板，
-// 左邊日曆（日／月／年三種檢視），右邊時間（時分可打字、可按 ↑ ↓、也可以點快選），
-// 底下一條「今天／清除／確定」。單日與區間兩種模式，尺寸 sm／md／lg，中文與英文兩種格式。
-//
-// 用法：
-//   <date-time-field name="begin_at" label="開始"></date-time-field>
-//   <date-time-field mode="range" begin-name="begin_at" end-name="end_at" label="起訖"></date-time-field>
-//   <date-time-field mode="month" name="month" value="2026-09"></date-time-field>：只選月份，點開就是十二個月，值與原生 input[type=month] 一樣（2026-09）
-//   empty="一直擋"：沒選時按鈕上寫的字，沒給就寫「選擇日期時間」這類提示
-//   fid="f-due"：按鈕的 id，給外面的 <label for> 用
-//   打開舊單時，存著的值寫在標記上：單日 value="2026-09-27"，區間 begin-value="…" end-value="…"
-//
-// 值：跟著送出的是藏起來的 input，格式與原生 datetime-local 一樣（2026-09-26T09:00），
-//     所以表單那邊照欄位名字收，跟本來完全一樣。element.value 可讀可寫，變動時發 change。
 class DateTimeField extends HTMLElement {
+    // 放進畫面：照屬性決定單日、區間或月份，畫出來
     connectedCallback() {
-        // 同一顆只長一次
-        [this.querySelector('.dtf')].filter(one => one).forEach(() => { throw new Error('already drawn'); });
-
-        // 這一顆是單日還是區間、多大、哪一種格式
         this.range = this.getAttribute('mode') === 'range';
         this.monthly = this.getAttribute('mode') === 'month';
         this.clock = this.getAttribute('time') !== 'off' && !this.monthly;
         this.en = this.getAttribute('locale') === 'en';
-        this.size = ['sm', 'lg'].filter(one => one === this.getAttribute('size')).concat(['md'])[0];
+        this.size = this.getAttribute('size') || 'md';
 
-        // 今天，與畫面上正在看的那個月
         var now = new Date();
         this.today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
         this.at = { year: now.getFullYear(), month: now.getMonth(), page: now.getFullYear() - (now.getFullYear() % 12) };
         this.view = 'day';
 
-        // 選到的：單日一個日期加時分，區間兩個日期各自的時分
         this.pick = { day: null, hour: 9, minute: 0 };
         this.span = { begin: null, end: null, hover: null, beginHour: 9, beginMinute: 0, endHour: 17, endMinute: 30 };
 
         this.Draw();
 
-        // 存著的值寫在標記上，先放進隱藏欄位，再照它畫出選好的樣子
         var given = this.range ? [this.getAttribute('begin-value'), this.getAttribute('end-value')] : [this.getAttribute('value')];
         this.keeps.forEach((one, seat) => { one.value = given[seat] || ''; });
         this.Read();
 
-        // 點到外面就收起來
         this.away = (event) => {
-            [this.contains(event.target)].filter(inside => !inside).forEach(() => this.Close());
+            if (!this.contains(event.target)) this.Close();
         };
         document.addEventListener('mousedown', this.away);
     }
 
+    // 拿出畫面：不再聽點外面
     disconnectedCallback() {
         document.removeEventListener('mousedown', this.away);
     }
@@ -62,9 +41,9 @@ class DateTimeField extends HTMLElement {
 
         this.innerHTML = `
             <div class="dtf" data-size="${this.size}" data-time="${this.clock ? 'on' : 'off'}" data-filled="false">
-                ${[this.getAttribute('label')].filter(one => one).map(one => `<label class="dtf-label">${one}</label>`).join('')}
+                ${this.hasAttribute('label') ? `<label class="dtf-label">${this.getAttribute('label')}</label>` : ''}
                 <div class="dtf-anchor">
-                    <button type="button" class="dtf-trigger"${[this.getAttribute('fid')].filter(one => one).map(one => ` id="${one}"`).join('')}>
+                    <button type="button" class="dtf-trigger"${this.hasAttribute('fid') ? ` id="${this.getAttribute('fid')}"` : ''}>
                         <span class="dtf-face">
                             <svg viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="17" rx="2" stroke="currentColor" stroke-width="1.8"></rect><line x1="3" y1="9" x2="21" y2="9" stroke="currentColor" stroke-width="1.8"></line><line x1="8" y1="2" x2="8" y2="6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></line><line x1="16" y1="2" x2="16" y2="6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></line></svg>
                             <span class="dtf-text"></span>
@@ -90,7 +69,7 @@ class DateTimeField extends HTMLElement {
                             <div class="dtf-side"></div>
                         </div>
                         <div class="dtf-foot">
-                            <button type="button" class="dtf-today">${[this.en ? 'Today' : '今天', this.en ? 'This month' : '這個月'][Number(this.monthly)]}</button>
+                            <button type="button" class="dtf-today">${this.monthly ? (this.en ? 'This month' : '這個月') : (this.en ? 'Today' : '今天')}</button>
                             <span class="dtf-gap"></span>
                             <button type="button" class="dtf-cancel">${this.en ? 'Clear' : '清除'}</button>
                             <button type="button" class="dtf-done">${this.en ? 'Done' : '確定'}</button>
@@ -111,19 +90,30 @@ class DateTimeField extends HTMLElement {
         this.querySelector('.dtf-today').addEventListener('click', () => this.Today());
         this.querySelector('.dtf-cancel').addEventListener('click', () => this.Wipe());
         this.querySelector('.dtf-done').addEventListener('click', () => this.Close());
+        this.box.addEventListener('keydown', (event) => this.Key(event));
     }
 
-    // 開或關；開的時候回到日檢視（只選月份的是月檢視），並把畫面移到選到的那個月。一次只開一顆。
+    // 鍵盤：開著時按 Esc 收起、回到欄位；這個鍵不再往外傳，外面的面板、對話框不會跟著關
+    Key(event) {
+        if (event.key !== 'Escape' || this.pop.hidden) return;
+        event.preventDefault();
+        event.stopPropagation();
+        this.Close();
+        this.querySelector('.dtf-trigger').focus();
+    }
+
+    // 開關：開的時候回到日檢視（只選月份的是月檢視）並移到選到的那個月，一次只開一顆
     Toggle() {
         Array.from(document.querySelectorAll('date-time-field'))
             .filter(one => one !== this)
             .forEach(one => one.Close());
 
-        this.view = ['day', 'month'][Number(this.monthly)];
-        [this.range ? this.span.begin : this.pick.day].filter(one => one).forEach(one => {
-            this.at.year = one.getFullYear();
-            this.at.month = one.getMonth();
-        });
+        this.view = this.monthly ? 'month' : 'day';
+        var picked = this.range ? this.span.begin : this.pick.day;
+        if (picked) {
+            this.at.year = picked.getFullYear();
+            this.at.month = picked.getMonth();
+        }
 
         this.pop.hidden = !this.pop.hidden;
         this.pop.togglePopover(!this.pop.hidden);
@@ -132,18 +122,18 @@ class DateTimeField extends HTMLElement {
     }
 
     // 面板放哪裡：量觸發鈕的位置，下面放不下就往上開，右邊超出就往左收
-    // 面板是 popover，畫在瀏覽器最上層：外層的 transform、捲動、裁切都管不到它，座標就是視窗座標
     Place() {
-        [this.pop.hidden].filter(one => !one).forEach(() => {
-            var at = this.querySelector('.dtf-trigger').getBoundingClientRect();
-            var size = this.pop.getBoundingClientRect();
-            var below = window.innerHeight - at.bottom;
+        if (this.pop.hidden) return;
 
-            this.pop.style.top = (below > size.height + 12 ? at.bottom + 8 : Math.max(8, at.top - size.height - 8)) + 'px';
-            this.pop.style.left = Math.max(8, Math.min(at.left, window.innerWidth - size.width - 8)) + 'px';
-        });
+        var at = this.querySelector('.dtf-trigger').getBoundingClientRect();
+        var size = this.pop.getBoundingClientRect();
+        var below = window.innerHeight - at.bottom;
+
+        this.pop.style.top = (below > size.height + 12 ? at.bottom + 8 : Math.max(8, at.top - size.height - 8)) + 'px';
+        this.pop.style.left = Math.max(8, Math.min(at.left, window.innerWidth - size.width - 8)) + 'px';
     }
 
+    // 收起：收起面板
     Close() {
         this.pop.hidden = true;
         this.pop.togglePopover(false);
@@ -167,43 +157,32 @@ class DateTimeField extends HTMLElement {
 
     // 點日曆上的一天：單日就是選它；區間是先點開始、再點結束，點反了就對調
     Choose(day) {
-        var take = {
-            single: () => {
-                this.pick.day = day;
-                this.at.year = day.getFullYear();
-                this.at.month = day.getMonth();
-            },
-            range: () => {
-                var held = this.span.begin;
+        var held = this.span.begin;
 
-                // 還沒有開始、或上一段已經選完：這一次點的就是新的開始
-                var fresh = !held || !!this.span.end;
-
-                // 點到開始之前：這一天變成開始，原本的開始變成結束
-                var backwards = !fresh && day < held;
-
-                this.span.begin = (fresh || backwards) ? day : held;
-                this.span.end = [null, held, day][fresh ? 0 : (backwards ? 1 : 2)];
-                this.span.hover = null;
-            }
-        };
-
-        take[this.range ? 'range' : 'single']();
+        if (!this.range) {
+            this.pick.day = day;
+            this.at.year = day.getFullYear();
+            this.at.month = day.getMonth();
+        } else if (!held || this.span.end) {
+            Object.assign(this.span, { begin: day, end: null, hover: null });
+        } else {
+            Object.assign(this.span, { begin: day < held ? day : held, end: day < held ? held : day, hover: null });
+        }
         this.Write();
         this.Paint();
     }
 
     // 今天：畫面跳回這個月，單日模式順便選今天，只選月份的選這個月
     Today() {
-        this.view = ['day', 'month'][Number(this.monthly)];
+        this.view = this.monthly ? 'month' : 'day';
         this.at.year = this.today.getFullYear();
         this.at.month = this.today.getMonth();
-        [this.range].filter(one => !one).forEach(() => { this.pick.day = [this.today, new Date(this.today.getFullYear(), this.today.getMonth(), 1)][Number(this.monthly)]; });
+        if (!this.range) this.pick.day = this.monthly ? new Date(this.today.getFullYear(), this.today.getMonth(), 1) : this.today;
         this.Write();
         this.Paint();
     }
 
-    // 清掉選的值
+    // 清除：清掉選的值
     Wipe() {
         this.pick.day = null;
         this.span.begin = null;
@@ -213,14 +192,13 @@ class DateTimeField extends HTMLElement {
         this.Paint();
     }
 
-    // 畫面上的每一塊照現在的狀態重畫
+    // 重畫：畫面上的每一塊照現在的狀態重畫
     Paint() {
         var pad = (one) => String(one).padStart(2, '0');
         var months = this.en
             ? ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
             : ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'];
 
-        // 上面的標題：日檢視是年與月兩顆，月年檢視是一顆
         var heads = this.querySelector('.dtf-heads');
         var yearLabel = this.en ? String(this.at.year) : this.at.year + '年';
         heads.innerHTML = {
@@ -237,15 +215,12 @@ class DateTimeField extends HTMLElement {
             this.Paint();
         }));
 
-        // 中間：日、月或年
         this.querySelector('.dtf-view').innerHTML = { day: () => this.Days(), month: () => this.Cells(months, 'month'), year: () => this.Cells(null, 'year') }[this.view]();
         this.Wire();
 
-        // 右邊：單日一組時分，區間兩張小卡
-        this.querySelector('.dtf-side').innerHTML = [this.clock].filter(one => one).map(() => this.range ? this.Span() : this.Clock()).join('');
+        this.querySelector('.dtf-side').innerHTML = !this.clock ? '' : this.range ? this.Span() : this.Clock();
         this.Ticks();
 
-        // 觸發鈕上的字
         var show = this.Face(pad);
         this.querySelector('.dtf-text').textContent = show.text;
         this.box.dataset.filled = String(show.filled);
@@ -271,11 +246,10 @@ class DateTimeField extends HTMLElement {
     }
 
     // 每一格標上選了哪一天、區間落在哪裡：只改標記，不重建按鈕。
-    // 滑過時也走這一支；要是重建，按下與放開會落在不同的按鈕上，第二下點擊就不算數。
     Mark() {
         var same = (a, b) => !!(a && b) && a.toDateString() === b.toDateString();
         var begin = this.span.begin;
-        var end = this.span.end || [this.span.hover].filter(one => one && begin && one > begin)[0] || null;
+        var end = this.span.end || (this.span.hover > begin ? this.span.hover : null);
 
         Array.from(this.querySelectorAll('.dtf-day')).forEach(one => {
             var parts = one.dataset.at.split('-').map(Number);
@@ -285,23 +259,22 @@ class DateTimeField extends HTMLElement {
             var picked = this.range ? (isBegin || isEnd) : same(day, this.pick.day);
 
             one.dataset.span = String(!!(this.range && begin && end && day > begin && day < end));
-            one.removeAttribute('data-pick');
-            [picked].filter(yes => yes).forEach(() => {
-                one.dataset.pick = [isBegin && end && !same(begin, end) ? 'begin' : '', isEnd && !same(begin, end) ? 'end' : 'true'].filter(mark => mark)[0];
-            });
+            if (!picked) one.removeAttribute('data-pick');
+            else if (!end || same(begin, end) || !this.range) one.dataset.pick = 'true';
+            else one.dataset.pick = isBegin ? 'begin' : 'end';
         });
     }
 
     // 月或年檢視：一格一個
     Cells(months, kind) {
         var list = kind === 'month'
-            ? months.map((one, seat) => ({ label: this.en ? one.slice(0, 3) : one, value: seat, picked: [seat === this.at.month, !!this.pick.day && this.pick.day.getFullYear() === this.at.year && this.pick.day.getMonth() === seat][Number(this.monthly)], now: seat === this.today.getMonth() && this.at.year === this.today.getFullYear() }))
+            ? months.map((one, seat) => ({ label: this.en ? one.slice(0, 3) : one, value: seat, picked: this.monthly ? !!this.pick.day && this.pick.day.getFullYear() === this.at.year && this.pick.day.getMonth() === seat : seat === this.at.month, now: seat === this.today.getMonth() && this.at.year === this.today.getFullYear() }))
             : Array.from({ length: 12 }, (_, seat) => ({ label: this.at.page + seat, value: this.at.page + seat, picked: this.at.page + seat === this.at.year, now: this.at.page + seat === this.today.getFullYear() }));
 
         return `<div class="dtf-cells">${list.map(one => `<button type="button" class="dtf-cell" data-kind="${kind}" data-value="${one.value}" data-pick="${one.picked}" data-today="${one.now}">${one.label}</button>`).join('')}</div>`;
     }
 
-    // 日曆上的每一顆接上動作
+    // 接上動作：日曆上的每一顆接上動作
     Wire() {
         Array.from(this.querySelectorAll('.dtf-day')).forEach(one => {
             var parts = one.dataset.at.split('-').map(Number);
@@ -309,32 +282,27 @@ class DateTimeField extends HTMLElement {
 
             one.addEventListener('click', () => this.Choose(day));
             one.addEventListener('mouseenter', () => {
-                [this.range && this.span.begin && !this.span.end].filter(live => live).forEach(() => {
-                    this.span.hover = day;
-                    this.Mark();
-                });
+                if (!this.range || !this.span.begin || this.span.end) return;
+                this.span.hover = day;
+                this.Mark();
             });
         });
 
         this.Mark();
 
         Array.from(this.querySelectorAll('.dtf-cell')).forEach(one => one.addEventListener('click', () => {
-            var moves = {
-                month: () => {
-                    this.at.month = Number(one.dataset.value);
-                    this.view = ['day', 'month'][Number(this.monthly)];
-
-                    // 只選月份的：點到的那個月就是選好的值，選完收起來
-                    [this.monthly].filter(only => only).forEach(() => {
-                        this.pick.day = new Date(this.at.year, this.at.month, 1);
-                        this.Write();
-                        this.Close();
-                    });
-                },
-                year: () => { this.at.year = Number(one.dataset.value); this.view = 'month'; }
-            };
-
-            moves[one.dataset.kind]();
+            if (one.dataset.kind === 'year') {
+                this.at.year = Number(one.dataset.value);
+                this.view = 'month';
+            } else if (this.monthly) {
+                this.at.month = Number(one.dataset.value);
+                this.pick.day = new Date(this.at.year, this.at.month, 1);
+                this.Write();
+                this.Close();
+            } else {
+                this.at.month = Number(one.dataset.value);
+                this.view = 'day';
+            }
             this.Paint();
         }));
     }
@@ -395,14 +363,13 @@ class DateTimeField extends HTMLElement {
         var end = this.Moment(this.span.end, this.span.endHour, this.span.endMinute);
         var minutes = (begin && end) ? Math.round((end - begin) / 60000) : null;
 
-        var text = [
-            [!this.span.begin, this.en ? 'Pick a start date' : '請選擇開始日期'],
-            [!this.span.end, this.en ? 'Pick an end date' : '請選擇結束日期'],
-            [minutes !== null && minutes <= 0, this.en ? 'End must be after start' : '結束時間需晚於開始時間'],
-            [true, this.en
-                ? `Total ${[Math.floor(minutes / 1440)].filter(one => one).map(one => one + 'd ').join('')}${[Math.floor((minutes % 1440) / 60)].filter(one => one).map(one => one + 'h ').join('')}${[minutes % 60].filter(one => one).map(one => one + 'm').join('')}`.trim()
-                : `共 ${[Math.floor(minutes / 1440)].filter(one => one).map(one => one + ' 天 ').join('')}${[Math.floor((minutes % 1440) / 60)].filter(one => one).map(one => one + ' 小時 ').join('')}${[minutes % 60].filter(one => one).map(one => one + ' 分').join('')}`.trim()]
-        ].filter(one => one[0])[0][1];
+        var units = this.en ? ['d', 'h', 'm'] : [' 天', ' 小時', ' 分'];
+        var long = [Math.floor(minutes / 1440), Math.floor((minutes % 1440) / 60), minutes % 60].map((one, seat) => one ? one + units[seat] : '').filter(one => one !== '').join(' ');
+
+        var text = !begin ? (this.en ? 'Pick a start date' : '請選擇開始日期')
+            : !end ? (this.en ? 'Pick an end date' : '請選擇結束日期')
+            : minutes <= 0 ? (this.en ? 'End must be after start' : '結束時間需晚於開始時間')
+            : (this.en ? 'Total ' : '共 ') + long;
 
         return `<span class="dtf-span" data-wrong="${minutes !== null && minutes <= 0}">${text}</span>`;
     }
@@ -423,15 +390,14 @@ class DateTimeField extends HTMLElement {
             one.addEventListener('input', () => {
                 var typed = one.value.replace(/\D/g, '').slice(0, 2);
                 one.value = typed;
-                [typed].filter(some => some !== '').forEach(() => { hold(key, Math.min(Number(typed), limits[key] - 1)); this.Face(); });
+                if (typed !== '') hold(key, Math.min(Number(typed), limits[key] - 1));
             });
             one.addEventListener('keydown', (event) => {
-                [event.key].filter(name => name === 'Enter').forEach(() => one.blur());
-                [event.key].filter(name => name === 'ArrowUp' || name === 'ArrowDown').forEach(() => {
-                    event.preventDefault();
-                    hold(key, (this.range ? this.span : this.pick)[key] + (event.key === 'ArrowUp' ? 1 : -1));
-                    this.Paint();
-                });
+                if (event.key === 'Enter') one.blur();
+                if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+                event.preventDefault();
+                hold(key, (this.range ? this.span : this.pick)[key] + (event.key === 'ArrowUp' ? 1 : -1));
+                this.Paint();
             });
             one.addEventListener('blur', () => this.Paint());
         });
@@ -444,41 +410,39 @@ class DateTimeField extends HTMLElement {
 
     // 觸發鈕上要寫什麼：沒選是提示字，選了是完整的日期與時間
     Face(pad) {
-        pad = pad || ((one) => String(one).padStart(2, '0'));
-
         var day = (one) => this.en ? `${pad(one.getMonth() + 1)}/${pad(one.getDate())}/${one.getFullYear()}` : `${one.getFullYear()}-${pad(one.getMonth() + 1)}-${pad(one.getDate())}`;
         var month = (one) => this.en ? `${pad(one.getMonth() + 1)}/${one.getFullYear()}` : `${one.getFullYear()} 年 ${one.getMonth() + 1} 月`;
         var clock = (hour, minute) => !this.clock ? '' : (this.en ? `${pad(((hour % 12) === 0) ? 12 : hour % 12)}:${pad(minute)} ${hour < 12 ? 'AM' : 'PM'}` : `${pad(hour)}:${pad(minute)}`);
 
         var filled = this.range ? !!(this.span.begin && this.span.end) : !!this.pick.day;
-        var empty = [
-            [this.hasAttribute('empty'), this.getAttribute('empty')],
-            [this.monthly, this.en ? 'Select a month' : '選擇月份'],
-            [this.range && this.clock, this.en ? 'Select date range' : '選擇日期區間'],
-            [this.range, this.en ? 'Select dates' : '選擇日期區間'],
-            [this.clock, this.en ? 'Select date & time' : '選擇日期時間'],
-            [true, this.en ? 'Select a date' : '選擇日期']
-        ].filter(one => one[0])[0][1];
-        var full = this.range
-            ? [this.span.begin, this.span.end].filter(one => one).map(one => `${day(one)} ${clock(one === this.span.begin ? this.span.beginHour : this.span.endHour, one === this.span.begin ? this.span.beginMinute : this.span.endMinute)}`.trim()).join('  →  ')
-            : [this.pick.day].filter(one => one).map(one => `${[day, month][Number(this.monthly)](one)} ${clock(this.pick.hour, this.pick.minute)}`.trim()).join('');
+        var empty = this.hasAttribute('empty') ? this.getAttribute('empty')
+            : this.monthly ? (this.en ? 'Select a month' : '選擇月份')
+            : this.range ? (this.en ? 'Select date range' : '選擇日期區間')
+            : this.clock ? (this.en ? 'Select date & time' : '選擇日期時間')
+            : (this.en ? 'Select a date' : '選擇日期');
+        if (!filled) return { text: empty, filled: false };
 
-        return { text: filled ? full : empty, filled: filled };
+        var full = this.range
+            ? `${day(this.span.begin)} ${clock(this.span.beginHour, this.span.beginMinute)}`.trim() + '  →  ' + `${day(this.span.end)} ${clock(this.span.endHour, this.span.endMinute)}`.trim()
+            : `${this.monthly ? month(this.pick.day) : day(this.pick.day)} ${clock(this.pick.hour, this.pick.minute)}`.trim();
+
+        return { text: full, filled: true };
     }
 
-    // 日期加上時分，湊成一個時刻
+    // 時刻：日期加上時分湊成一個時刻
     Moment(day, hour, minute) {
-        return [day].filter(one => one).map(one => new Date(one.getFullYear(), one.getMonth(), one.getDate(), hour, minute))[0] || null;
+        return day && new Date(day.getFullYear(), day.getMonth(), day.getDate(), hour, minute);
     }
 
     // 寫回隱藏欄位：格式與原生 datetime-local 一樣（只選月份的與原生 month 一樣），沒選就是空的
     Write() {
-        var text = (one) => [one].filter(some => some).map(some => {
-            var pad = (value) => String(value).padStart(2, '0');
-            var date = [`${some.getFullYear()}-${pad(some.getMonth() + 1)}-${pad(some.getDate())}`, `${some.getFullYear()}-${pad(some.getMonth() + 1)}`][Number(this.monthly)];
-
-            return date + [this.clock].filter(has => has).map(() => `T${pad(some.getHours())}:${pad(some.getMinutes())}`).join('');
-        })[0] || '';
+        var pad = (value) => String(value).padStart(2, '0');
+        var text = (one) => {
+            if (!one) return '';
+            var month = `${one.getFullYear()}-${pad(one.getMonth() + 1)}`;
+            if (this.monthly) return month;
+            return `${month}-${pad(one.getDate())}` + (this.clock ? `T${pad(one.getHours())}:${pad(one.getMinutes())}` : '');
+        };
 
         var moments = this.range
             ? [this.Moment(this.span.begin, this.span.beginHour, this.span.beginMinute), this.Moment(this.span.end, this.span.endHour, this.span.endMinute)]
@@ -488,36 +452,24 @@ class DateTimeField extends HTMLElement {
         this.dispatchEvent(new CustomEvent('change', { bubbles: true }));
     }
 
-    // 從隱藏欄位把值讀回來（打開舊單時，欄位是先被填好的）
+    // 讀回：從隱藏欄位把值讀回來（打開舊單時欄位是先填好的）
     Read() {
-        var parse = (text) => [text].filter(one => one).map(one => new Date(one + ['', '-01T00:00'][Number(this.monthly)]))[0] || null;
-        var moments = this.keeps.map(one => parse(one.value));
+        var [first, last] = this.keeps.map(one => one.value ? new Date(one.value + (this.monthly ? '-01T00:00' : '')) : null);
+        var midnight = (one) => one && new Date(one.getFullYear(), one.getMonth(), one.getDate());
 
-        [moments[0]].filter(one => one).forEach(one => {
-            this.at.year = one.getFullYear();
-            this.at.month = one.getMonth();
-        });
-
-        [this.range].filter(one => one).forEach(() => {
-            [moments[0]].filter(one => one).forEach(one => {
-                this.span.begin = new Date(one.getFullYear(), one.getMonth(), one.getDate());
-                this.span.beginHour = one.getHours();
-                this.span.beginMinute = one.getMinutes();
-            });
-            [moments[1]].filter(one => one).forEach(one => {
-                this.span.end = new Date(one.getFullYear(), one.getMonth(), one.getDate());
-                this.span.endHour = one.getHours();
-                this.span.endMinute = one.getMinutes();
-            });
-        });
-
-        [this.range].filter(one => !one).forEach(() => {
-            [moments[0]].filter(one => one).forEach(one => {
-                this.pick.day = new Date(one.getFullYear(), one.getMonth(), one.getDate());
-                this.pick.hour = one.getHours();
-                this.pick.minute = one.getMinutes();
-            });
-        });
+        if (first) {
+            this.at.year = first.getFullYear();
+            this.at.month = first.getMonth();
+        }
+        if (this.range) {
+            this.span.begin = midnight(first);
+            this.span.end = midnight(last);
+            if (first) Object.assign(this.span, { beginHour: first.getHours(), beginMinute: first.getMinutes() });
+            if (last) Object.assign(this.span, { endHour: last.getHours(), endMinute: last.getMinutes() });
+        } else {
+            this.pick.day = midnight(first);
+            if (first) Object.assign(this.pick, { hour: first.getHours(), minute: first.getMinutes() });
+        }
 
         this.Paint();
     }

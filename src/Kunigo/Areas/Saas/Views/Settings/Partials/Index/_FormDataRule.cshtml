@@ -1,0 +1,177 @@
+@* 規則表單：管理員新增、修改、刪除一條偵測規則，下面看預計封鎖對象 *@
+@model Models.Shared.vw_detection_rule?
+@{
+    var choices = (List<Kunigo.Areas.Saas.Logic.SettingsLogic.Choice>)ViewData["choices"]!;
+    var units = new[] { (86400, "天"), (3600, "小時"), (60, "分鐘"), (1, "秒") };
+}
+@if (Model == null)
+{
+    <section class="card mb-3">
+        <div class="card-body sp-cap">這一筆已經不存在，重新整理後再看</div>
+    </section>
+}
+else
+{
+<form id="FormDataRule" method="post" asp-action="SaveRule" data-look="@Url.Action("RulePreview")" autocomplete="off" novalidate>
+    <input type="hidden" name="id" value="@Model.id" />
+    <section class="card mb-3">
+        <div class="card-header d-flex flex-wrap align-items-center gap-3 sp-head">
+            <h2 class="fs-body fw-semibold m-0 text-nowrap">@(Model.id == 0 ? "新增規則" : "修改規則")</h2>
+            <span class="me-auto sp-cap">@(Model.id == 0 ? "儲存後立即生效" : Model.count_text + "，" + Model.does_text)</span>
+        </div>
+        <div class="cp-rows">
+            <div class="cp-row px-3 py-2" data-name="規則名稱">
+                <div class="row g-2 align-items-center">
+                    <div class="col-12 col-md-5">
+                        <label class="d-block" for="ruleTitle">規則名稱</label>
+                        <div class="sp-cap">顯示在黑名單的「封鎖原因」</div>
+                    </div>
+                    <div class="col-12 col-md-7">
+                        <input class="form-control" type="text" maxlength="50" id="ruleTitle" name="title" value="@Model.title" />
+                    </div>
+                </div>
+            </div>
+
+            <div class="cp-row px-3 py-2" data-name="條件">
+                <label class="d-block" for="ruleCondition">條件</label>
+                <div class="sp-cap mb-2">格式：欄位、比較符號（=、!=、&gt;、&lt;、contains）、值，以 and、or、not 和括號連接</div>
+                <textarea class="form-control font-monospace" rows="3" spellcheck="false" id="ruleCondition" name="condition" aria-describedby="ruleSays">@Model.condition</textarea>
+                <div class="d-flex align-items-start gap-1 mt-1 rule-says" id="ruleSays" role="status" data-none="例：country != &quot;TW&quot; and user_agent contains &quot;python&quot;"><i data-lucide="triangle-alert" class="sp-icon sp-warn mt-1" aria-hidden="true"></i><span class="sp-cap">例：country != "TW" and user_agent contains "python"</span></div>
+                <div class="row g-2 mt-1">
+                    <div class="col-12 col-md-6">
+                        <label class="d-block sp-cap" for="ruleField">插入資料欄位</label>
+                        <combo-field search fid="ruleField" label="插入資料欄位" placeholder="搜尋欄位名稱，例：國家" data-put="{} ">
+                            @foreach (var one in choices.Where(row => row.kind == "field"))
+                            {
+                                <option value="@one.code" data-hint="@one.code" data-find="@one.code">@one.name</option>
+                            }
+                        </combo-field>
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <label class="d-block sp-cap" for="ruleApi">插入站台功能</label>
+                        <combo-field search fid="ruleApi" label="插入站台功能" placeholder="搜尋功能名稱，例：密碼登入" data-put='endpoint contains "{}" '>
+                            @foreach (var one in choices.Where(row => row.kind == "api"))
+                            {
+                                <option value="@one.code">@one.name</option>
+                            }
+                        </combo-field>
+                    </div>
+                </div>
+            </div>
+
+            <div class="cp-row px-3 py-2" data-name="統計時間">
+                <div class="row g-2 align-items-center">
+                    <div class="col-12 col-md-5">
+                        <label class="d-block" for="ruleWindow">統計時間</label>
+                        <div class="sp-cap">最長 30 天</div>
+                    </div>
+                    <div class="col-12 col-md-7 d-flex gap-2">
+                        <input class="form-control rule-number" type="number" inputmode="numeric" min="1" step="1" id="ruleWindow" name="window_amount" value="@Model.window_amount" />
+                        <combo-field name="window_unit" fid="ruleWindowUnit" label="統計時間的單位" value="@Model.window_unit" data-was="@Model.window_unit">
+                            @foreach (var (seconds, unit) in units)
+                            {
+                                <option value="@seconds">@unit</option>
+                            }
+                        </combo-field>
+                    </div>
+                </div>
+            </div>
+
+            <div class="cp-row px-3 py-2" data-name="觸發次數">
+                <div class="row g-2 align-items-center">
+                    <div class="col-12 col-md-5">
+                        <label class="d-block" for="ruleCount">觸發次數</label>
+                        <div class="sp-cap">統計時間內的符合次數</div>
+                    </div>
+                    <div class="col-12 col-md-7">
+                        <input class="form-control rule-number" type="number" inputmode="numeric" min="1" step="1" id="ruleCount" name="max_count" value="@Model.max_count" />
+                    </div>
+                </div>
+            </div>
+
+            <div class="cp-row px-3 py-2" data-name="封鎖對象">
+                <div class="row g-2 align-items-center">
+                    <div class="col-12 col-md-5">
+                        <label class="d-block" for="ruleGroup">封鎖對象</label>
+                        <div class="sp-cap">次數依封鎖對象分別計算</div>
+                    </div>
+                    <div class="col-12 col-md-7">
+                        <combo-field name="group_by" fid="ruleGroup" label="封鎖對象" value="@Model.group_by" data-was="@Model.group_by">
+                            @foreach (var one in choices.Where(row => row.kind == "group" && (row.code != "asn" || Model.group_by == "asn")))
+                            {
+                                <option value="@one.code">@one.name</option>
+                            }
+                        </combo-field>
+                    </div>
+                </div>
+            </div>
+
+            <div class="cp-row px-3 py-2" data-name="處理方式">
+                <div class="row g-2 align-items-center">
+                    <div class="col-12 col-md-5">
+                        <div>處理方式</div>
+                        <div class="sp-cap">未勾選時為封鎖；通知信寄給本人</div>
+                    </div>
+                    <div class="col-12 col-md-7 d-flex flex-wrap column-gap-4">
+                        <label class="form-check rule-tick m-0">
+                            <input class="form-check-input" type="checkbox" id="ruleBlocks" name="blocks" value="true" checked="@(Model.blocks == true)" />
+                            <span>封鎖</span>
+                        </label>
+                        <label class="form-check rule-tick m-0">
+                            <input class="form-check-input" type="checkbox" id="ruleMails" name="mails" value="true" checked="@(Model.notice_code != null)" />
+                            <span>寄送通知信</span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="cp-row px-3 py-2" data-name="封鎖時間">
+                <div class="row g-2 align-items-center">
+                    <div class="col-12 col-md-5">
+                        <label class="d-block" for="ruleHold">封鎖時間</label>
+                        <div class="sp-cap">空白為永久，可在黑名單解除</div>
+                    </div>
+                    <div class="col-12 col-md-7 d-flex gap-2">
+                        <input class="form-control rule-number" type="number" inputmode="numeric" min="1" step="1" id="ruleHold" name="hold_amount" value="@Model.hold_amount" placeholder="永久" />
+                        <combo-field name="hold_unit" fid="ruleHoldUnit" label="封鎖時間的單位" value="@Model.hold_unit" data-was="@Model.hold_unit">
+                            @foreach (var (seconds, unit) in units)
+                            {
+                                <option value="@seconds">@unit</option>
+                            }
+                        </combo-field>
+                    </div>
+                </div>
+            </div>
+
+            <fieldset class="cp-row px-3 py-2" data-name="通知信範本" id="ruleLetterRow" hidden="@(Model.notice_code == null)" disabled="@(Model.notice_code == null)">
+                <div class="row g-2 align-items-center">
+                    <div class="col-12 col-md-5">
+                        <label class="d-block" for="ruleLetter">通知信範本</label>
+                        <div class="sp-cap">內容在「信件範本」修改</div>
+                    </div>
+                    <div class="col-12 col-md-7">
+                        <combo-field name="notice_code" fid="ruleLetter" label="通知信範本" value="@Model.notice_code" data-was="@Model.notice_code" empty="請選擇">
+                            @foreach (var one in choices.Where(row => row.kind == "letter"))
+                            {
+                                <option value="@one.code">@one.name</option>
+                            }
+                        </combo-field>
+                    </div>
+                </div>
+            </fieldset>
+        </div>
+    </section>
+
+    <div id="rulePreview">
+        @await Html.PartialAsync("Partials/Index/_RulePreview", ViewData["seen"])
+    </div>
+
+    @if (Model.id > 0)
+    {
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+            <button type="button" class="btn btn-outline-danger d-inline-flex align-items-center gap-1 text-nowrap" id="ruleDelete" data-to="@Url.Action("DeleteRule", new { id = Model.id })"><i data-lucide="trash-2" aria-hidden="true"></i><span>刪除</span></button>
+            <span class="sp-cap" id="ruleSure" role="status" data-text="再按一次刪除；已封鎖的對象維持原到期時間"></span>
+        </div>
+    }
+</form>
+}

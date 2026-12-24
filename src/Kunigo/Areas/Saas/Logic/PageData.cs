@@ -1,98 +1,111 @@
 using System.ComponentModel.DataAnnotations;
+using System.Linq.Expressions;
 using System.Text.Json;
-using Models.Event;
+using System.Text.Json.Serialization;
+using System.Transactions;
+using Models.Shared;
 using Kunigo.Areas.Saas.Store;
-using Kunigo.Security.Grant;
 
 namespace Kunigo.Areas.Saas.Logic;
 
-/// <summary>公版的頁共用的形狀：畫面送來的查詢、動作，回給畫面的一頁資料、一頁紀錄、寫入的結果；和紀錄怎麼查、怎麼寫成一列</summary>
-/// <remarks>紀錄存在 event 庫 event_log 的 change 列：誰（employee_no）、哪一筆的名稱（target）、哪一頁、哪一筆、做了什麼、改了哪些欄位（message 的 JSON）。</remarks>
+/// <summary>公版的頁共用的形狀：畫面送來的查詢、動作，回給畫面的寫入的結果；和一頁資料、一頁紀錄怎麼查</summary>
 public static class PageData
 {
     #region 機械動作
 
-    /// <summary>查詢區填的條件接成查詢的條件：輸入框是包含打的字，下拉選單是一樣；空的不算</summary>
-    /// <param name="find">畫面送來的查詢</param>
+    /// <summary>查詢條件：查詢區填的格子變成查詢的條件，空的不算</summary>
     public static IEnumerable<PageQuery.Term> Terms(Find find) =>
         find.has.Where(one => one.Value.Trim() != "").Select(one => new PageQuery.Term { field = one.Key, how = "has", value = one.Value.Trim() })
-            .Concat(find.@is.Where(one => one.Value != "").Select(one => new PageQuery.Term { field = one.Key, how = "is", value = one.Value }));
+            .Concat(find.@is.Where(one => one.Value != "").Select(one => new PageQuery.Term { field = one.Key, how = "is", value = one.Value }))
+            .Concat(find.least.Select(one => new PageQuery.Term { field = one.Key, how = "least", value = one.Value }))
+            .Concat(find.most.Select(one => new PageQuery.Term { field = one.Key, how = "most", value = one.Value }));
 
-    /// <summary>查紀錄的條件：這一頁的紀錄，新的在上面；可以只看某一筆的、照操作的人、照哪一筆查</summary>
-    /// <param name="page">哪一頁的紀錄（vw_change 的 page）</param>
-    /// <param name="find">畫面送來的：哪一筆、操作的人、名稱、從第幾筆拿幾筆</param>
-    public static PageQuery.Search LogSearch(string page, LogFind find) => new()
+    /// <summary>一頁的查法：這一頁固定的條件加上畫面送來的條件和排序；只能照這一頁拿出去的欄查、排，其他的欄名當成不認得</summary>
+    public static PageQuery.Search Search<TRow>(Find find, Expression<Func<TRow, TRow>> shape, params PageQuery.Term[] only)
+    {
+        var shown = ((MemberInitExpression)shape.Body).Bindings.Select(one => one.Member.Name).ToHashSet();
+
+        return new PageQuery.Search
+        {
+            terms = [.. only, .. Terms(find).Select(one => shown.Contains(one.field) ? one : new PageQuery.Term())],
+            sort = shown.Contains(string.Concat(find.sort)) ? find.sort : null,
+            desc = find.desc,
+            skip = find.start,
+            take = Math.Clamp(find.length, 1, 500),
+            seek = find.seek,
+        };
+    }
+
+    /// <summary>紀錄條件：這一頁的紀錄，可以只看某一筆、照操作人員或名稱查</summary>
+    public static PageQuery.Search LogSearch(string page, vw_event_log find, int skip, int take) => new()
     {
         terms =
         [
-            new PageQuery.Term { field = nameof(vw_change.page), value = page },
-            .. new[] { (field: nameof(vw_change.target_no), how: "is", value: find.no), (field: nameof(vw_change.actor_name), how: "has", value: find.who), (field: nameof(vw_change.target_name), how: "has", value: find.name) }
+            new PageQuery.Term { field = nameof(vw_event_log.page), value = page },
+            .. new[] { (field: nameof(vw_event_log.target_no), how: "is", value: find.target_no), (field: nameof(vw_event_log.actor_text), how: "has", value: find.actor_text), (field: nameof(vw_event_log.target_name), how: "has", value: find.target_name) }
                 .Where(one => !string.IsNullOrWhiteSpace(one.value))
                 .Select(one => new PageQuery.Term { field = one.field, how = one.how, value = one.value!.Trim() }),
         ],
-        sort = nameof(vw_change.id),
-        desc = true,
-        skip = Math.Max(find.skip, 0),
-        take = Math.Clamp(find.take, 1, 100),
+        skip = Math.Max(skip, 0),
+        take = Math.Clamp(take, 1, 100),
     };
 
-    /// <summary>查到的紀錄攤成一行一行：時間、誰、做了什麼、哪一筆、改了哪些欄位</summary>
-    /// <param name="found">查到的那一頁紀錄</param>
-    public static LogSheet LogLines(PageQuery.Found<vw_change> found) => new()
+    /// <summary>整列：vw_ 帶著的那一列原值變成要寫回去的一列；還沒有的是空的一列</summary>
+    public static TRow Row<TRow>(string? text) => JsonSerializer.Deserialize<TRow>(text ?? "{}", Rows)!;
+
+    /// <summary>改過的一列：現在的樣子，換上表單送來的那幾欄；沒送的維持原值</summary>
+    public static TRow Row<TRow>(string? text, object sent)
     {
-        total = found.total,
-        rows = [.. found.rows.Select(one => new LogLine
-        {
-            at = one.created_text ?? "",
-            who = one.actor_name ?? one.actor_no ?? "—",
-            act = one.action_name ?? "",
-            name = one.target_name ?? "",
-            notes = [.. JsonSerializer.Deserialize<List<Change>>(one.changes ?? "[]")!.Select(change => $"{change.name}：{Shown(change.from)} → {Shown(change.to)}")],
-        })],
-    };
+        var row = Row<TRow>(text);
+        sent.GetType().GetProperties()
+            .Select(one => (value: one.GetValue(sent), column: typeof(TRow).GetProperty(one.Name)))
+            .Where(one => one.value != null && one.column != null).ToList()
+            .ForEach(one => one.column!.SetValue(row, one.value));
 
-    /// <summary>一件事寫成 event_log 的一列 change</summary>
-    /// <param name="page">哪一頁（vw_change 的 page）</param>
-    /// <param name="actorNo">誰做的：人員的 AD</param>
-    /// <param name="no">哪一筆：那一筆在那一頁的編號</param>
-    /// <param name="name">那一筆現在的名稱</param>
-    /// <param name="action">create、update、delete、restore</param>
-    /// <param name="changes">改了的每一個欄位；值一樣的不記</param>
-    public static event_log ChangeRow(string page, string actorNo, string no, string name, string action, IEnumerable<Change> changes) => new()
+        return row;
+    }
+
+    /// <summary>整列的讀法：時刻讀成世界標準時間，寫回資料庫是同一個時刻</summary>
+    private static readonly JsonSerializerOptions Rows = new() { Converters = { new UtcTime() } };
+
+    /// <summary>時刻的讀法：帶時區的時刻換成世界標準時間</summary>
+    private sealed class UtcTime : JsonConverter<DateTime>
     {
-        type = "change",
-        employee_no = actorNo,
-        target = name,
-        message = JsonSerializer.Serialize(new { page, no, action, changes = changes.Where(one => one.from != one.to).ToList() }),
-    };
+        /// <summary>讀：帶時區的字變成時刻</summary>
+        public override DateTime Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => reader.GetDateTimeOffset().UtcDateTime;
 
-    /// <summary>紀錄裡的一個值：空的寫「—」</summary>
-    /// <param name="value">值</param>
-    private static string Shown(string value) =>
-        new[] { value }.Where(one => one != "").DefaultIfEmpty("—").First();
+        /// <summary>寫：時刻變成帶時區的字</summary>
+        public override void Write(Utf8JsonWriter writer, DateTime value, JsonSerializerOptions options) => writer.WriteStringValue(new DateTimeOffset(value));
+    }
+
+    /// <summary>一起做完：裡面的每一次寫入都做成了才算，有一次不行就全部不寫</summary>
+    public static TransactionScope Whole() => new(TransactionScopeOption.Required, new TransactionOptions { IsolationLevel = IsolationLevel.ReadCommitted });
+
+    /// <summary>編號：畫面送來的編號換成數字；不是數字的當成沒有這一筆</summary>
+    public static int Number(string? id) => int.TryParse(id, out var number) ? number : 0;
 
     #endregion
 
     #region 模型
 
-    /// <summary>查一頁資料要的</summary>
+    /// <summary>查詢內容：公版的頁查一頁資料送來的</summary>
     public class Find
     {
-        /// <summary>哪一頁的代號</summary>
+        /// <summary>頁代號：哪一頁送來的</summary>
         [StringLength(20)]
         public string kind { get; set; } = string.Empty;
 
-        /// <summary>從第幾筆開始（第一筆是 0）</summary>
+        /// <summary>從第幾筆：這一頁從第幾筆開始（第一筆是 0）</summary>
         public int start { get; set; }
 
-        /// <summary>拿幾筆</summary>
+        /// <summary>拿幾筆：這一頁拿幾筆</summary>
         public int length { get; set; } = 10;
 
-        /// <summary>照哪一欄排（那一頁讀的 vw_ 的欄名）；空的照這一頁原本的順序</summary>
+        /// <summary>排序欄：照哪一欄排（那一頁讀的 vw_ 的欄名）；空的照這一頁原本的順序</summary>
         [StringLength(40)]
         public string? sort { get; set; }
 
-        /// <summary>是不是由大到小</summary>
+        /// <summary>由大到小：是不是倒過來排</summary>
         public bool desc { get; set; }
 
         /// <summary>輸入框的條件：欄名和打的字（包含）</summary>
@@ -101,140 +114,68 @@ public static class PageData
         /// <summary>下拉選單的條件：欄名和選的值（一樣）</summary>
         public Dictionary<string, string> @is { get; set; } = [];
 
+        /// <summary>滑桿的條件：欄名和最少要多少</summary>
+        public Dictionary<string, string> least { get; set; } = [];
+
+        /// <summary>滑桿的條件：欄名和最多是多少</summary>
+        public Dictionary<string, string> most { get; set; } = [];
+
         /// <summary>剛存好的那一筆的編號：有值時回它所在的那一頁</summary>
         [StringLength(64)]
         public string? seek { get; set; }
     }
 
-    /// <summary>一頁資料</summary>
-    /// <typeparam name="TRow">一筆的形狀</typeparam>
-    public class Sheet<TRow>
-    {
-        /// <summary>這一頁的每一筆</summary>
-        public List<TRow> rows { get; set; } = [];
-
-        /// <summary>對得上條件的一共幾筆</summary>
-        public int total { get; set; }
-
-        /// <summary>這一頁從第幾筆開始</summary>
-        public int start { get; set; }
-
-        /// <summary>要找的那一筆對不對得上現在的條件</summary>
-        public bool seen { get; set; } = true;
-    }
-
-    /// <summary>查紀錄要的</summary>
-    public class LogFind
-    {
-        /// <summary>哪一頁的代號</summary>
-        [StringLength(20)]
-        public string kind { get; set; } = string.Empty;
-
-        /// <summary>只看這一筆的紀錄：那一筆的編號；空的是這一頁全部的紀錄</summary>
-        [StringLength(64)]
-        public string? no { get; set; }
-
-        /// <summary>操作的人的姓名（包含）</summary>
-        [StringLength(100)]
-        public string? who { get; set; }
-
-        /// <summary>哪一筆的名稱（包含）</summary>
-        [StringLength(255)]
-        public string? name { get; set; }
-
-        /// <summary>從第幾筆開始</summary>
-        public int skip { get; set; }
-
-        /// <summary>拿幾筆</summary>
-        public int take { get; set; } = 20;
-    }
-
-    /// <summary>一頁紀錄</summary>
-    public class LogSheet
-    {
-        /// <summary>這一頁的每一行，新的在上面</summary>
-        public List<LogLine> rows { get; set; } = [];
-
-        /// <summary>對得上條件的一共幾筆</summary>
-        public int total { get; set; }
-    }
-
-    /// <summary>紀錄的一行</summary>
-    public class LogLine
-    {
-        /// <summary>時間</summary>
-        public string at { get; set; } = string.Empty;
-
-        /// <summary>誰做的</summary>
-        public string who { get; set; } = string.Empty;
-
-        /// <summary>做了什麼</summary>
-        public string act { get; set; } = string.Empty;
-
-        /// <summary>哪一筆</summary>
-        public string name { get; set; } = string.Empty;
-
-        /// <summary>改了哪些欄位：「名稱：舊值 → 新值」</summary>
-        public List<string> notes { get; set; } = [];
-    }
-
-    /// <summary>紀錄裡改的一個欄位</summary>
-    public class Change
-    {
-        /// <summary>欄位的名稱</summary>
-        public string name { get; set; } = string.Empty;
-
-        /// <summary>舊值</summary>
-        public string from { get; set; } = string.Empty;
-
-        /// <summary>新值</summary>
-        public string to { get; set; } = string.Empty;
-    }
-
-    /// <summary>對一筆做一件事要的</summary>
-    public class ActInput : IPressed
-    {
-        /// <summary>哪一頁的代號</summary>
-        [StringLength(20)]
-        public string kind { get; set; } = string.Empty;
-
-        /// <summary>哪一筆的編號</summary>
-        [StringLength(64)]
-        public string id { get; set; } = string.Empty;
-
-        /// <summary>做什麼：那一頁自己定（例：delete、restore）</summary>
-        [StringLength(20)]
-        public string action { get; set; } = string.Empty;
-
-        string IPressed.Page => "Index";
-
-        IEnumerable<string> IPressed.Keys => [action];
-    }
-
     /// <summary>寫入的動作回給畫面的：kind 是 success、error、warning、info，message 是要顯示的字</summary>
     public class Answer
     {
-        /// <summary>success、error、warning、info</summary>
+        /// <summary>種類：success、error、warning、info</summary>
         public string kind { get; set; } = "info";
 
-        /// <summary>要顯示的字</summary>
+        /// <summary>訊息：畫面要顯示的字</summary>
         public string message { get; set; } = string.Empty;
 
         /// <summary>寫好的那一筆的編號：資料表換到它所在的那一頁</summary>
         public string? id { get; set; }
 
-        /// <summary>寫好的那一筆的名稱</summary>
+        /// <summary>開出來的那一筆的編號：這個動作在別頁開了一筆（例：替客戶開的案件），畫面放一個連結過去；沒開的是空的</summary>
+        public string? made { get; set; }
+
+        /// <summary>名稱：寫好的那一筆的名稱</summary>
         public string? name { get; set; }
 
-        /// <summary>做成了</summary>
-        /// <param name="message">要顯示的字</param>
-        /// <param name="id">寫好的那一筆的編號</param>
-        /// <param name="name">寫好的那一筆的名稱</param>
+        /// <summary>設定連結：剛發的設定連結；沒發的是空的</summary>
+        public string? link { get; set; }
+
+        /// <summary>設定連結那一列的標題：「王小明 的設定連結」</summary>
+        public string? label { get; set; }
+
+        /// <summary>到期時間：設定連結的到期時間，台北時間，2026-12-14 14:30 的格式</summary>
+        public string? until { get; set; }
+
+        /// <summary>要去的網址：做成之後瀏覽器要開的那一頁（例：外部服務的授權頁）；不用去別頁是空的</summary>
+        public string? url { get; set; }
+
+        /// <summary>沒做時每一個欄位的錯：哪一格、寫什麼；不是欄位的錯是零筆</summary>
+        public List<Fault> faults { get; set; } = [];
+
+        /// <summary>做成了：成功的結果和要顯示的字</summary>
         public static Answer Success(string message, string? id = null, string? name = null) => new() { kind = "success", message = message, id = id, name = name };
 
-        /// <summary>沒做，說原因</summary>
-        /// <param name="message">要顯示的字</param>
+        /// <summary>沒做：失敗的結果和原因</summary>
         public static Answer Error(string message) => new() { kind = "error", message = message };
+
+        /// <summary>找不到：要改的那一筆已經被別人刪掉</summary>
+        public static Answer Gone() => Error("這一筆已經不存在，重新整理後再看");
+    }
+
+    /// <summary>一個欄位的錯：寫入的動作回給畫面，畫在那一格下面</summary>
+    public class Fault
+    {
+        /// <summary>欄位：哪一格（表單的欄位名稱）</summary>
+        public string field { get; set; } = string.Empty;
+
+        /// <summary>錯誤：那一格下面要寫的錯</summary>
+        public string message { get; set; } = string.Empty;
     }
 
     #endregion

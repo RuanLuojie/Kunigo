@@ -1,30 +1,29 @@
-@model Kunigo.Areas.Saas.Logic.PmLogic.Need
-@* 一個案件問過的需求：一次問答是一個 article，裡面兩則，上面是問的人、時間、問的那一句，下面是找到的那幾段需求原文
-   （一段是名稱、目的、相關的那幾條）；找不到時那一則只有一行字。舊的在上、新的在下。還沒問過時只有中間一行字。
-   最下面那一行的 data-open 是現在能不能問，data-hint 是輸入框裡的提示字（還沒有需求、整理中幾行、能問時的例子）。 *@
-@foreach (var one in Model.turns)
+@* 需求問答：PM 看一個案件問過的每一句和找到的需求原文 *@
+@model List<Models.Kunigo.vw_pm>
+@{ var need = (Models.Kunigo.vw_pm)ViewData["need"]!; }
+@foreach (var one in Model)
 {
     <article>
     <div class="d-flex gap-3 px-3 py-2">
         <span class="square-row rounded-circle bg-body-tertiary text-body-secondary fw-semibold d-flex align-items-center justify-content-center flex-shrink-0" aria-hidden="true">@one.letter</span>
         <div class="flex-fill">
-            <div class="d-flex align-items-baseline gap-2"><span class="fw-semibold text-body">@one.who</span><span class="sp-cap">@one.at</span></div>
-            <div class="text-body text-break">@one.said</div>
+            <div class="d-flex align-items-baseline gap-2"><span class="fw-semibold text-body">@one.who</span><span class="sp-cap">@one.at_text</span></div>
+            <div class="text-body text-break">@one.body</div>
         </div>
     </div>
     <div class="d-flex gap-3 px-3 py-2">
         <span class="square-row rounded-circle bg-body-tertiary text-body-secondary fw-semibold d-flex align-items-center justify-content-center flex-shrink-0" aria-hidden="true">需</span>
         <div class="flex-fill">
-            <div class="d-flex align-items-baseline gap-2"><span class="fw-semibold text-body">需求</span><span class="sp-cap">@one.found</span></div>
-            @foreach (var block in one.rows)
+            <div class="d-flex align-items-baseline gap-2"><span class="fw-semibold text-body">需求</span><span class="sp-cap">@one.found_say</span></div>
+            @foreach (var (name, purpose, lines) in one.found_names!.Zip(one.found_purposes!, one.found_lines!))
             {
                 <div class="mb-2">
-                    <div class="fw-semibold text-break">@block.name</div>
-                    <div class="text-break">@block.purpose</div>
+                    <div class="fw-semibold text-break">@name</div>
+                    <div class="text-break">@purpose</div>
                     <ul class="mb-0 ps-3">
-                        @foreach (var line in block.lines)
+                        @foreach (var line in lines.Split('\n', StringSplitOptions.RemoveEmptyEntries))
                         {
-                            <li class="text-break">@line.text</li>
+                            <li class="text-break">@line</li>
                         }
                     </ul>
                 </div>
@@ -33,4 +32,4 @@
     </div>
     </article>
 }
-<div class="px-3 py-5 text-center sp-cap" data-open="@(Model.open ? "true" : "false")" data-hint="@Model.hint" hidden="@Model.some">@Model.empty</div>
+<div class="px-3 py-5 text-center sp-cap" data-open="@(need.open == true ? "true" : "false")" data-hint="@need.hint" hidden="@(Model.Count > 0)">@need.empty_text</div>

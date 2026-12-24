@@ -1,10 +1,9 @@
-@model Kunigo.Areas.Saas.Logic.WebMailLogic.Settings
-@* WebMail 設定的簽名：設定那一列的右欄，和寫信的內文同一個編輯框（<rich-field>，最多 1,000 個字，圖片不算字），底下「儲存」；旁邊那一行平常空著，存好寫「已儲存」，存不了寫原因，前面一個警示圖示。
-   名稱和說明在設定那一列的左欄（_Settings）。簽名是 html，格式和圖片照編輯框裡的樣子存。 *@
+@* 簽名：讓公司人員寫寄信時接上的簽名 *@
+@model Models.Shared.vw_mail
 <form id="FormDataSignature" method="post" asp-action="Signature" autocomplete="off" class="d-flex flex-column gap-2">
-    <rich-field name="text" fid="wm-sign" label="簽名" maxlength="1000" describedby="wmSignDesc wmSignSays" value="@Model.signature"></rich-field>
+    <rich-field name="html" fid="wm-sign" label="簽名" maxlength="1000" describedby="wmSignDesc wmSignSays" value="@Model?.html"></rich-field>
     <div class="d-flex align-items-center gap-2">
-        <button type="submit" class="btn btn-outline-secondary text-nowrap" id="wmSignSave">儲存</button>
+        <button type="submit" class="btn btn-outline-secondary d-inline-flex align-items-center gap-1 text-nowrap" id="wmSignSave"><i data-lucide="save" aria-hidden="true"></i><span>儲存</span></button>
         <span class="wm-alert sp-cap d-flex align-items-center gap-1"><i data-lucide="triangle-alert" class="sp-icon sp-warn" aria-hidden="true"></i><span id="wmSignSays" role="status"></span></span>
     </div>
 </form>

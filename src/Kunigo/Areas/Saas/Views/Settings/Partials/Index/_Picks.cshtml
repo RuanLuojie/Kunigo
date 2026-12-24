@@ -1,15 +1,42 @@
-@model Kunigo.Areas.Saas.Logic.SettingsLogic.Picks
-@* 功能：Mail、Cloudflare、公司三塊一個一列，寫它現在的狀態；按一列，工作區換成它的設定。工作區開著的那一列是 active；表單改了還沒存的那一列寫「尚未儲存」。 *@
-@foreach (var one in Model.services)
-{
-    <button type="button" class="cp-part w-100 text-start @(new[] { "", "active" }[Convert.ToInt32(one.key == Model.at)])" id="cp-pick-@one.key" role="tab"
-            data-bs-toggle="tab" data-bs-target="#cp-@one.key" aria-controls="cp-@one.key" aria-selected="@(new[] { "false", "true" }[Convert.ToInt32(one.key == Model.at)])">
-        <span class="d-flex align-items-baseline gap-2">
-            <span class="me-auto">@one.name</span>
-            <span class="sp-cap text-nowrap cp-unsaved">尚未儲存</span>
-        </span>
-        <span class="sp-cap d-flex align-items-center gap-2">
-            <i class="cp-dot @(new[] { "", "cp-on" }[Convert.ToInt32(one.live)])" aria-hidden="true"></i>@one.state
-        </span>
-    </button>
-}
+@* 設定的卡片：管理員看每一個服務現在怎麼樣，按卡片的按鈕連接或打開 *@
+@model List<Models.Shared.vw_service>
+<div class="row row-cols-1 row-cols-sm-2 row-cols-xl-3 g-3">
+    @foreach (var one in Model)
+    {
+        <div class="col">
+            <section class="card h-100 cp-card" aria-label="@one.name" data-page="@one.page">
+                <div class="card-body d-flex flex-column gap-2">
+                    <div class="d-flex align-items-center gap-2">
+                        <img src="~/Saas/img/@(one.logo).svg" class="cp-logo" alt="" />
+                        <h2 class="fs-body fw-semibold m-0 me-auto text-break">@one.name</h2>
+                        <span class="sp-cap text-nowrap cp-unsaved">尚未儲存</span>
+                    </div>
+                    <div class="d-flex align-items-end gap-3 mt-auto">
+                        @if (one.state == "refused")
+                        {
+                            <span class="me-auto sp-cap sp-warn d-flex gap-1"><i data-lucide="triangle-alert" class="sp-icon mt-1" aria-hidden="true"></i><span class="text-break">@one.state_text</span></span>
+                        }
+                        else
+                        {
+                            <span class="me-auto sp-cap d-flex align-items-baseline gap-2"><i class="cp-dot @(one.state == "on" ? "cp-on" : "")" aria-hidden="true"></i><span class="text-break">@one.state_text</span></span>
+                        }
+                        @if (one.act == "connect")
+                        {
+                            <button type="button" class="btn btn-outline-secondary text-nowrap" id="cp-act-@one.code" aria-label="@one.act_text @one.name"
+                                    data-post="@Url.Action("Connect", new { type = one.logo, id = one.sender_id ?? 0 })">@one.act_text</button>
+                        }
+                        else if (one.act == "visit")
+                        {
+                            <a class="btn btn-outline-secondary text-nowrap" id="cp-act-@one.code" aria-label="@one.act_text @one.name（在新分頁打開）" href="@one.page" target="_blank" rel="noopener">@one.act_text</a>
+                        }
+                        else
+                        {
+                            <button type="button" class="btn btn-outline-secondary text-nowrap" id="cp-act-@one.code" aria-label="@one.act_text @one.name"
+                                    data-open="@one.page" data-item="@(one.logo == "smtp" || one.logo == "resend" ? one.sender_id?.ToString() ?? "new" : null)">@one.act_text</button>
+                        }
+                    </div>
+                </div>
+            </section>
+        </div>
+    }
+</div>

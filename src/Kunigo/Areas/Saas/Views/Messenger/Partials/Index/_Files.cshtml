@@ -1,17 +1,22 @@
-@model Kunigo.Areas.Saas.Logic.MessengerLogic.Files
-@* 工具欄的文件：兩段（圖片、文件），每一段是名稱那一列（data-shelf 是那一段，按了看全部）和最新的三個；
-   點開一段（Model.shelf 有值）：最上面一列回去（data-shelf 空的），底下是那一段的全部，圖片一列兩張，文件一個一列寫檔名和大小。
-   點一個捲到那一則（data-jump 是編號）。 *@
-@if (Model.shelf == string.Empty)
+@* 文件：讓人員在工具欄找這個對話傳過的圖片和文件 *@
+@model List<Models.Kunigo.vw_message>
+@{
+    var find = (ViewData["find"] as string)?.Trim();
+    var open = ViewData["shelf"] as string;
+    string Name(string type) => type == "photo" ? "圖片" : "文件";
+    string Blank(string type) => string.IsNullOrEmpty(find) ? "這個對話還沒有" + Name(type) : type == "photo" ? "找不到像「" + find + "」的圖片" : "找不到「" + find + "」的文件";
+}
+@if (string.IsNullOrEmpty(open))
 {
-    foreach (var shelf in Model.shelves)
+    foreach (var type in new[] { "photo", "file" })
     {
-        <button type="button" class="ms-pick" data-shelf="@shelf.code" title="看全部的@(shelf.name)"><span class="flex-fill sp-cap">@shelf.name</span><i data-lucide="chevron-right" aria-hidden="true"></i></button>
-        if (shelf.rows.Count > 0)
+        var rows = Model.Where(one => one.type == type).ToList();
+        <button type="button" class="ms-pick" data-shelf="@type" title="看全部的@(Name(type))"><span class="flex-fill sp-cap">@Name(type)</span><i data-lucide="chevron-right" aria-hidden="true"></i></button>
+        if (rows.Count > 0)
         {
             <div class="px-2 pb-2">
                 <div class="row row-cols-3 g-2">
-                    @foreach (var one in shelf.rows)
+                    @foreach (var one in rows)
                     {
                         <div class="col">
                             <button type="button" class="ms-pick flex-column align-items-stretch gap-1 p-1" data-jump="@one.id" title="捲到這一則">
@@ -34,23 +39,22 @@
         }
         else
         {
-            <div class="px-2 pb-3 sp-cap">@shelf.blank</div>
+            <div class="px-2 pb-3 sp-cap">@Blank(type)</div>
         }
     }
 }
 else
 {
-    var shelf = Model.shelves.First();
-    <button type="button" class="ms-pick" data-shelf="" title="回文件"><i data-lucide="chevron-left" aria-hidden="true"></i><span class="flex-fill sp-cap">@shelf.name</span></button>
-    if (shelf.rows.Count == 0)
+    <button type="button" class="ms-pick" data-shelf="" title="回文件"><i data-lucide="chevron-left" aria-hidden="true"></i><span class="flex-fill sp-cap">@Name(open)</span></button>
+    if (Model.Count == 0)
     {
-        <div class="px-3 py-5 text-center sp-cap">@shelf.blank</div>
+        <div class="px-3 py-5 text-center sp-cap">@Blank(open)</div>
     }
-    else if (shelf.code == "photo")
+    else if (open == "photo")
     {
         <div class="px-2 pb-2">
             <div class="row row-cols-2 g-2">
-                @foreach (var one in shelf.rows)
+                @foreach (var one in Model)
                 {
                     <div class="col">
                         <button type="button" class="ms-pick flex-column align-items-stretch gap-1 p-1" data-jump="@one.id" title="捲到這一則">
@@ -64,11 +68,11 @@ else
     }
     else
     {
-        foreach (var one in shelf.rows)
+        foreach (var one in Model)
         {
             <button type="button" class="ms-pick" data-jump="@one.id" title="捲到這一則">
                 <i data-lucide="file-text" class="text-body-secondary flex-shrink-0" aria-hidden="true"></i>
-                <span class="flex-fill ms-fit"><span class="d-block ms-cell">@one.title</span><span class="d-block sp-cap ms-cell">@one.size</span></span>
+                <span class="flex-fill ms-fit"><span class="d-block ms-cell">@one.title</span><span class="d-block sp-cap ms-cell">@one.size_text</span></span>
             </button>
         }
     }

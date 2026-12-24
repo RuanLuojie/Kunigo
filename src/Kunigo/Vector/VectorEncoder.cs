@@ -1,17 +1,14 @@
+using System.Runtime.InteropServices;
 using Microsoft.ML.OnnxRuntime;
 using Microsoft.ML.OnnxRuntime.Tensors;
 using Microsoft.ML.Tokenizers;
-using Pgvector;
 
 namespace Kunigo.Vector;
 
-/// <summary>一段文字轉成向量；全站唯一呼叫模型的地方</summary>
-/// <remarks>模型是 EmbeddingGemma 300M 的量化 ONNX（Vector/NOTICE），啟動時載入一次，全站共用一份；斷字與計算都在站台裡做，不連外部服務。
-/// 斷字照 tokenizer_config：句首、句尾各加一個特殊符號；文字前面加的提示照模型說明（EmbeddingGemma model card 的 Prompt Instructions）。
-/// classification 的向量互相比；查詢是拿 query 的向量比 document 的向量。</remarks>
+/// <summary>向量轉換：讓搜尋能用意思找到文字</summary>
 public sealed class VectorEncoder : IDisposable
 {
-    /// <summary>用途對到模型說明寫的提示</summary>
+    /// <summary>提示：每一種用途給模型的提示</summary>
     private static readonly Dictionary<string, string> Prompts = new()
     {
         ["classification"] = "task: classification | query: ",
@@ -19,44 +16,50 @@ public sealed class VectorEncoder : IDisposable
         ["document"] = "title: none | text: ",
     };
 
-    /// <summary>斷字</summary>
+    /// <summary>斷字器：把文字切成模型讀的片段</summary>
     private readonly Tokenizer tokenizer;
 
-    /// <summary>模型</summary>
+    /// <summary>模型：轉向量用的 ONNX 模型</summary>
     private readonly InferenceSession session;
 
-    /// <summary>載入模型</summary>
-    /// <param name="folder">模型檔所在的資料夾</param>
-    /// <param name="model">模型名稱，寫進 embedding.model</param>
+    /// <summary>載入模型：站台啟動時把模型讀進來</summary>
     public VectorEncoder(string folder, string model)
     {
+        if (!OperatingSystem.IsWindows())
+        {
+            SetNative("ORT_DISABLE_TELEMETRY", "1", 1);
+        }
+
         using var vocabulary = File.OpenRead(Path.Combine(folder, "tokenizer.model"));
         tokenizer = SentencePieceTokenizer.Create(vocabulary, addBeginningOfSentence: true, addEndOfSentence: true);
-        session = new InferenceSession(Path.Combine(folder, "model_quantized.onnx"));
+        var environment = new EnvironmentCreationOptions { logId = "Kunigo", logLevel = OrtLoggingLevel.ORT_LOGGING_LEVEL_ERROR };
+        OrtEnv.CreateInstanceWithOptions(ref environment).DisableTelemetryEvents();
+        using var options = new Microsoft.ML.OnnxRuntime.SessionOptions { EnableCpuMemArena = false, EnableMemoryPattern = false };
+        session = new InferenceSession(Path.Combine(folder, "model_quantized.onnx"), options);
         Model = model;
     }
 
-    /// <summary>模型名稱：寫進 embedding.model；和存著的不同，那一列就要重轉</summary>
+    /// <summary>模型名稱：讓存著的向量知道是哪一版模型轉的</summary>
     public string Model { get; }
 
-    /// <summary>文字轉成 768 維向量</summary>
-    /// <param name="purpose">用途，決定前面加哪一段提示：classification 分類；query 查詢的那一句；document 被查的文件</param>
-    /// <param name="text">原文</param>
-    public Pgvector.Vector Encode(string purpose, string text)
+    /// <summary>不傳使用紀錄：搜尋模型的元件在 Linux 只認作業系統的環境變數</summary>
+    [DllImport("libc", EntryPoint = "setenv")]
+    private static extern int SetNative(string name, string value, int overwrite);
+
+    /// <summary>轉成向量：把一段文字轉成 768 維向量</summary>
+    public float[] Encode(string purpose, string text)
     {
-        // 斷字：提示加原文
         var ids = tokenizer.EncodeToIds(Prompts[purpose] + text).Select(id => (long)id).ToArray();
 
-        // 計算：模型直接輸出整句的向量（sentence_embedding）
         using var result = session.Run(
         [
             NamedOnnxValue.CreateFromTensor("input_ids", new DenseTensor<long>(ids, [1, ids.Length])),
             NamedOnnxValue.CreateFromTensor("attention_mask", new DenseTensor<long>(Enumerable.Repeat(1L, ids.Length).ToArray(), [1, ids.Length])),
         ]);
 
-        return new Pgvector.Vector(result.First(one => one.Name == "sentence_embedding").AsEnumerable<float>().ToArray());
+        return [.. result.First(one => one.Name == "sentence_embedding").AsEnumerable<float>()];
     }
 
-    /// <summary>釋放模型</summary>
+    /// <summary>釋放模型：站台關閉時放掉模型</summary>
     public void Dispose() => session.Dispose();
 }

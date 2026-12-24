@@ -1,26 +1,17 @@
+@* 註冊用信箱頁：管理員看每一個收信位址，在面板裡新增、修改 *@
 @{
     Layout = "_Layout";
     ViewData["Title"] = "註冊用信箱";
 }
 
-@section Styles {
-    <link rel="stylesheet" href="~/lib/datatables/dist/css/dataTables.bootstrap5.min.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/Component/StandardPage/StandardPage.css" asp-append-version="true" />
-}
-
-@* 註冊用信箱：照公版。查詢區、資料表、面板裡的表單都由公版的程式畫，資料一次只跟站台要畫面上那一頁。 *@
 <div class="container py-3" id="testMail"
      data-options-url="@Url.Action("Options")" data-list-url="@Url.Action("List")" data-log-url="@Url.Action("Log")"
-     data-save-url="@Url.Action("Save")" data-act-url="@Url.Action("Act")">
+     data-save-url="@Url.Action("Save")" data-act-urls='@Json.Serialize(new { delete = Url.Action("Delete"), restore = Url.Action("Restore") })'>
     @Html.AntiForgeryToken()
     <div id="page"></div>
 </div>
-@* 填資料的面板：新增、修改的表單開在這裡；程式把它搬到內容區旁邊 *@
 <aside id="panel" class="offcanvas sp-panel" tabindex="-1" aria-label="填資料" data-bs-backdrop="false" data-bs-scroll="true"></aside>
 
 @section Scripts {
-    <script src="~/lib/datatables/dist/js/dataTables.min.js" asp-append-version="true"></script>
-    <script src="~/lib/datatables/dist/js/dataTables.bootstrap5.min.js" asp-append-version="true"></script>
-    <script src="~/Component/StandardPage/StandardPage.js" asp-append-version="true"></script>
     <script src="~/Saas/js/TestMail.js" asp-append-version="true"></script>
 }

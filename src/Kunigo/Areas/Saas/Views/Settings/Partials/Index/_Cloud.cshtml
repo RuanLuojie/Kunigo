@@ -1,0 +1,34 @@
+@* 雲端機房：一家網路的名稱、網路編號和移除；還沒存的那一家填網路編號 *@
+@model Models.Shared.vw_ip_range
+@{
+    var key = Model.id == 0 ? "__key__" : string.Concat(Model.id);
+    var name = "clouds[" + key + "]";
+}
+<li class="cp-item" data-key="@key">
+    <input type="hidden" name="clouds.Index" value="@key" />
+    <input type="hidden" name="@(name).id" value="@Model.id" />
+    <div class="cp-row px-3 py-2">
+        <div class="row g-2 align-items-center">
+            @if (Model.id == 0)
+            {
+                <div class="col-12 col-md-6">
+                    <label class="d-block" for="cloud-@key">網路編號</label>
+                    <div class="sp-cap">AS 後面的數字；名稱儲存時自己帶出來</div>
+                </div>
+                <div class="col">
+                    <input class="form-control font-monospace" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="10" id="cloud-@key" name="@(name).asn" placeholder="16509" />
+                </div>
+            }
+            else
+            {
+                <div class="col col-md-6 text-break">@Model.name</div>
+                <div class="col-auto col-md"><a class="font-monospace" href="https://stat.ripe.net/AS@(Model.asn)" target="_blank" rel="noopener noreferrer">AS@(Model.asn)</a></div>
+            }
+            <div class="col-auto">
+                <button type="button" class="btn btn-outline-danger d-inline-flex align-items-center gap-1 text-nowrap" data-remove>
+                    <i data-lucide="trash-2" aria-hidden="true"></i><span>移除</span>
+                </button>
+            </div>
+        </div>
+    </div>
+</li>

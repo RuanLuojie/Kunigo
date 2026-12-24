@@ -1,0 +1,14 @@
+@* 站台樣式：每一頁的瀏覽器分頁圖示、手機桌面圖示和主色算出來的顏色 *@
+@inject Kunigo.Areas.Saas.Service.SiteStyleService style
+@{
+    Layout = null;
+    var site = style.LoadStyle();
+    var address = Context.Features.Get<Kunigo.Security.Door.DoorLogic.Address>()!;
+}
+<link rel="icon" href="@site.icon_url" sizes="48x48" />
+<link rel="icon" href="@site.tab_url" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="@site.touch_url" />
+<link rel="manifest" href="/site.webmanifest" />
+<link rel="stylesheet" href="~/Saas/css/Font.css" asp-append-version="true" data-font />
+<style>:root{@Html.Raw(site.theme)}</style>
+<script src="~/Saas/js/Look.js" asp-append-version="true" data-site="@address.site" data-scheme="@address.scheme" data-page="@Kunigo.Security.Door.AddressMiddleware.Page"></script>

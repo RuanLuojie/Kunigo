@@ -3,25 +3,34 @@
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
+    <UseAppHost>false</UseAppHost>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>Kunigo.EdgeJob</RootNamespace>
     <AssemblyName>Kunigo.EdgeJob</AssemblyName>
     <!-- 實體名稱取自資料表名稱，資料庫的命名是全小寫；CS8981 對每個產出的實體都會成立。 -->
     <NoWarn>$(NoWarn);CS8981</NoWarn>
-    <!-- 本機的連線字串放 dotnet user-secrets；正式機由 compose 的環境變數帶 -->
-    <UserSecretsId>5d1f8a2e-7c43-4b19-a6e0-3f92c8b14d7a</UserSecretsId>
   </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Kunigo.Database\Kunigo.Database.csproj" />
+    <ProjectReference Include="..\Kunigo.Job\Kunigo.Job.csproj" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.16" />
     <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.16" />
     <PackageReference Include="MimeKit" Version="5.1.0" />
-    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="9.0.4" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
   </ItemGroup>
 
   <ItemGroup>
     <!-- 收信程式（Cloudflare Email Worker）的原始碼包在程式裡，由這支程式放上 Cloudflare -->
     <EmbeddedResource Include="Inbox\worker.js" LogicalName="worker.js" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- IP 是哪一國、哪一家網路的資料（DB-IP Lite，CC BY 4.0），跟著程式出去 -->
+    <None Include="Range\*.csv.gz" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

@@ -1,74 +1,144 @@
-using Models.Service;
+using Models.Kunigo;
+using Models.Shared;
 using Kunigo.Areas.Saas.Logic;
+using Kunigo.Areas.Saas.Store;
 
 namespace Kunigo.Areas.Saas.Service;
 
-/// <summary>案件：把入口收到的值換成 Logic 要的形狀（上傳的檔讀成位元組），結果原樣交回</summary>
+/// <summary>案件的轉接：把畫面送來的值（含上傳的檔）整理給 Logic，結果交回畫面</summary>
 public class PmService(PmLogic logic)
 {
-    /// <summary>一頁資料</summary>
-    /// <param name="find">條件、排序、從第幾筆拿幾筆</param>
-    public PageData.Sheet<vw_pm> LoadSheet(PageData.Find find) =>
+    /// <summary>案件清單：讓 PM 照查詢區的條件、表頭的排序看一頁案件</summary>
+    public PageQuery.Found<vw_pm> LoadSheet(PageData.Find find) =>
         logic.List(find);
 
-    /// <summary>一頁紀錄</summary>
-    /// <param name="find">哪一筆、操作的人、名稱、從第幾筆拿幾筆</param>
-    public PageData.LogSheet LoadLog(PageData.LogFind find) =>
-        logic.Log(find);
+    /// <summary>案件的階段：查詢區的下拉選單要列的每一個</summary>
+    public List<vw_pm> LoadStages() =>
+        logic.Stages();
 
-    /// <summary>對一張單做一件事：給客戶、客戶已確認、報價已給客戶、追進度、退回上一階段、取消這張單、停用和重新產生客戶的網址</summary>
-    /// <param name="input">哪一張、做什麼</param>
-    /// <param name="actorNo">誰做的：人員的 AD</param>
-    /// <param name="cancellationToken">請求取消</param>
-    public Task<PageData.Answer> LoadActed(PageData.ActInput input, string actorNo, CancellationToken cancellationToken) =>
-        logic.Act(input, actorNo, cancellationToken);
+    /// <summary>案件紀錄：讓 PM 看誰在什麼時候對案件做了什麼</summary>
+    public PageQuery.Found<vw_event_log> LoadLog(vw_event_log find, int skip, int take) =>
+        logic.Log(find, skip, take);
 
-    /// <summary>一個案件跟開發的對話：送來字或檔案就接成一則，回每一則</summary>
-    /// <param name="input">哪一張單、說的話</param>
-    /// <param name="files">這一則附的檔</param>
-    /// <param name="actorNo">誰說的：人員的 AD</param>
-    /// <param name="accountId">誰在看：登入那一位的帳號編號</param>
-    /// <param name="cancellationToken">請求取消</param>
-    public async Task<PmLogic.Chat> LoadChat(PmLogic.ChatInput input, IReadOnlyList<IFormFile> files, string actorNo, int accountId, CancellationToken cancellationToken) =>
-        logic.Talk(input, await Read(files, cancellationToken), actorNo, accountId);
+    /// <summary>給客戶樣品：PM 讓客戶能用網址看樣品好了的那一版</summary>
+    public PageData.Answer LoadGiven(int id, string actorNo) =>
+        logic.Give(id, actorNo);
 
-    /// <summary>功能選單的「案件」右邊的數字：有新訊息的案件有幾個；沒有是空字串</summary>
-    public string LoadUnread() =>
-        logic.Unread();
+    /// <summary>客戶已確認：客戶在電話、LINE 說可以了，PM 替他記下確認</summary>
+    public PageData.Answer LoadAgreed(int id, string actorNo) =>
+        logic.Agree(id, actorNo);
 
-    /// <summary>一個案件的樣品：送來檔案或網址就放上去，回每一個</summary>
-    /// <param name="input">哪一張單、樣品的網址</param>
-    /// <param name="files">放上來的檔</param>
-    /// <param name="actorNo">誰放的：人員的 AD</param>
-    /// <param name="design">Design 那一頁的整個網址</param>
-    /// <param name="cancellationToken">請求取消</param>
-    public async Task<PmLogic.Samples> LoadSample(PmLogic.SampleInput input, IReadOnlyList<IFormFile> files, string actorNo, string design, CancellationToken cancellationToken) =>
-        logic.Put(input, await Read(files, cancellationToken), actorNo, design);
+    /// <summary>報價已給：PM 讓客戶看得到還沒給的那一張報價單</summary>
+    public PageData.Answer LoadQuoted(int id, string actorNo) =>
+        logic.Quote(id, actorNo);
 
-    /// <summary>送上來的每一個檔讀成位元組</summary>
-    /// <param name="files">送上來的檔</param>
-    /// <param name="cancellationToken">請求取消</param>
-    public static async Task<List<PmLogic.Upload>> Read(IReadOnlyList<IFormFile> files, CancellationToken cancellationToken)
+    /// <summary>追進度：PM 在跟開發的對話裡問訂單做到哪裡</summary>
+    public PageData.Answer LoadChased(int id, string actorNo) =>
+        logic.Chase(id, actorNo);
+
+    /// <summary>退回上一階段：PM 把走錯一步的案件退回前一步</summary>
+    public PageData.Answer LoadBack(int id, string actorNo) =>
+        logic.Back(id, actorNo);
+
+    /// <summary>取消案件：PM 停掉這張單</summary>
+    public PageData.Answer LoadCancelled(int id, string actorNo) =>
+        logic.Cancel(id, actorNo);
+
+    /// <summary>復原：PM 收回剛剛的退回、取消</summary>
+    public PageData.Answer LoadRestored(int id) =>
+        logic.Restore(id);
+
+    /// <summary>停用客戶的網址：PM 讓客戶的樣品網址打不開</summary>
+    public PageData.Answer LoadStopped(int id, string actorNo) =>
+        logic.Stop(id, actorNo);
+
+    /// <summary>重新產生客戶的網址：PM 換一個新網址給客戶，舊的打不開</summary>
+    public PageData.Answer LoadRenewed(int id, string actorNo) =>
+        logic.Renew(id, actorNo);
+
+    /// <summary>一個案件：面板裡那幾塊看它現在怎樣</summary>
+    public vw_pm? LoadCase(int id) =>
+        logic.OpenCase(id);
+
+    /// <summary>跟開發的對話：PM、開發看一個案件來回說的每一則</summary>
+    public List<vw_pm> LoadChat(int id, string actorNo, int accountId) =>
+        logic.OpenChat(id, actorNo, accountId);
+
+    /// <summary>在對話說一句：PM、開發在案件的對話接一則，可以附檔</summary>
+    public async Task<PageData.Answer> LoadTalked(int id, pm row, IReadOnlyList<IFormFile> files, string actorNo, CancellationToken cancellationToken)
     {
-        var uploads = new List<PmLogic.Upload>();
         foreach (var file in files)
         {
             using var held = new MemoryStream();
             await file.CopyToAsync(held, cancellationToken);
-            uploads.Add(new PmLogic.Upload { name = Path.GetFileName(file.FileName), type = string.Concat(file.ContentType), content = held.ToArray() });
+            row.Inverseparent.Add(new pm { name = Path.GetFileName(file.FileName), content_type = string.Concat(file.ContentType), size = (int)held.Length, content = held.ToArray() });
         }
 
-        return uploads;
+        return logic.Talk(id, row, actorNo);
     }
 
-    /// <summary>一個案件的需求聊天框：回問過的每一次</summary>
-    /// <param name="input">哪一張單、問的那一句</param>
-    /// <param name="actorNo">誰問的：人員的 AD</param>
-    public PmLogic.Need LoadNeed(PmLogic.NeedInput input, string actorNo) =>
-        logic.Ask(input, actorNo);
+    /// <summary>案件的未讀數：功能選單「案件」右邊的數字，讓人知道有幾個案件的對話還沒看</summary>
+    public string LoadUnread() =>
+        logic.Unread();
 
-    /// <summary>對話裡的一個檔，或一個樣品；沒有是空的</summary>
-    /// <param name="id">那個檔的編號</param>
-    public PmLogic.Upload? LoadFile(string id) =>
+    /// <summary>樣品：PM、開發看一個案件的每一版樣品</summary>
+    public List<vw_pm> LoadSamples(int id) =>
+        logic.OpenSamples(id);
+
+    /// <summary>客戶的網址：給客戶的那個網址裡的代號</summary>
+    public string? LoadKey(int id) =>
+        logic.OpenKey(id);
+
+    /// <summary>放上樣品：開發放上一版樣品（檔案或網址）</summary>
+    public async Task<PageData.Answer> LoadPut(int id, pm row, IReadOnlyList<IFormFile> files, string actorNo, CancellationToken cancellationToken)
+    {
+        foreach (var file in files)
+        {
+            using var held = new MemoryStream();
+            await file.CopyToAsync(held, cancellationToken);
+            row.Inverseparent.Add(new pm { name = Path.GetFileName(file.FileName), content_type = string.Concat(file.ContentType), size = (int)held.Length, content = held.ToArray() });
+        }
+
+        return logic.Put(id, row, actorNo);
+    }
+
+    /// <summary>需求問答：PM 看一個案件問過的每一次需求</summary>
+    public List<vw_pm> LoadAsks(int id) =>
+        logic.OpenAsks(id);
+
+    /// <summary>能不能問：這個案件的需求現在能不能問，不能的寫出還差什麼</summary>
+    public vw_pm LoadNeed(int id) =>
+        logic.OpenNeed(id);
+
+    /// <summary>問需求：PM 拿客戶問的一句話，從需求裡找出相關的原文</summary>
+    public PageData.Answer LoadAsked(int id, pm row, string actorNo) =>
+        logic.Ask(id, row, actorNo);
+
+    /// <summary>報價：PM 看一個案件的每一張報價單</summary>
+    public List<vw_pm> LoadQuotes(int id) =>
+        logic.OpenQuotes(id);
+
+    /// <summary>合約範本：開報價單時能選的每一份</summary>
+    public List<vw_contract> LoadTemplates() =>
+        logic.OpenTemplates();
+
+    /// <summary>範本的問題：一份範本都沒有、或要選一份時寫的那一行</summary>
+    public string LoadTemplateFault() =>
+        logic.OpenTemplateFault();
+
+    /// <summary>儲存報價單：PM 開一張新的，或改還沒給客戶的那一張</summary>
+    public PageData.Answer LoadSheetSaved(int id, long sheet, quotation row, IReadOnlyList<PmLogic.Item> items, IReadOnlyList<PmLogic.Item> was, string actorNo) =>
+        logic.SaveQuote(id, sheet, row, items, was, actorNo);
+
+    /// <summary>刪除報價單：PM 拿掉還沒給客戶的那一張</summary>
+    public PageData.Answer LoadSheetDropped(int id, long sheet) =>
+        logic.DropQuote(id, sheet);
+
+    /// <summary>下載合約：PM 拿到客戶送出申請後產生的 Word 檔</summary>
+    public vw_contract? LoadContract(long sheet) =>
+        logic.Contract(sheet);
+
+    /// <summary>下載檔案：PM、開發拿到對話裡的檔或一版樣品</summary>
+    public vw_pm? LoadFile(string id) =>
         logic.File(id);
 }

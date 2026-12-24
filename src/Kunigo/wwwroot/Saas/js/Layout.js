@@ -1,5 +1,3 @@
-// Layout.js - 功能選單、快速搜尋與快捷鍵
-// 角色面板是 Bootstrap dropdown、快速搜尋是 Bootstrap modal：開關、Esc、點外面收起都由 Bootstrap 做。
 
 (function () {
     'use strict';
@@ -10,82 +8,85 @@
     const One = (selector, root) => (root || document).querySelector(selector);
     const All = (selector, root) => Array.from((root || document).querySelectorAll(selector));
 
-    // ── 選單與浮動面板 ──
-
-    // 每一個 Bootstrap dropdown 都以整個畫面為界：strategy 用 fixed，不被外框裡會裁切、會捲的框裁掉；
-    // 碰到邊先翻面（Popper 的 flip），再推回畫面裡，四邊留 8。
     bootstrap.Dropdown.Default.popperConfig = (defaults) => Object.assign({}, defaults, {
         strategy: 'fixed',
         modifiers: [...defaults.modifiers, { name: 'preventOverflow', options: { padding: 8 } }]
     });
 
-    // ── 功能選單 ──
+    // 跟站台要、送給站台：登入過期就重開這一頁（轉到登入頁），沒有權限了就到首頁；連不上、站台回錯誤頁是 null
+    window.Ask = async function (url, options) {
+        const back = await fetch(url, options).then(window.Heard, window.Heard);
+        if (back?.redirected) location.reload();
+        if (back?.status === 403) location.assign('/');
+        return back?.ok && !back.redirected ? back : null;
+    };
 
-    // 電腦：收成只剩圖示的窄欄，或展開；記在這一次瀏覽，換頁照樣
+    // 收起選單：側邊選單收起或固定展開，這個分頁記著
     window.ToggleSide = function () {
-        sessionStorage.setItem(COLLAPSED, One('#side').toggleAttribute('data-collapsed'));
+        sessionStorage.setItem(COLLAPSED, sessionStorage.getItem(COLLAPSED) !== 'true');
+        window.FitSide();
         FoldTitle();
     };
 
-    // 版面在選單後面緊接著呼叫一次，第一次畫面就是對的狀態，換頁時不會先展開再收起。
+    // 放得下側邊選單：螢幕寬到選單一直排在左邊；放不下時選單從左邊滑出來，沒有收起
+    const wide = window.matchMedia('(min-width: 768px)');
+
+    // 套用收起：照這個分頁記著的收起狀態畫側邊選單
     window.FitSide = function () {
-        One('#side').toggleAttribute('data-collapsed', sessionStorage.getItem(COLLAPSED) === 'true');
+        One('#side').toggleAttribute('data-collapsed', wide.matches && sessionStorage.getItem(COLLAPSED) === 'true');
     };
 
-    // 開關的提示跟著現在的狀態
+    // 開關提示：收起選單那顆鈕的提示跟著現在的狀態
     function FoldTitle() {
-        const title = { true: '固定展開選單', false: '收起選單' }[One('#side').hasAttribute('data-collapsed')];
+        const title = One('#side').hasAttribute('data-collapsed') ? '固定展開選單' : '收起選單';
 
         One('#btnFold').title = title + '（Ctrl B）';
         One('#btnFold').setAttribute('aria-label', title);
     }
 
-    // 手機：拉出或關掉整個選單
-    window.ToggleMenu = function (open) {
-        One('#app').toggleAttribute('data-menu', open);
-    };
-
-    // ── 快速搜尋 ──
-
     // 功能選單裡每一頁：名稱、網址、圖示、上一層（群組底下的是群組，其他是區段）
     function Pages() {
         return All('#side a.side-item[href]').map(link => {
             const group = link.closest('details');
-            const row = [group].filter(one => one !== null).map(one => One('summary', one)).concat([link])[0];
+            const above = group && One('summary', group);
 
             return {
                 label: link.dataset.label,
                 href: link.getAttribute('href'),
-                icon: One('svg', row),
-                parent: [group].filter(one => one !== null).map(one => One('summary', one).dataset.label)
-                    .concat([One('.side-head', link.closest('section')).textContent.trim()])[0]
+                icon: One('svg', above || link),
+                parent: above ? above.dataset.label : One('.side-head', link.closest('section')).textContent.trim()
             };
         });
     }
 
-    // 這台裝置最近打開的頁，新的在上；最多 5 頁
+    // 最近造訪：這台裝置最近打開的頁，新的在上，最多 5 頁
     function Recent() {
-        return [localStorage.getItem(RECENT)].filter(one => one !== null).map(one => JSON.parse(one)).concat([[]])[0];
+        return JSON.parse(localStorage.getItem(RECENT) || '[]');
     }
 
-    // 打開的這一頁是功能選單裡的一頁，就記到最近造訪的最上面
+    // 記最近造訪：打開的這一頁是功能選單裡的一頁，就記到最近造訪的最上面
     function SaveRecent() {
-        Pages().filter(page => page.href === location.pathname).forEach(page => {
-            localStorage.setItem(RECENT, JSON.stringify([page.href, ...Recent().filter(href => href !== page.href)].slice(0, 5)));
-        });
+        const here = location.pathname;
+        if (Pages().some(page => page.href === here)) localStorage.setItem(RECENT, JSON.stringify([here, ...Recent().filter(href => href !== here)].slice(0, 5)));
     }
 
+    // 找頁面：打開快速搜尋的對話框
     window.OpenFinder = function () {
-        window.ToggleMenu(false);
-        bootstrap.Modal.getOrCreateInstance(One('#finder')).show();
+        const side = One('#side');
+        const open = () => bootstrap.Modal.getOrCreateInstance(One('#finder')).show();
+        if (!side.classList.contains('show')) { open(); return; }
+        side.addEventListener('hidden.bs.offcanvas', open, { once: true });
+        bootstrap.Offcanvas.getInstance(side).hide();
     };
 
     // 沒打字：最近造訪裡他現在還能用的頁；打字：名稱有那個字的頁。選到第一列，一列都沒有就顯示找不到。
     function Find() {
-        const query = One('#findQuery').value.trim().toLowerCase();
+        const typed = One('#findQuery').value.trim();
+        const query = typed.toLowerCase();
         const pages = Pages();
-        const recent = Recent().flatMap(href => pages.filter(page => page.href === href));
-        const hits = { true: recent, false: pages.filter(page => page.label.toLowerCase().includes(query)) }[query === ''];
+        const hits = query === ''
+            ? Recent().flatMap(href => pages.filter(page => page.href === href))
+            : pages.filter(page => page.label.toLowerCase().includes(query));
 
         One('#findList').replaceChildren(...hits.map(page => {
             const one = document.createElement('a');
@@ -104,8 +105,8 @@
 
         One('#findRecent').hidden = query !== '' || hits.length === 0;
         One('#findEmpty').hidden = query === '' || hits.length > 0;
-        One('#findEmptyQuery').textContent = query;
-        All('#findList a').slice(0, 1).forEach(Choose);
+        One('#findEmptyQuery').textContent = typed;
+        Choose(One('#findList a'));
     }
 
     // 選到的那一列：active 是樣子，aria-selected 給讀屏
@@ -116,28 +117,24 @@
         });
     }
 
-    // 搜尋框裡按鍵對到選到的位置；Enter 打開選到的那一頁
     const FindMoves = {
         ArrowDown: (at, count) => Math.min(at + 1, count - 1),
         ArrowUp: (at) => Math.max(at - 1, 0)
     };
 
+    // 快速搜尋鍵盤：↑ ↓ 選一列，Enter 打開選到的那一頁
     function KeyInFinder(event) {
         const items = All('#findList a');
         const at = items.findIndex(item => item.classList.contains('active'));
 
-        [event.key].filter(key => key in FindMoves).forEach(key => {
-            event.preventDefault();
-            items.slice(FindMoves[key](at, items.length)).slice(0, 1).forEach(item => {
-                Choose(item);
-                item.scrollIntoView({ block: 'nearest' });
-            });
-        });
+        if (!['ArrowDown', 'ArrowUp', 'Enter'].includes(event.key)) return;
+        event.preventDefault();
+        if (items.length === 0) return;
+        if (event.key === 'Enter') { items[at].click(); return; }
 
-        [event.key].filter(key => key === 'Enter').forEach(() => {
-            event.preventDefault();
-            items.slice(at, at + 1).forEach(item => item.click());
-        });
+        const item = items[FindMoves[event.key](at, items.length)];
+        Choose(item);
+        item.scrollIntoView({ block: 'nearest' });
     }
 
     // 還沒有畫面的功能不帶 href：按下去說明尚未建立，不跳頁。
@@ -146,22 +143,28 @@
         window.showToast('「' + event.currentTarget.dataset.label + '」尚未建立畫面', 'info');
     }
 
-    // ── 快捷鍵 ──
-
-    // 按住 Ctrl（macOS 是 ⌘）時，按鍵對到的動作；介面上標的就是這幾個。
     const Modified = {
         k: () => window.OpenFinder(),
         b: () => window.ToggleSide()
     };
 
     document.addEventListener('keydown', function (event) {
-        [event].filter(one => one.ctrlKey || one.metaKey)
-            .map(one => one.key.toLowerCase())
-            .filter(key => key in Modified)
-            .forEach(key => { event.preventDefault(); Modified[key](); });
+        const run = (event.ctrlKey || event.metaKey) && Modified[event.key.toLowerCase()];
+        if (run) { event.preventDefault(); run(); }
+    });
 
-        // 手機拉出的選單按 Esc 關掉
-        [event.key].filter(key => key === 'Escape').forEach(() => window.ToggleMenu(false));
+    // 我的裝置：送出核准、撤銷，做成後重開這一頁並指到那一台，沒做成在右下角寫原因
+    document.addEventListener('submit', async function (event) {
+        const form = event.target;
+        if (!form.matches('[data-device]')) return;
+        event.preventDefault();
+        window.Sending(form, true, event.submitter);
+
+        const back = await window.Ask(form.action, { method: 'POST', body: new FormData(form, event.submitter) });
+        const answer = back ? await back.json() : { kind: 'error', message: window.Lost() };
+        if (answer.kind === 'success') { location.assign(location.pathname + '?' + new URLSearchParams({ device: answer.id })); return; }
+        window.Sending(form, false);
+        window.showToast(answer.message, 'error');
     });
 
     // 頭像底色的色相由名字算出來：同一個名字永遠是同一個顏色。
@@ -169,17 +172,18 @@
         return Array.from(name).reduce((sum, one) => (sum * 31 + one.codePointAt(0)) % 360, 0);
     }
 
-    // 頁面後來塞進去的頭像也照同一個算法上色
     window.AvatarHue = Hue;
 
     document.addEventListener('DOMContentLoaded', function () {
         FoldTitle();
+        One('#btnFold').addEventListener('click', window.ToggleSide);
+        One('#btnFind').addEventListener('click', window.OpenFinder);
+        wide.addEventListener('change', window.FitSide);
 
         SaveRecent();
         One('#findQuery').addEventListener('input', Find);
         One('#findQuery').addEventListener('keydown', KeyInFinder);
 
-        // 搜尋框打開時清掉上一次的字，游標落在框裡
         One('#finder').addEventListener('shown.bs.modal', () => {
             One('#findQuery').value = '';
             Find();
@@ -190,25 +194,22 @@
 
         All('.avatar[data-name]').forEach(one => one.style.setProperty('--avatar-hue', Hue(one.dataset.name)));
 
-        // 圖示按鈕的名字用 Bootstrap 提示框：停 300ms 才出現；掛在 body 上，後來塞進頁面的也有
         new bootstrap.Tooltip(document.body, { selector: '[data-bs-toggle="tooltip"]', delay: { show: 300, hide: 0 } });
 
-        // 觸控時不出現提示框：最後一下是手指點的，或這台裝置沒有滑鼠移上去、最後一下也不是鍵盤；用滑鼠、用鍵盤移過來照樣出現
         let last = '';
         document.addEventListener('pointerdown', (event) => { last = event.pointerType; }, true);
         document.addEventListener('keydown', () => { last = 'key'; }, true);
-        document.addEventListener('show.bs.tooltip', (event) => [event]
-            .filter(() => last === 'touch' || (last !== 'key' && window.matchMedia('(hover: none)').matches) || pressed.has(event.target))
-            .forEach((one) => one.preventDefault()));
+        document.addEventListener('show.bs.tooltip', (event) => {
+            if (last === 'touch' || (last !== 'key' && window.matchMedia('(hover: none)').matches) || pressed.has(event.target)) event.preventDefault();
+        });
 
-        // 按了那顆按鈕就收起它的提示框：按完游標還停在上面、焦點也還在，提示框會一直蓋著；滑鼠移開、焦點離開之後再停上去照樣出現
         const pressed = new WeakSet();
-        document.addEventListener('click', (event) => [event.target.closest('[data-bs-toggle="tooltip"]')].filter(Boolean).forEach((one) => {
+        document.addEventListener('click', (event) => {
+            const one = event.target.closest('[data-bs-toggle="tooltip"]');
+            if (!one) return;
             pressed.add(one);
-            [bootstrap.Tooltip.getInstance(one)].filter(Boolean).forEach((tip) => tip.hide());
-        }), true);
-        ['mouseleave', 'focusout'].forEach((name) => document.addEventListener(name, (event) => [event.target]
-            .filter((one) => one instanceof Element && one.matches('[data-bs-toggle="tooltip"]'))
-            .forEach((one) => pressed.delete(one)), true));
+            bootstrap.Tooltip.getInstance(one)?.hide();
+        }, true);
+        ['mouseleave', 'focusout'].forEach((name) => document.addEventListener(name, (event) => pressed.delete(event.target), true));
     });
 })();

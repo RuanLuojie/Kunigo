@@ -1,61 +1,79 @@
+using System.Security.Cryptography;
+using System.Text;
+using Models.Shared;
 using Kunigo.Areas.Saas.Logic;
 
 namespace Kunigo.Areas.Saas.Service;
 
-/// <summary>登入這個主題的傳遞：控制器收到的值換成 Logic 收的形狀交過去，Logic 的結果原樣交回控制器</summary>
-/// <remarks>只傳資料：不決定要查什麼、算什麼、寫什麼，那些在 Logic；不碰資料庫也不碰 HttpContext。</remarks>
+/// <summary>登入傳遞：把控制器收到的值交給登入邏輯，結果交回</summary>
 public class AuthorizeService(AuthorizeLogic logic)
 {
     #region 登入頁
 
-    /// <summary>打開登入頁：這台瀏覽器拿著的票走到哪一步</summary>
-    /// <param name="secret">票根 Cookie 的值</param>
-    /// <param name="address">這一次請求的 IP</param>
-    public AuthorizeLogic.GatePage LoadGate(string? secret, string address) =>
-        logic.Gate(secret, address);
+    /// <summary>登入頁狀態：讓登入頁知道該畫哪一段</summary>
+    public vw_access_key LoadGate() =>
+        logic.Gate();
 
-    /// <summary>登入：寫一筆登入、發票</summary>
-    /// <param name="data">表單上的信箱、密碼</param>
-    /// <param name="arrival">這一次請求從哪裡來</param>
-    /// <param name="cancellationToken">取消</param>
-    public Task<AuthorizeLogic.Issued> LoadLoggedInAsync(AuthorizeLogic.LoginInput data, AuthorizeLogic.Arrival arrival, CancellationToken cancellationToken) =>
-        logic.Login(data, arrival, cancellationToken);
+    /// <summary>登入：讓人員用信箱和密碼拿到票</summary>
+    public vw_access_key LoadLoggedIn(string? email, string? password, event_log visit, string secret, string device) =>
+        logic.Login(email, password, Login(visit, secret, device));
 
-    /// <summary>登出這台瀏覽器拿著的票</summary>
-    /// <param name="secret">票根 Cookie 的值</param>
-    /// <param name="address">這一次請求的 IP</param>
-    public void LoadLoggedOut(string? secret, string address) =>
-        logic.Logout(secret, address);
+    /// <summary>登出：結束這台瀏覽器的登入</summary>
+    public void LoadLoggedOut() =>
+        logic.Logout();
 
     #endregion
 
-    #region 登出所有裝置
+    #region 連結
 
-    /// <summary>登出所有裝置</summary>
-    /// <param name="token">信上的權杖</param>
-    public AuthorizeLogic.NotMePage LoadLoggedOutAll(string? token) =>
-        logic.LogoutAll(token);
+    /// <summary>連結：讓打開連結的人看到連結能不能用</summary>
+    public vw_access_key? LoadLink(string type, string? code) =>
+        logic.Link(type, code);
 
-    #endregion
+    /// <summary>設定密碼：讓人員設好密碼，這台裝置加入</summary>
+    public List<PageData.Fault> LoadSetUp(string? code, string? password, string? again, event_log visit, string secret, string device) =>
+        logic.SetUp(code, password, again, Login(visit, secret, device));
 
-    #region 設定密碼
+    /// <summary>建立公司：讓第一位管理員建好公司和自己的帳號</summary>
+    public List<PageData.Fault> LoadStarted(string? code, brand company, principal person, string? password, string? again, event_log visit, string secret, string device) =>
+        logic.Start(code, company, person, password, again, Login(visit, secret, device));
 
-    /// <summary>設定密碼頁：連結還能不能用</summary>
-    /// <param name="code">連結上的權杖</param>
-    public AuthorizeLogic.SetupPage LoadSetup(string? code) =>
-        logic.Setup(code);
-
-    /// <summary>設定密碼：換密碼、登入、這台裝置加入</summary>
-    public Task<AuthorizeLogic.SetupResult> LoadSetUpAsync(AuthorizeLogic.SetupInput data, AuthorizeLogic.Arrival arrival, CancellationToken cancellationToken) =>
-        logic.SetUp(data, arrival, cancellationToken);
+    /// <summary>不是我：讓人員從安全信登出每一台裝置，或換回原本的本人信箱</summary>
+    public void LoadNotMe(string? token) =>
+        logic.NotMe(token);
 
     #endregion
 
-    /// <summary>第一次使用頁：已經有人員就不開放</summary>
-    public bool LoadStarted() =>
-        logic.HasStarted();
+    #region 形狀
 
-    /// <summary>第一次使用：建公司和第一位人員，登入、核准這台裝置</summary>
-    public Task<AuthorizeLogic.StartResult> LoadStartedAsync(AuthorizeLogic.StartInput data, AuthorizeLogic.Arrival arrival, string site, CancellationToken cancellationToken) =>
-        logic.Start(data, arrival, site, cancellationToken);
+    /// <summary>登入紀錄：把這次請求的 IP、地點、裝置資訊、票根和裝置憑證整理成一筆登入</summary>
+    private static access_key Login(event_log visit, string secret, string device) => new()
+    {
+        type = "login",
+        code = Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant(),
+        secret_hash = SHA256.HashData(Encoding.UTF8.GetBytes(secret)),
+        device_hash = SHA256.HashData(Encoding.UTF8.GetBytes(device)),
+        ip_address = visit.ip_address,
+        user_agent = new string([.. string.Concat(visit.user_agent).Take(512)]),
+        country = visit.country,
+        ua_brands = visit.ua_brands,
+        ua_full_version = visit.ua_full_version,
+        platform = visit.platform,
+        platform_version = visit.platform_version,
+        mobile = visit.mobile,
+        model = visit.model,
+        arch = visit.arch,
+        bitness = visit.bitness,
+        city = visit.city,
+        region = visit.region,
+        region_code = visit.region_code,
+        postal_code = visit.postal_code,
+        metro_code = visit.metro_code,
+        continent = visit.continent,
+        latitude = visit.latitude,
+        longitude = visit.longitude,
+        timezone = visit.timezone,
+    };
+
+    #endregion
 }

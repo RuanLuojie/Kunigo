@@ -1,0 +1,65 @@
+@model Models.Shared.vw_access_key
+@inject Kunigo.Areas.Saas.Service.SiteStyleService style
+@{
+    Layout = "_Wall";
+    ViewData["Step"] = "sign";
+
+    var fault = Model.note ?? ViewData.ModelState.Values.SelectMany(one => one.Errors).FirstOrDefault()?.ErrorMessage;
+    var error = fault != null;
+
+    ViewData["Title"] = "登入";
+    ViewData["Shake"] = error ? string.Empty : null;
+}
+
+<div data-screen="Login">
+    <div class="d-flex align-items-center gap-2 mb-4">
+        @await Html.PartialAsync("_Logo", "logo-pair align-self-start")
+        <div class="overflow-hidden">
+            <h1 class="fs-display mb-0 text-break">登入 @style.LoadStyle().title</h1>
+            <p class="text-body-secondary mb-0">用公司信箱登入，權限依你的角色自動套用</p>
+        </div>
+    </div>
+
+    <div class="d-grid column-gap-3 row-gap-3 align-items-start" data-grid="label">
+        <form id="FormLogin" method="post" asp-action="Index" asp-route-returnUrl="@Context.Request.Query["returnUrl"]">
+            <label class="col-form-label py-0 h-control-lg d-flex align-items-center" asp-for="email">公司信箱</label>
+            <div>
+                <div class="input-group">
+                    <span class="input-group-text"><i data-lucide="mail"></i></span>
+                    <input asp-for="email" class="form-control" type="email" inputmode="email" autocomplete="username"
+                           maxlength="255" required autofocus />
+                </div>
+                <p class="form-text mb-0">例：you@company.com</p>
+            </div>
+
+            <label class="col-form-label py-0 h-control-lg d-flex align-items-center" for="li-password">密碼</label>
+            <div>
+                <div class="input-group">
+                    <span class="input-group-text"><i data-lucide="lock"></i></span>
+                    <input id="li-password" name="password" class="form-control border-end-0" type="password" autocomplete="current-password"
+                           maxlength="200" aria-describedby="capsHint" required />
+                    <span class="input-group-text border-start-0 px-1">
+                        <button type="button" class="btn btn-sm square-control-sm text-body-tertiary" data-reveal="li-password" aria-label="顯示密碼">
+                            <i data-lucide="eye"></i>
+                        </button>
+                    </span>
+                </div>
+                <p id="capsHint" class="form-text mb-0" data-note="分大小寫">分大小寫</p>
+            </div>
+
+            <p class="d-flex align-items-center gap-2 small mb-0" data-role="fault" data-error="@error.ToString().ToLowerInvariant()" role="status">
+                <span class="rounded-circle bg-danger text-white flex-shrink-0" data-role="dot"><i data-lucide="triangle-alert"></i></span>
+                <span class="flex-fill">@(fault ?? "打錯太多次，這台裝置會暫時不能登入")</span>
+            </p>
+
+            <button type="submit" class="btn btn-primary w-100">
+                <i data-lucide="log-in"></i>
+                <span>登入</span>
+            </button>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/Saas/js/Login.js" asp-append-version="true"></script>
+}

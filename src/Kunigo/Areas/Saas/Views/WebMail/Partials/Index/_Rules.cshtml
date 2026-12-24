@@ -1,37 +1,38 @@
-@model Kunigo.Areas.Saas.Logic.WebMailLogic.Rules
-@* WebMail 設定的規則：設定那一列的右欄。最上面一行（wmRuleSaid）寫剛建立、儲存的結果（例：「已建立規則，套用到 1 封信」），平常收起來，這一塊下次跟站台要時換掉。
-   照建立的順序一條一列，一條兩行：「符合：」接每個條件、「動作：」接每個動作，右邊「編輯」「刪除」（每一條的按鈕都靠右、上下對齊，左邊的字在剩下的寬度裡折行）；一條都沒有寫「還沒有規則」。
-   底下「新增規則」。表單（_FormDataRule）開在哪裡照 Model.open：new 開在「新增規則」的位置（按鈕收起來），規則的編號開在那一條的位置（那一條換成表單）。
-   data-rule-open 的按了跟站台要開著那一份表單的這一塊（值是 new 或規則的編號）；data-do="unrule" 的是刪除（data-id 是哪一條）。建立、儲存、取消、刪除之後這一塊跟站台重新要，回到收起來的樣子。 *@
+@* 規則：讓公司人員看每一條收信規則，新增、編輯、刪除 *@
+@model List<Models.Shared.vw_mail>
+@{
+    var open = string.Concat(ViewData["open"]);
+    var form = (Models.Shared.vw_mail)ViewData["rule"]!;
+}
 <div class="d-flex flex-column align-items-start gap-3">
     <p class="sp-cap m-0" id="wmRuleSaid" role="status" hidden></p>
-    <ul class="wm-rules list-unstyled m-0 align-self-stretch" hidden="@(Model.rows.Count == 0)">
-        @foreach (var one in Model.rows)
+    <ul class="wm-rules list-unstyled m-0 align-self-stretch" hidden="@(Model.Count == 0)">
+        @foreach (var one in Model)
         {
             <li>
-                @if (one.id == Model.open)
+                @if (string.Concat(one.id) == open)
                 {
-                    <partial name="Partials/Index/_FormDataRule" model="Model.form" />
+                    <partial name="Partials/Index/_FormDataRule" model="form" />
                 }
                 else
                 {
                     <div class="wm-rule-line d-flex align-items-center gap-2 px-3">
                         <div class="wm-rule-text text-break">
-                            <p class="m-0"><span class="wm-rule-key">符合：</span>@one.when</p>
-                            <p class="m-0"><span class="wm-rule-key">動作：</span>@one.then</p>
+                            <p class="m-0"><span class="wm-rule-key">符合：</span>@one.rule_text</p>
+                            <p class="m-0"><span class="wm-rule-key">動作：</span>@one.action_text</p>
                         </div>
-                        <button type="button" class="btn btn-outline-secondary text-nowrap flex-shrink-0" id="wmRuleEdit-@one.id" data-rule-open="@one.id" aria-label="編輯規則：@one.when">編輯</button>
-                        <button type="button" class="btn btn-outline-secondary text-nowrap flex-shrink-0" data-do="unrule" data-id="@one.id" aria-label="刪除規則：@one.when">刪除</button>
+                        <button type="button" class="btn btn-outline-secondary d-inline-flex align-items-center gap-1 text-nowrap flex-shrink-0" id="wmRuleEdit-@one.id" data-rule-open="@one.id" aria-label="編輯規則：@one.rule_text"><i data-lucide="pencil" aria-hidden="true"></i><span>編輯</span></button>
+                        <button type="button" class="btn btn-outline-secondary d-inline-flex align-items-center gap-1 text-nowrap flex-shrink-0" data-do="unrule" data-id="@one.id" aria-label="刪除規則：@one.rule_text"><i data-lucide="trash-2" aria-hidden="true"></i><span>刪除</span></button>
                     </div>
                 }
             </li>
         }
     </ul>
-    <p class="sp-cap m-0" hidden="@(Model.rows.Count > 0)">還沒有規則</p>
+    <p class="sp-cap m-0" hidden="@(Model.Count > 0)">還沒有規則</p>
 
-    <button type="button" class="btn btn-outline-secondary text-nowrap" id="wmRuleOpen" data-rule-open="new" hidden="@(Model.open == "new")">新增規則</button>
-    @if (Model.open == "new")
+    <div hidden="@(open == "new")"><button type="button" class="btn btn-outline-secondary d-inline-flex align-items-center gap-1 text-nowrap" id="wmRuleOpen" data-rule-open="new"><i data-lucide="plus" aria-hidden="true"></i><span>新增規則</span></button></div>
+    @if (open == "new")
     {
-        <partial name="Partials/Index/_FormDataRule" model="Model.form" />
+        <partial name="Partials/Index/_FormDataRule" model="form" />
     }
 </div>

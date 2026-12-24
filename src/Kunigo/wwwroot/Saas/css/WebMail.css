@@ -1,68 +1,46 @@
-/* WebMail 的樣式：排法照 Outlook，一個框裡三欄（寫信和信件匣、搜尋篩選排序和清單、看信或寫信）；設定開著時後兩欄換成一整塊設定，排法照 Gmail 的設定頁。
-   顏色、字、圓角、高度都用站台那一套（Layout.css 的變數）；說明小字、紅字、只顯示的值用公版的類別（StandardPage.css）；
-   換寬度的排法都用 Bootstrap 的格線和斷點類別。 */
-
-/* 框填滿內容區的高度，三欄各自捲 */
+/* WebMail 樣式：信件匣、清單、看信三欄，窄螢幕一次一欄 */
 .wm-fill { flex: 1 1 0; min-height: 0; }
 .wm-box.card { min-height: 24rem; }
 .wm-pane { min-width: 0; min-height: 0; }
-/* 三欄：窄螢幕要不要出現由框上的 data-open 決定（見最下面），電腦寬度都在（d-md-flex） */
 .wm-col { display: flex; }
-/* 三欄之間的線：是底色從 1px 的縫露出來，橫排、直排都有 */
 .wm-cols { gap: var(--line); background: var(--line-color); }
-/* 右邊的兩塊（看信、寫信）：出現的那一塊直排 */
 #wmLetter:not([hidden]), #wmWrite:not([hidden]) { display: flex; }
-/* 站台回的話（做不了的原因、連不上）：浮在框的下緣 */
 .wm-lost { z-index: 2; max-width: calc(100% - 2rem); }
 
-/* 信件匣的一項：圖示、名稱、右邊的數字；現在看的那一個底色亮著、粗字 */
 .wm-pick { display: flex; align-items: center; gap: .5rem; min-height: var(--touch); padding: .25rem .75rem; text-align: start; color: var(--fg);
   background: transparent; border: 0; border-radius: var(--radius-sm); transition: background-color var(--feedback); }
 .wm-pick:hover { background: var(--bg-overlay); }
 .wm-pick.active { background: var(--accent-bg); font-weight: 600; }
-.wm-pick:focus-visible, .wm-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-/* 右邊的數字：主色、粗字；沒有就不佔位置 */
-.wm-count { color: var(--accent); font-weight: 600; }
+.wm-pick:focus-visible, .wm-item:focus-visible { outline: 2px solid var(--accent-text); outline-offset: -2px; }
+.wm-count { color: var(--accent-text); font-weight: 600; }
 .wm-count:empty { display: none; }
-/* 窄螢幕收起來的信件匣：展開時跟上面那一列隔開 */
 #wmPicks { flex: 0 1 auto; }
-/* 子資料夾往右縮一格，一層 1rem（--wm-depth 是第幾層）；「移動到」選單裡的也一樣 */
 .wm-folder { padding-inline-start: calc(var(--wm-depth, 0) * 1rem); }
 .dropdown-item.wm-folder { padding-inline-start: calc(var(--bs-dropdown-item-padding-x) + var(--wm-depth, 0) * 1rem); }
-/* 子資料夾前面的三角形：收起來時朝右 */
 .wm-twist { padding-inline: .25rem; }
 .wm-twist svg { transition: transform var(--exit) ease-out; }
 .wm-twist[aria-expanded="false"] svg { transform: rotate(-90deg); }
 @media (prefers-reduced-motion: reduce) { .wm-twist svg { transition: none; } }
 
-/* 「全部」「未讀取」、設定的「簽名」「規則」：兩個字，選了的那一個是深色字、底下一條深色線，不用主色，主色留給鍵盤的焦點框（--wm-under 是線的顏色）；
-   線用底圖畫，不用內陰影，因為顯示縮放 150% 時內陰影在小數的位置會多畫出淡淡的左右兩邊 */
 .wm-only { border: 0; border-radius: 0; color: var(--fg-muted);
   background-image: linear-gradient(var(--wm-under, transparent), var(--wm-under, transparent)); background-position: bottom; background-size: 100% 2px; background-repeat: no-repeat; }
 .btn-check:checked + .wm-only { background-color: transparent; color: var(--fg); font-weight: 600; --wm-under: var(--fg); }
-.btn-check:focus-visible + .wm-only { outline: 2px solid var(--accent); outline-offset: -2px; }
-/* 「篩選」：選了一項時跟選了的「全部」「未讀取」一樣；選單裡選了的那一項底色亮著 */
+.btn-check:focus-visible + .wm-only { outline: 2px solid var(--accent-text); outline-offset: -2px; }
 #wmPicked:checked + .dropdown > .wm-only { color: var(--fg); font-weight: 600; --wm-under: var(--fg); }
 .wm-only.dropdown-toggle::after { display: none; }
 
-/* 清單分段的字（今天、昨天、更早） */
 .wm-part { background: var(--bg-overlay); border-bottom: var(--line) solid var(--line-color); }
-/* 清單的一封信：三行，整塊都按得到；右邊正在看的那一封底色亮著 */
-.wm-item { display: block; width: 100%; padding: .5rem 1rem; text-align: start; color: var(--fg); background: transparent;
-  border: 0; border-bottom: var(--line) solid var(--line-color); transition: background-color var(--feedback); }
-.wm-item:hover { background: var(--bg-overlay); }
-.wm-item.active { background: var(--accent-bg); }
-/* 不在畫面裡的信先不排版，清單很長也捲得動 */
-.wm-item { content-visibility: auto; contain-intrinsic-size: auto 4.75rem; }
-/* 時間：說明小字 */
+.wm-row { border-bottom: var(--line) solid var(--line-color); transition: background-color var(--feedback); content-visibility: auto; contain-intrinsic-size: auto 4.75rem; }
+.wm-row:hover { background: var(--bg-overlay); }
+.wm-row:has(.wm-item.active), .wm-row:has(.wm-tick:checked) { background: var(--accent-bg); }
+.wm-row:has(.wm-item[data-state="unread"]) { box-shadow: inset 3px 0 0 var(--accent-text); }
+.wm-check { display: flex; justify-content: center; width: 2.75rem; padding-top: .625rem; cursor: pointer; }
+.wm-tick { float: none; margin: 0; cursor: pointer; }
+.wm-item { flex: 1 1 0; min-width: 0; padding: .5rem 1rem .5rem 0; text-align: start; color: var(--fg); background: transparent; border: 0; }
 .wm-time { font-size: var(--text-desc); color: var(--fg-muted); }
-/* 未讀的信：左邊一條色線，對方是粗字，主旨和時間是粗字、主色 */
-.wm-item[data-state="unread"] { box-shadow: inset 3px 0 0 var(--accent); }
 .wm-item[data-state="unread"] .wm-who { font-weight: 600; }
-.wm-item[data-state="unread"] .wm-subject, .wm-item[data-state="unread"] .wm-time { font-weight: 600; color: var(--accent); }
-/* 讀給螢幕報讀軟體的「未讀」：只有未讀的信有 */
+.wm-item[data-state="unread"] .wm-subject, .wm-item[data-state="unread"] .wm-time { font-weight: 600; color: var(--accent-text); }
 .wm-item:not([data-state="unread"]) .wm-unread { display: none; }
-/* 分類的色塊：一種一個顏色 */
 .wm-tag { flex: 0 0 auto; display: inline-block; width: .625rem; height: .625rem; border-radius: 2px; }
 .wm-tag[data-tag="red"] { background: var(--bs-red); }
 .wm-tag[data-tag="orange"] { background: var(--bs-orange); }
@@ -70,98 +48,66 @@
 .wm-tag[data-tag="green"] { background: var(--bs-green); }
 .wm-tag[data-tag="blue"] { background: var(--bs-blue); }
 .wm-tag[data-tag="purple"] { background: var(--bs-purple); }
-/* 清單上有附件、有旗標的圖示；旗子是紅的 */
+.wm-tag[data-tag="indigo"] { background: var(--bs-indigo); }
+.wm-tag[data-tag="pink"] { background: var(--bs-pink); }
+.wm-tag[data-tag="teal"] { background: var(--bs-teal); }
+.wm-tag[data-tag="cyan"] { background: var(--bs-cyan); }
 .wm-sign { flex: 0 0 auto; line-height: 1; color: var(--fg-muted); }
 .wm-sign.wm-flag, .wm-flagger[aria-pressed="true"] { color: var(--bs-red); }
-/* 一封信最上面那一列的「回覆」「全部回覆」：並排 */
 .wm-acts:not([hidden]) { display: flex; gap: .25rem; }
-/* 「⋯」的選單：太長就自己捲 */
 .wm-menu { max-height: 70vh; overflow-y: auto; }
-/* 一封信的分類：一種一個色塊和名稱，並排；沒有就不佔位置 */
 .wm-tags { display: flex; flex-wrap: wrap; gap: .25rem .75rem; }
-/* 附件那一列：一個附件一顆按鈕，放不下就換行；沒有附件不佔位置 */
 .wm-files { display: flex; flex-wrap: wrap; gap: .5rem; padding-top: .5rem; }
 .wm-files[data-count="0"] { display: none; }
 .wm-file { display: inline-flex; align-items: center; max-width: 100%; min-width: 0; }
 .wm-file > a { min-width: 0; }
 
-/* 搜尋所有信件匣時寫的信件匣名稱：跟後面的字隔開；其他時候不寫 */
 .wm-place { margin-inline-end: .5rem; color: var(--fg); }
 .wm-place:empty { display: none; }
-/* 寄出的信在內文開頭前面寫的狀態：跟內文的開頭隔開；已寄出的不寫 */
 .wm-mark { margin-inline-end: .5rem; }
 .wm-mark:empty { display: none; }
 
-/* 寫信每一列的名稱：同寬，輸入框才對齊 */
 .wm-label { flex: 0 0 4.5rem; white-space: nowrap; color: var(--fg-muted); }
-/* 要填的那幾列：名稱和輸入框一樣高、字在中間，才跟框裡的字同一條線 */
 label.wm-label { display: flex; align-items: center; min-height: var(--control-lg); cursor: pointer; }
-/* 寫信的收件者、副本、密件副本、主旨、內文：沒有框，一列只有底下一條線；正在打的那一列底線換成主色 */
 .wm-field, .wm-field:focus { padding-inline: 0; background: transparent; border: 0; border-radius: 0; box-shadow: none; }
-.wm-line:focus-within { box-shadow: inset 0 -2px 0 var(--accent); }
-/* 內文（<rich-field plain>）：工具列在上；打字的地方最矮 6rem，跟著打的字變高；正在打時左邊一條主色的線（線在左邊的空白裡，字跟上面的欄位對齊） */
+.wm-line:focus-within { box-shadow: inset 0 -2px 0 var(--accent-text); }
 rich-field.wm-body { display: flex; flex-direction: column; }
 .wm-body .rf { flex: 1 1 auto; }
 rich-field.wm-body[plain] .rf-edit { min-height: 6rem; margin-inline-start: -.625rem; padding-inline-start: .5rem; border-inline-start: 2px solid transparent; }
-rich-field.wm-body[plain] .rf-edit:focus { border-inline-start-color: var(--accent); }
-/* 信的內文、原信、信箱：照原本的換行排，太長就折行 */
+rich-field.wm-body[plain] .rf-edit:focus { border-inline-start-color: var(--accent-text); }
 .wm-text { white-space: pre-wrap; overflow-wrap: anywhere; }
-/* 寄不出去的原因：先留一行的高度，寫上去時底下不會被推動 */
 .wm-says { min-height: 1.5em; margin-top: .25rem; }
-/* 新增資料夾的那一行：沒有字就不佔高度，輸入框和下面的資料夾之間不空一行 */
 #wmFolder .wm-says:empty { min-height: 0; margin-top: 0; }
-/* 設定裡存不了的原因：紅字前面一個警示圖示，顏色、圖示、字一起出現；存好的「已儲存」和空著的時候不放圖示 */
 .wm-alert > .sp-icon { display: none; }
 .wm-alert:has(> [role="status"].sp-warn:not(:empty)) > .sp-icon { display: inline-block; }
 
-/* 收件者的建議：貼著正在打的那一格的下緣，浮在最上層，太多就自己捲 */
 .wm-suggest { position: fixed; z-index: var(--layer-menu); max-height: 16rem; overflow-y: auto; }
 .wm-suggest:not(.show) { display: none; }
 
-/* 設定：最上面那一列跟左邊那一欄一樣高；選了哪一個分頁就只留那一頁 */
 .wm-head { display: flex; align-items: center; min-height: var(--control-lg); }
 #wmSettings:has(#wmPageSign:checked) [data-page="rule"], #wmSettings:has(#wmPageRule:checked) [data-page="sign"] { display: none; }
-/* 設定的一列：左欄名稱和說明、右欄內容，列和列之間一條細線；左欄寬 = 最長的說明「新信進收件匣時照順序比對，符合的都做」18 個字，說明是小字、一個中文字寬一個字級；
-   右欄最寬 40rem，欄位不跟著整塊拉寬；窄螢幕名稱和說明在上、內容在下 */
-.wm-set-row { display: grid; grid-template-columns: calc(var(--text-desc) * 18) minmax(0, 40rem); gap: .5rem 1.5rem; padding-block: 1rem; }
+.wm-set-row { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; padding-block: 1rem; }
+.wm-set-row > :first-child { flex: 0 0 calc(var(--text-desc) * 18); }
 .wm-set-row + .wm-set-row { border-top: var(--line) solid var(--line-color); }
-.wm-set-body { min-width: 0; }
-@media (max-width: 767.98px) {
-    .wm-set-row { grid-template-columns: minmax(0, 1fr); }
-}
-/* 規則的清單：一條一列，列間一條線；一條兩行（符合、動作），「符合：」「動作：」用說明的灰；開著表單的那一條換成表單，上下左右留一點空 */
+.wm-set-body { flex: 1 1 20rem; min-width: 0; max-width: 40rem; }
 .wm-rules { background: var(--bg-panel); border: var(--line) solid var(--line-color); border-radius: var(--radius-md); }
 .wm-rules > li + li { border-top: var(--line) solid var(--line-color); }
 .wm-rule-line { min-height: var(--row); padding-block: .5rem; }
 .wm-rule-key { color: var(--fg-muted); }
 .wm-rule-text { flex: 1 1 0; min-width: 0; }
 .wm-rules > li > .wm-rule { padding: .75rem 1rem; }
-/* 規則的表單：條件、動作的標題和說明同一行；條件左欄名稱同寬 = 最長的名稱「收件者或副本包含」八個字，右欄輸入框；窄螢幕名稱放在格子上面 */
 .wm-rule fieldset { min-width: 0; }
 .wm-rule-head { display: flex; align-items: baseline; gap: .5rem; float: none; width: auto; font-size: inherit; }
-.wm-rule-grid { display: grid; grid-template-columns: calc(var(--text-body) * 8) minmax(0, 1fr); align-items: center; gap: .5rem 1rem; }
-.wm-rule-grid > label:not(.form-check) { color: var(--fg-muted); }
-/* 勾選方塊：整列可點，列高至少 row（觸控 44）；動作的下拉放在勾選方塊右邊，寬跟著選項 */
+.wm-rule-name { min-width: calc(var(--text-body) * 8); }
+.row > .wm-rule-name { min-width: calc(var(--text-body) * 8 + var(--bs-gutter-x)); }
+label.wm-rule-name:not(.form-check) { color: var(--fg-muted); }
 .wm-rule-tick { display: flex; align-items: center; gap: .5rem; min-height: var(--row); padding: 0; cursor: pointer; }
 .wm-rule-tick .form-check-input { float: none; margin: 0; flex: none; cursor: pointer; }
-.wm-rule-act { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1rem; }
-.wm-rule-act > .wm-rule-tick { flex: 0 0 calc(var(--text-body) * 8); }
-.wm-rule-act > combo-field { flex: 0 1 14rem; min-width: 0; }
+.wm-rule-pick { min-width: 14rem; }
 @media (pointer: coarse) {
     .wm-rule-tick { min-height: var(--touch); }
 }
-@media (max-width: 767.98px) {
-    .wm-rule-grid { grid-template-columns: minmax(0, 1fr); gap: .25rem; }
-    .wm-rule-grid > :is(input, combo-field) + label { margin-top: .5rem; }
-    .wm-rule-gap { display: none; }
-    .wm-rule-act > .wm-rule-tick { flex-basis: auto; }
-    .wm-rule-act > combo-field { flex: 1 1 100%; padding-left: calc(1em + .5rem); }
-}
 
-/* 窄螢幕一次一欄：右邊開著（一封信或寫信）時只留右邊，沒開時只留左邊和清單；電腦寬度都在（d-md-flex） */
 .wm-box[data-open] .wm-when-shut, .wm-box:not([data-open]) .wm-when-open { display: none; }
-/* 設定開著（框上有 data-set）：清單和讀信兩欄收起來，換成設定那一整塊；窄螢幕連左邊也收起來，整個畫面是設定 */
 .wm-box[data-set] .wm-when-mail, .wm-box:not([data-set]) .wm-when-set { display: none !important; }
-@media (max-width: 767.98px) {
-    .wm-box[data-set] .wm-when-shut { display: none; }
-}
+.wm-box[data-set] .wm-when-shut { display: none; }

@@ -1,0 +1,264 @@
+@* 信件範本：架站的人在畫面上設計 Kunigo 寄出的每一封信 *@
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "信件範本";
+    ViewData["ContentClass"] = "d-flex flex-column mt-fill";
+    var colors = new Dictionary<string, (string key, string name)[]>
+    {
+        ["common"] = [("header", "頂端"), ("background", "背景"), ("paper", "信紙"), ("text", "文字"), ("link", "連結"), ("button", "按鈕")],
+        ["welcome"] = [("background", "背景"), ("panel", "面板"), ("text", "文字"), ("button", "按鈕")],
+    };
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/Saas/css/MailTemplate.css" asp-append-version="true" />
+}
+
+@section Bar {
+    <div class="border-bottom bg-body px-3 py-2 d-flex flex-wrap align-items-center gap-2 flex-shrink-0" id="mtBar">
+        <span class="sp-cap mt-says" id="mtSays" role="status" data-none="沒有修改" data-some="已修改："></span>
+        <span class="d-flex align-items-center gap-2 ms-auto order-last order-sm-0">
+            <span class="btn-group" role="group" aria-label="預覽寬度">
+                <input type="radio" class="btn-check" name="mtWide" id="mtDesk" value="desk" checked />
+                <label class="btn btn-outline-secondary" for="mtDesk" title="電腦" data-bs-toggle="tooltip"><i data-lucide="monitor" aria-hidden="true"></i><span class="visually-hidden">電腦</span></label>
+                <input type="radio" class="btn-check" name="mtWide" id="mtPhone" value="phone" />
+                <label class="btn btn-outline-secondary" for="mtPhone" title="手機" data-bs-toggle="tooltip"><i data-lucide="smartphone" aria-hidden="true"></i><span class="visually-hidden">手機</span></label>
+            </span>
+            <span class="d-flex" data-may="edit">
+                <button type="button" class="btn square-control-lg mt-tool" id="mtUndo" title="復原" aria-label="復原" aria-keyshortcuts="Control+Z" data-bs-toggle="tooltip" disabled><i data-lucide="undo-2" aria-hidden="true"></i></button>
+                <button type="button" class="btn square-control-lg mt-tool" id="mtRedo" title="重做" aria-label="重做" aria-keyshortcuts="Control+Y" data-bs-toggle="tooltip" disabled><i data-lucide="redo-2" aria-hidden="true"></i></button>
+            </span>
+            <span class="dropdown">
+                <button type="button" class="btn square-control-lg mt-tool" id="mtMore" data-bs-toggle="dropdown" aria-expanded="false" aria-label="更多"><i data-lucide="ellipsis" aria-hidden="true"></i></button>
+                <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="mtMore">
+                    <li data-may="test"><button type="button" class="dropdown-item d-flex align-items-center gap-2" id="mtTest"><i data-lucide="send" aria-hidden="true"></i>寄一封給自己</button></li>
+                    <li><button type="button" class="dropdown-item d-flex align-items-center gap-2" id="mtPast"><i data-lucide="history" aria-hidden="true"></i>版本</button></li>
+                    <li data-may="edit"><button type="button" class="dropdown-item d-flex align-items-center gap-2" id="mtReset"><i data-lucide="rotate-ccw" aria-hidden="true"></i>改回預設</button></li>
+                </ul>
+            </span>
+        </span>
+        <form class="d-flex gap-2" id="mtForm" data-may="edit">
+            <button type="button" class="btn btn-outline-secondary text-nowrap" id="mtCancel" disabled>取消</button>
+            <button type="submit" class="btn btn-primary text-nowrap" id="mtSave" disabled><i data-lucide="save" aria-hidden="true"></i><span>儲存</span></button>
+        </form>
+    </div>
+}
+
+<div class="mt-fill d-flex flex-column" id="mailTemplate" data-show="list"
+     data-data="@Url.Action("Data")" data-screen="@Url.Action("Screen")" data-image="@Url.Action("Image")" data-versions="@Url.Action("Versions")"
+     data-save="@Url.Action("Save")" data-picture="@Url.Action("Picture")" data-test="@Url.Action("Test")">
+    @Html.AntiForgeryToken()
+    <ul class="nav nav-underline px-3 bg-body border-bottom flex-shrink-0 mt-turns" role="tablist" aria-label="顯示區塊">
+        <li class="nav-item" role="presentation"><button type="button" class="nav-link h-row active" role="tab" aria-selected="true" aria-controls="mtList" data-turn="list">信件種類</button></li>
+        <li class="nav-item" role="presentation"><button type="button" class="nav-link h-row" role="tab" aria-selected="false" aria-controls="mtLetter" data-turn="letter">信</button></li>
+        <li class="nav-item" role="presentation"><button type="button" class="nav-link h-row" role="tab" aria-selected="false" aria-controls="mtSide" data-turn="side">設定</button></li>
+    </ul>
+
+    <div class="mt-cols mt-fill">
+        <nav class="mt-col mt-list bg-body overflow-auto" aria-label="信件種類">
+            <form class="px-3 py-2 border-bottom" id="mtNew" data-may="edit" autocomplete="off">
+                <div class="input-group flex-nowrap">
+                    <input type="text" class="form-control" id="mtNewName" maxlength="50" placeholder="新增一封" aria-label="新增一封的名稱，打好按 Enter" />
+                    <span class="input-group-text text-body-secondary"><i data-lucide="mail-plus" aria-hidden="true"></i></span>
+                </div>
+            </form>
+            <div id="mtList"></div>
+        </nav>
+
+        <section class="mt-col mt-letter" id="mtLetter" aria-label="信">
+            <div class="bg-body border-bottom flex-shrink-0">
+                <div class="d-flex align-items-baseline px-3 mt-top">
+                    <span class="mt-name" id="mtTitleName">主旨</span>
+                    <div class="mt-line flex-fill" data-path="title" role="textbox" aria-labelledby="mtTitleName"></div>
+                </div>
+                <div class="d-flex align-items-baseline px-3 mt-top border-top">
+                    <span class="mt-name" id="mtPreviewName">預覽文字</span>
+                    <div class="mt-line flex-fill" data-path="preview" role="textbox" aria-labelledby="mtPreviewName"></div>
+                </div>
+            </div>
+            <div class="bg-body border-bottom flex-shrink-0" data-may="edit">
+                <div class="d-flex flex-wrap align-items-center gap-1 px-2 py-1" id="mtTools" role="toolbar" aria-label="文字格式">
+                    <button type="button" class="btn square-control-lg mt-tool" id="mtBold" title="粗體" aria-label="粗體" aria-pressed="false" aria-keyshortcuts="Control+B" data-bs-toggle="tooltip"><i data-lucide="bold" aria-hidden="true"></i></button>
+                    <button type="button" class="btn square-control-lg mt-tool" id="mtItalic" title="斜體" aria-label="斜體" aria-pressed="false" aria-keyshortcuts="Control+I" data-bs-toggle="tooltip"><i data-lucide="italic" aria-hidden="true"></i></button>
+                    <button type="button" class="btn square-control-lg mt-tool" id="mtLink" title="連結" aria-label="連結" aria-pressed="false" aria-expanded="false" aria-controls="mtLinkRow" data-bs-toggle="tooltip"><i data-lucide="link" aria-hidden="true"></i></button>
+                    <button type="button" class="btn mt-tool px-2 text-nowrap" id="mtValue" aria-haspopup="menu" aria-expanded="false"><i data-lucide="braces" aria-hidden="true"></i>插入值</button>
+                    <button type="button" class="btn mt-tool px-2 text-nowrap" id="mtAdd" aria-haspopup="menu" aria-expanded="false"><i data-lucide="plus" aria-hidden="true"></i>新增區塊</button>
+                </div>
+                <div class="d-flex flex-wrap align-items-center gap-2 px-3 py-2 border-top" id="mtLinkRow" hidden>
+                    <combo-field id="mtLinkTo" fid="mtLinkToPick" label="連結目標" class="mt-to"></combo-field>
+                    <input type="url" class="form-control mt-url" id="mtLinkUrl" maxlength="2000" autocomplete="off" spellcheck="false" placeholder="https://" aria-label="網址" />
+                    <button type="button" class="btn btn-outline-secondary text-nowrap" id="mtLinkSet">套用</button>
+                    <button type="button" class="btn btn-outline-secondary text-nowrap" id="mtLinkDrop">移除連結</button>
+                </div>
+            </div>
+            <div class="mt-stage" id="mtStage" data-wide="desk">
+                <iframe class="mt-frame" id="mtFrame" title="信" srcdoc="&lt;!DOCTYPE html&gt;&lt;html&gt;&lt;head&gt;&lt;/head&gt;&lt;body&gt;&lt;/body&gt;&lt;/html&gt;"></iframe>
+            </div>
+        </section>
+
+        <aside class="mt-col mt-side bg-body" id="mtSide" data-pane="whole" aria-label="設定">
+            <div class="flex-shrink-0 border-bottom px-3" data-pane-of="block whole">
+                <ul class="nav nav-underline" role="tablist" aria-label="設定">
+                    <li class="nav-item" role="presentation"><button type="button" class="nav-link h-row" role="tab" id="mtTabBlock" aria-controls="mtBlock" aria-selected="false" data-pane-to="block">區塊設定</button></li>
+                    <li class="nav-item" role="presentation"><button type="button" class="nav-link h-row active" role="tab" id="mtTabWhole" aria-controls="mtWhole" aria-selected="true" data-pane-to="whole">整體設定</button></li>
+                </ul>
+            </div>
+            <div class="flex-shrink-0 border-bottom px-2 d-flex align-items-center gap-1 h-row" data-pane-of="version">
+                <button type="button" class="btn square-control-lg mt-tool" id="mtBack" title="回到設定" aria-label="回到設定" data-bs-toggle="tooltip"><i data-lucide="arrow-left" aria-hidden="true"></i></button>
+                <h2 class="fs-body fw-semibold m-0">版本</h2>
+            </div>
+
+            <div class="mt-fill overflow-auto" id="mtBlock" role="tabpanel" aria-labelledby="mtTabBlock" data-pane-of="block">
+                <p class="sp-cap p-3 m-0" id="mtNoBlock">在信上按一塊，這裡就是那一塊的設定</p>
+                <fieldset class="p-3 d-flex flex-column gap-3" id="mtBlockForm" hidden>
+                    <div class="d-flex align-items-center gap-1">
+                        <h2 class="fs-body fw-semibold m-0 me-auto" id="mtKind"></h2>
+                        <button type="button" class="btn btn-outline-secondary btn-sm" id="mtUp"><i data-lucide="arrow-up" aria-hidden="true"></i>上移</button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm" id="mtDown"><i data-lucide="arrow-down" aria-hidden="true"></i>下移</button>
+                    </div>
+                    <div class="mt-rows">
+                        <span class="mt-row" data-of="text">
+                            <span class="mt-cap">大小</span>
+                            <span class="btn-group" role="group" aria-label="大小">
+                                <input type="radio" class="btn-check" name="mtSize" id="mtSizeNormal" data-set="size" value="normal" /><label class="btn btn-outline-secondary" for="mtSizeNormal">一般</label>
+                                <input type="radio" class="btn-check" name="mtSize" id="mtSizeSmall" data-set="size" value="small" /><label class="btn btn-outline-secondary" for="mtSizeSmall">小</label>
+                            </span>
+                        </span>
+                        <span class="mt-row" data-of="button">
+                            <label class="mt-cap" for="mtText">按鈕文字</label>
+                            <input type="text" class="form-control" id="mtText" data-set="text" maxlength="100" autocomplete="off" />
+                        </span>
+                        <span class="mt-row" data-of="image">
+                            <span class="mt-cap">圖</span>
+                            <button type="button" class="btn btn-outline-secondary" id="mtSwap">換一張</button>
+                        </span>
+                        <span class="mt-row" data-of="image">
+                            <label class="mt-cap" for="mtWidth">寬度</label>
+                            <span class="input-group"><input type="number" class="form-control" id="mtWidth" data-set="width" min="20" max="600" step="1" /><span class="input-group-text">px</span></span>
+                        </span>
+                        <span class="mt-row" data-of="title text button image">
+                            <span class="mt-cap">對齊</span>
+                            <span class="btn-group" role="group" aria-label="對齊">
+                                <input type="radio" class="btn-check" name="mtAlign" id="mtAlignLeft" data-set="align" value="left" /><label class="btn btn-outline-secondary" for="mtAlignLeft" title="靠左" data-bs-toggle="tooltip"><i data-lucide="align-left" aria-hidden="true"></i><span class="visually-hidden">靠左</span></label>
+                                <input type="radio" class="btn-check" name="mtAlign" id="mtAlignCenter" data-set="align" value="center" /><label class="btn btn-outline-secondary" for="mtAlignCenter" title="置中" data-bs-toggle="tooltip"><i data-lucide="align-center" aria-hidden="true"></i><span class="visually-hidden">置中</span></label>
+                                <input type="radio" class="btn-check" name="mtAlign" id="mtAlignRight" data-set="align" value="right" /><label class="btn btn-outline-secondary" for="mtAlignRight" title="靠右" data-bs-toggle="tooltip"><i data-lucide="align-right" aria-hidden="true"></i><span class="visually-hidden">靠右</span></label>
+                            </span>
+                        </span>
+                        <span class="mt-row" data-of="image">
+                            <label class="mt-cap" for="mtAlt">圖片說明</label>
+                            <input type="text" class="form-control" id="mtAlt" data-set="alt" maxlength="200" autocomplete="off" />
+                        </span>
+                        <span class="mt-row" data-of="button image">
+                            <label class="mt-cap" for="mtToPick">連結目標</label>
+                            <combo-field id="mtTo" fid="mtToPick" label="連結目標" data-set="to" empty="選一個"></combo-field>
+                        </span>
+                        <span class="mt-row" data-of="button image" id="mtUrlRow">
+                            <label class="mt-cap" for="mtUrl">網址</label>
+                            <input type="url" class="form-control" id="mtUrl" data-set="url" maxlength="2000" autocomplete="off" spellcheck="false" placeholder="https://" />
+                        </span>
+                    </div>
+                    <div data-of="table">
+                        <ul class="list-unstyled m-0" id="mtRows"></ul>
+                        <button type="button" class="btn btn-outline-secondary btn-sm mt-2" id="mtRowAdd"><i data-lucide="plus" aria-hidden="true"></i>新增列</button>
+                    </div>
+                    <div class="border-top pt-3">
+                        <button type="button" class="btn btn-outline-danger btn-sm" id="mtDrop"><i data-lucide="trash-2" aria-hidden="true"></i>刪除區塊</button>
+                    </div>
+                </fieldset>
+            </div>
+
+            <div class="mt-fill overflow-auto" id="mtWhole" role="tabpanel" aria-labelledby="mtTabWhole" data-pane-of="whole">
+                <fieldset class="p-3 d-flex flex-column gap-3" data-frame="common" hidden>
+                    <p class="sp-cap m-0">歡迎信以外的每一封都用這一份</p>
+                    <div class="mt-rows">
+                        <span class="mt-row">
+                            <span class="mt-cap">標誌</span>
+                            <span class="d-flex flex-wrap gap-1">
+                                <button type="button" class="btn btn-outline-secondary" data-put="logo">換一張</button>
+                                <button type="button" class="btn btn-outline-secondary" data-back="logo">用原本的</button>
+                            </span>
+                        </span>
+                        @foreach (var one in colors["common"])
+                        {
+                            <span class="mt-row">
+                                <label class="mt-cap" for="mtCommon-@one.key">@(one.name)的顏色</label>
+                                <color-field fid="mtCommon-@one.key" label="@(one.name)的顏色" data-look="@one.key"></color-field>
+                            </span>
+                        }
+                        <span class="mt-row">
+                            <label class="mt-cap" for="mtFont">文字的大小</label>
+                            <span class="input-group"><input type="number" class="form-control" id="mtFont" data-look="size" min="13" max="18" step="1" /><span class="input-group-text">px</span></span>
+                        </span>
+                        <span class="mt-row">
+                            <label class="mt-cap" for="mtRadius">按鈕的圓角</label>
+                            <span class="input-group"><input type="number" class="form-control" id="mtRadius" data-look="radius" min="0" max="24" step="1" /><span class="input-group-text">px</span></span>
+                        </span>
+                        <span class="mt-row">
+                            <label class="mt-cap" for="mtProduct">站台稱呼</label>
+                            <input type="text" class="form-control" id="mtProduct" data-look="product" maxlength="50" autocomplete="off" />
+                        </span>
+                        <span class="mt-row mt-tall">
+                            <span class="mt-cap" id="mtFootName">頁尾</span>
+                            <span class="form-control mt-line mt-area" data-path="footer" role="textbox" aria-multiline="true" aria-labelledby="mtFootName"></span>
+                        </span>
+                    </div>
+                </fieldset>
+                <fieldset class="p-3 d-flex flex-column gap-3" data-frame="welcome" hidden>
+                    <p class="sp-cap m-0">只有歡迎信用這一份</p>
+                    <div class="mt-rows">
+                        <span class="mt-row">
+                            <span class="mt-cap">左邊的圖</span>
+                            <span class="d-flex flex-wrap gap-1">
+                                <button type="button" class="btn btn-outline-secondary" data-put="picture">換一張</button>
+                                <button type="button" class="btn btn-outline-secondary" data-back="picture">用原本的</button>
+                            </span>
+                        </span>
+                        @foreach (var one in colors["welcome"])
+                        {
+                            <span class="mt-row">
+                                <label class="mt-cap" for="mtWelcome-@one.key">@(one.name)的顏色</label>
+                                <color-field fid="mtWelcome-@one.key" label="@(one.name)的顏色" data-look="@one.key"></color-field>
+                            </span>
+                        }
+                    </div>
+                </fieldset>
+                <div class="px-3 pb-3" data-may="edit">
+                    <div class="border-top pt-3">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" id="mtLookReset"><i data-lucide="rotate-ccw" aria-hidden="true"></i>改回預設</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-fill overflow-auto" id="mtVersions" data-pane-of="version"></div>
+        </aside>
+    </div>
+
+    <input type="file" class="d-none" id="mtFile" tabindex="-1" aria-hidden="true" />
+    <div class="dropdown">
+        <span id="mtMenuAt" data-bs-toggle="dropdown" data-menu-toggle hidden></span>
+        <div class="dropdown-menu mt-menu" id="mtMenu"></div>
+    </div>
+
+    <template id="mtOne">
+        <button type="button" class="mt-one">
+            <span class="d-flex align-items-baseline gap-2"><span class="flex-fill text-truncate" data-role="name"></span><span class="sp-cap text-nowrap" data-role="mark"></span></span>
+            <span class="d-block sp-cap" data-role="note"></span>
+        </button>
+    </template>
+    <template id="mtRow">
+        <li class="mt-item">
+            <span class="d-flex align-items-center gap-1">
+                <input type="text" class="form-control" data-role="name" maxlength="50" autocomplete="off" placeholder="名稱" aria-label="名稱" />
+                <button type="button" class="btn square-control-lg mt-tool" data-row="up" title="上移" aria-label="上移"><i data-lucide="arrow-up" aria-hidden="true"></i></button>
+                <button type="button" class="btn square-control-lg mt-tool" data-row="down" title="下移" aria-label="下移"><i data-lucide="arrow-down" aria-hidden="true"></i></button>
+                <button type="button" class="btn square-control-lg mt-tool" data-row="drop" title="刪除列" aria-label="刪除列"><i data-lucide="x" aria-hidden="true"></i></button>
+            </span>
+            <span class="form-control mt-line mt-1" data-role="value" role="textbox" aria-label="值"></span>
+        </li>
+    </template>
+</div>
+
+@section Scripts {
+    <script src="~/Component/ContextMenu/ContextMenu.js" asp-append-version="true"></script>
+    <script src="~/Saas/js/MailTemplate.js" asp-append-version="true"></script>
+}

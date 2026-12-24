@@ -1,0 +1,44 @@
+@* 報價單：客戶看給他的那一張、填申請表單送出；送出之後看訂單編號和填的內容 *@
+@using System.Text.Json
+@using Kunigo.Areas.Saas.Logic
+@model Models.Kunigo.vw_pm
+@{
+    var seat = (Models.Kunigo.vw_design)ViewData["seat"]!;
+    var sheet = ViewData["sheet"] as Models.Kunigo.vw_quotation;
+    var say = string.Concat(Model.quote_say);
+}
+<div class="ds-paper d-flex flex-column gap-4 mx-auto p-3 p-md-4" data-sheet="@string.Concat(sheet?.id)">
+    <p class="d-flex align-items-baseline gap-2 mb-0 fw-semibold" id="dsQuoteSay" role="status" hidden="@(say == "")"><i data-lucide="info" aria-hidden="true"></i><span>@say</span></p>
+    @if (sheet is { } one)
+    {
+        <section class="d-flex flex-column gap-3" aria-label="報價單">
+            <h2 class="text-break">@(((Models.Shared.vw_brand)ViewData["brand"]!).name) 報價單</h2>
+            <dl class="ds-facts mb-0">
+                <dt>客戶</dt><dd>@Model.customer</dd>
+                <dt>編號</dt><dd class="font-monospace">@one.quote_no</dd>
+                <dt>日期</dt><dd class="font-monospace">@one.given_date</dd>
+                <dt>有效期限</dt><dd class="font-monospace">@one.valid_text</dd>
+            </dl>
+            <partial name="_Items" model="@JsonSerializer.Deserialize<List<PmLogic.Item>>(one.items!)" view-data='@new ViewDataDictionary(ViewData) { ["total"] = one.total_text }' />
+        </section>
+        @if (!string.IsNullOrEmpty(one.applied_text))
+        {
+            <section class="d-flex flex-column gap-3" aria-labelledby="dsOrder">
+                <h2 id="dsOrder">已成為訂單</h2>
+                <dl class="ds-facts mb-0">
+                    <dt>訂單編號</dt><dd class="font-monospace">@Model.order_no</dd>
+                    <dt>送出時間</dt><dd class="font-monospace">@one.applied_text</dd>
+                    @foreach (var told in JsonSerializer.Deserialize<List<PmLogic.Told>>(one.answers ?? "[]")!)
+                    {
+                        <dt>@told.name</dt><dd>@told.value</dd>
+                    }
+                </dl>
+            </section>
+        }
+        @if (seat.us != true && Model.quote_say == "")
+        {
+            <partial name="Partials/Index/_FormDataApply" model="@((List<string>)ViewData["asks"]!)" />
+        }
+    }
+    <p class="py-5 text-center text-body-secondary mb-0" hidden="@(sheet != null || say != "")">還沒有報價單</p>
+</div>

@@ -1,0 +1,26 @@
+@* Cloudflare 套用項目：管理員看它做什麼、放上去了沒，沒放上去的看原因；IP 清單的名額用完時選一份現有的 *@
+@model List<Models.Shared.vw_firewall>
+<div class="cp-rows">
+    @foreach (var one in Model)
+    {
+        <div class="cp-row px-3 py-2">
+            <div class="row g-2 align-items-center">
+                <div class="col-12 col-md-7">
+                    <div class="text-break">@one.name</div>
+                    <div class="sp-cap">@one.note</div>
+                </div>
+                <div class="col-12 col-md-5">
+                    @if (one.kind == "choice")
+                    {
+                        <button type="button" class="btn btn-outline-secondary d-inline-flex align-items-center gap-1 text-nowrap" data-pick="@one.name" data-to="@Url.Action("PickList")"><i data-lucide="list-checks" aria-hidden="true"></i><span>用這一份</span></button>
+                    }
+                    else
+                    {
+                        @await Html.PartialAsync("Partials/Index/_State", one)
+                    }
+                </div>
+            </div>
+        </div>
+    }
+</div>
+<div class="card-body sp-cap" hidden="@(Model.Count > 0)">連接而且啟用之後，這裡列出放上去的每一樣</div>

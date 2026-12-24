@@ -1,0 +1,6 @@
+@* 檢查網域：管得到設定的人登入之後，從他的瀏覽器走一遍站台網址，讓監控台知道有沒有接對 *@
+@model string
+<form id="FormDataAddress" method="post" data-walk="@Url.Action("AskAddress", "Settings", new { area = "Saas" })" data-walk-on="open" hidden>
+    @Html.AntiForgeryToken()
+    <input type="url" value="@Model" data-role="site" />
+</form>

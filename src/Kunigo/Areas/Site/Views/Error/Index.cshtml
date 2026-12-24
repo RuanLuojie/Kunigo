@@ -1,22 +1,30 @@
-@* 站台的錯誤頁：不論出了什麼錯（例：網址不存在、頁面出例外），一律看起來是 404，不透露是哪一種錯 *@
+@* 錯誤頁：沒有權限的寫沒有權限，其他的都看起來是 404，讓來試的人分不出是哪一種錯 *@
+@model int
+@inject Kunigo.Areas.Saas.Service.SiteStyleService style
+@{
+    var site = style.LoadStyle();
+    var (title, note) = Model == StatusCodes.Status403Forbidden
+        ? ("你不能用這一頁", "你的角色沒有這一頁的權限，要用請找管理員")
+        : ("找不到這一頁", "網址不存在，或這一頁已經用過、過期了");
+}
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="zh-Hant" data-ink="@site.ink">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="robots" content="noindex" />
-    <title>404 - Kunigo</title>
+    <title>@Model - @site.title</title>
 
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/Saas/css/Layout.css" asp-append-version="true" />
+    @await Html.PartialAsync("~/Areas/Saas/Views/Shared/_Look.cshtml")
 </head>
 <body>
     <main class="min-vh-100 d-flex flex-column align-items-center justify-content-center gap-3 px-3 text-center">
-        <span class="fs-display fw-semibold font-monospace">404</span>
+        <span class="fs-display fw-semibold font-monospace">@Model</span>
 
         <div>
-            <h1 class="fs-display mb-1">找不到這一頁</h1>
-            <p class="text-body-secondary mb-0">網址不存在，或這一頁已經用過、過期了</p>
+            <h1 class="fs-display mb-1">@title</h1>
+            <p class="text-body-secondary mb-0">@note</p>
         </div>
 
         <a class="btn btn-primary" href="/">
@@ -26,6 +34,6 @@
     </main>
 
     <script src="~/lib/lucide/lucide.min.js"></script>
-    <script>lucide.createIcons();</script>
+    <script src="~/Saas/js/Opened.js" asp-append-version="true"></script>
 </body>
 </html>

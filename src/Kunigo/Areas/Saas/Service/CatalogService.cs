@@ -1,3 +1,4 @@
+using Models.Shared;
 using Kunigo.Areas.Saas.Logic;
 
 namespace Kunigo.Areas.Saas.Service;
@@ -5,24 +6,45 @@ namespace Kunigo.Areas.Saas.Service;
 /// <summary>目錄管理：把入口收到的值原樣交給 Logic，結果原樣交回</summary>
 public class CatalogService(CatalogLogic logic)
 {
-    /// <summary>目錄樹</summary>
-    public CatalogLogic.Tree LoadTree() => logic.Open();
+    /// <summary>目錄樹：每個目錄、畫面照功能選單的順序</summary>
+    public List<vw_asset_registry> LoadTree() => logic.Open();
 
-    /// <summary>選到的那一項的設定</summary>
-    /// <param name="id">那一項的編號；空的是第一項</param>
-    public CatalogLogic.Item LoadItem(int? id) => logic.Look(id);
+    /// <summary>項目設定：選到的目錄或畫面的每一格</summary>
+    public List<vw_asset_registry> LoadItem(int? id) => logic.Look(id);
 
-    /// <summary>改了一格就存</summary>
-    /// <param name="input">那一項和它現在的每一格</param>
-    /// <param name="actorNo">誰做的：人員的 AD</param>
-    /// <param name="cancellationToken">請求取消</param>
-    public Task<PageData.Answer> LoadSaved(CatalogLogic.SaveInput input, string actorNo, CancellationToken cancellationToken) =>
-        logic.Save(input, actorNo, cancellationToken);
+    /// <summary>存一格：改了的那一格存起來</summary>
+    public PageData.Answer LoadSaved(vw_asset_registry row) =>
+        logic.Save(row);
 
-    /// <summary>對目錄樹做一件事：新增、排序、移除</summary>
-    /// <param name="input">哪一項、做什麼</param>
-    /// <param name="actorNo">誰做的：人員的 AD</param>
-    /// <param name="cancellationToken">請求取消</param>
-    public Task<PageData.Answer> LoadActed(CatalogLogic.ActInput input, string actorNo, CancellationToken cancellationToken) =>
-        logic.Act(input, actorNo, cancellationToken);
+    /// <summary>新增目錄：功能選單最下面加一個目錄</summary>
+    public PageData.Answer LoadAdded(string? name) =>
+        logic.AddFolder(name);
+
+    /// <summary>新增畫面：選到的目錄最後加一個畫面</summary>
+    public PageData.Answer LoadAddedPage(int id, string? name) =>
+        logic.AddPage(id, name);
+
+    /// <summary>上移：同一層往前移一個</summary>
+    public PageData.Answer LoadRaised(int id) =>
+        logic.Up(id);
+
+    /// <summary>下移：同一層往後移一個</summary>
+    public PageData.Answer LoadLowered(int id) =>
+        logic.Down(id);
+
+    /// <summary>拖曳放下：搬到放下的位置</summary>
+    public PageData.Answer LoadDropped(int id, int target) =>
+        logic.Drop(id, target);
+
+    /// <summary>加角色：這個角色能用這個畫面</summary>
+    public PageData.Answer LoadGiven(int id, string? role) =>
+        logic.Give(id, role);
+
+    /// <summary>拿掉角色：這個角色不能再用這個畫面</summary>
+    public PageData.Answer LoadTaken(int id, string? role) =>
+        logic.Take(id, role);
+
+    /// <summary>移除：連同底下每一層刪掉</summary>
+    public PageData.Answer LoadRemoved(int id, string? name) =>
+        logic.Remove(id, name);
 }

@@ -1,30 +1,29 @@
-@model Kunigo.Areas.Saas.Logic.PmLogic.Chat
-@* 一個案件跟開發的對話：一則是一個 article，寫誰、時間、他講的字（照他打的換行），下面是這一則附的圖片（直接看得到，按了下載）和檔案，
-   一個檔一顆按鈕，寫檔名和大小，按了下載。舊的在上、新的在下。還沒有對話時只有中間一行字，
-   上面的 data-fresh 是功能選單「案件」右邊要寫的數字，data-stage 是這個案件走到哪一步。 *@
-@foreach (var one in Model.turns)
+@* 跟開發的對話：PM、開發看一個案件來回說的每一則和附的檔 *@
+@model List<Models.Kunigo.vw_pm>
+@{ var row = ViewData["case"] as Models.Kunigo.vw_pm; }
+@foreach (var one in Model)
 {
     <article class="d-flex gap-3 px-3 py-2">
         <span class="square-row rounded-circle bg-body-tertiary text-body-secondary fw-semibold d-flex align-items-center justify-content-center flex-shrink-0" aria-hidden="true">@one.letter</span>
         <div class="flex-fill overflow-hidden">
-            <div class="d-flex align-items-baseline gap-2"><span class="fw-semibold text-body">@one.who</span><span class="sp-cap">@one.at</span></div>
-            <div class="text-body text-break sp-lines">@one.text</div>
+            <div class="d-flex align-items-baseline gap-2"><span class="fw-semibold text-body">@one.who</span><span class="sp-cap">@one.at_text</span></div>
+            <div class="text-body text-break sp-lines">@one.body</div>
             <div class="d-flex flex-wrap column-gap-2">
-                @foreach (var picture in one.pictures)
+                @foreach (var (id, name) in one.picture_ids!.Zip(one.picture_names!))
                 {
-                    <a class="mw-100 mt-1" href="@Url.Action("File", new { id = picture.id })" download="@picture.name" title="下載 @picture.name"><img class="mf-sent" src="@Url.Action("File", new { id = picture.id })" alt="@picture.name" /></a>
+                    <a class="mw-100 mt-1" href="@Url.Action("File", new { id = id })" download="@name" title="下載 @name"><img class="mf-sent" src="@Url.Action("File", new { id = id })" alt="@name" /></a>
                 }
             </div>
             <div class="d-flex flex-wrap column-gap-2">
-                @foreach (var file in one.files)
+                @foreach (var (id, name, size) in one.file_ids!.Zip(one.file_names!, one.file_sizes!))
                 {
-                    <a class="btn btn-outline-secondary d-inline-flex align-items-center gap-1 mw-100 mt-1" href="@Url.Action("File", new { id = file.id })" download="@file.name" title="下載 @file.name">
+                    <a class="btn btn-outline-secondary d-inline-flex align-items-center gap-1 mw-100 mt-1" href="@Url.Action("File", new { id = id })" download="@name" title="下載 @name">
                         <svg class="sp-icon flex-shrink-0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551"></path></svg>
-                        <span class="text-truncate">@file.name</span><span class="sp-cap text-nowrap">@file.size</span>
+                        <span class="text-truncate">@name</span><span class="sp-cap text-nowrap">@size</span>
                     </a>
                 }
             </div>
         </div>
     </article>
 }
-<div class="px-3 py-5 text-center sp-cap" data-fresh="@Model.fresh" data-stage="@Model.stage" hidden="@Model.some">@Model.empty</div>
+<div class="px-3 py-5 text-center sp-cap" data-fresh="@ViewData["fresh"]" data-stage="@row?.stage" hidden="@(Model.Count > 0)">還沒有對話；PM 在下面寫簡易需求</div>

@@ -1,17 +1,14 @@
-@model Kunigo.Areas.Saas.Logic.SupportLogic.Page
+@* 支援頁：讓人員知道有問題時找誰、Kunigo 的原始碼在哪裡 *@
+@model Models.Shared.vw_brand
 @{
     Layout = "_Layout";
     ViewData["Title"] = "支援";
     ViewData["Icon"] = "life-buoy";
+    ViewData["ContentClass"] = "d-flex flex-column flex-shrink-0 flex-md-shrink-1 doc-fill";
 }
 
-@section Styles {
-    <link rel="stylesheet" href="~/Saas/css/Help.css" asp-append-version="true" />
-}
-
-@* 支援：有問題時找誰、Kunigo 的原始碼在哪裡。排版跟使用說明的文章一樣，用 Bootstrap 的格線：中間文章、右邊「這篇文章」（Scrollspy）；沒有文件目錄。 *@
-<div class="doc row g-0 flex-grow-1 bg-body">
-    <div class="doc-body col" id="docBody" data-bs-spy="scroll" data-bs-target="#docToc" data-bs-root-margin="0px 0px -70%" tabindex="0">
+<div class="doc row g-0 flex-grow-1 flex-shrink-0 flex-md-shrink-1 flex-md-nowrap bg-body">
+    <div class="doc-body col-12 col-md" id="docBody" data-bs-spy="scroll" data-bs-target="#docToc" data-bs-root-margin="0px 0px -70%" tabindex="0">
         <article class="px-3 px-md-4 py-4 mx-auto">
             <h1 class="doc-title mb-2">支援</h1>
             <p class="text-body-secondary mb-4">用 Kunigo 有問題時找誰，和 Kunigo 的原始碼在哪裡。</p>
@@ -29,20 +26,20 @@
                         <tbody>
                             <tr>
                                 <td>公司</td>
-                                <td>@(new[] { Model.name }.Where(one => one != "").DefaultIfEmpty("—").First())</td>
+                                <td>@Model.name</td>
                             </tr>
                             <tr>
                                 <td>客服信箱</td>
                                 <td>
-                                    <a href="mailto:@Model.support_email" hidden="@(Model.support_email == "")">@Model.support_email</a>
-                                    <span hidden="@(Model.support_email != "")">—</span>
+                                    <a href="mailto:@Model.support_email" hidden="@string.IsNullOrEmpty(Model.support_email)">@Model.support_email</a>
+                                    <span hidden="@(!string.IsNullOrEmpty(Model.support_email))">—</span>
                                 </td>
                             </tr>
                             <tr>
                                 <td>站台</td>
                                 <td>
-                                    <a href="@Model.site" hidden="@(Model.site == "")">@Model.site</a>
-                                    <span hidden="@(Model.site != "")">—</span>
+                                    <a href="@Model.site" hidden="@string.IsNullOrEmpty(Model.site)">@Model.site</a>
+                                    <span hidden="@(!string.IsNullOrEmpty(Model.site))">—</span>
                                 </td>
                             </tr>
                         </tbody>
@@ -52,13 +49,13 @@
 
             <section class="mb-4" id="source" aria-labelledby="source-title">
                 <h2 class="h2 mb-3" id="source-title">原始碼</h2>
-                <p>Kunigo 是開源軟體，授權是 AGPL-3.0。原始碼在 <a href="@Model.source" target="_blank" rel="noopener">@Model.source</a>。</p>
+                <p>Kunigo 是開源軟體，授權是 AGPL-3.0。原始碼在 <a href="@Kunigo.Areas.Saas.Logic.SupportLogic.Source" target="_blank" rel="noopener">@Kunigo.Areas.Saas.Logic.SupportLogic.Source</a>。</p>
             </section>
         </article>
     </div>
 
     <aside class="doc-toc col-xl-2 d-none d-xl-block px-3 py-4" aria-labelledby="docTocTitle">
-        <h2 class="h6 mb-2" id="docTocTitle">這篇文章</h2>
+        <h2 class="h6 mb-2" id="docTocTitle">本文目錄</h2>
         <nav id="docToc" class="nav nav-pills flex-column">
             <a class="nav-link py-1" href="#contact">聯絡方式</a>
             <a class="nav-link py-1" href="#source">原始碼</a>

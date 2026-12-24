@@ -1,47 +1,39 @@
+@* 案件頁：PM、開發看案件清單，在面板裡跟開發對話、放樣品、問需求、開報價單 *@
 @{
     Layout = "_Layout";
     ViewData["Title"] = "案件";
 }
 
 @section Styles {
-    <link rel="stylesheet" href="~/lib/datatables/dist/css/dataTables.bootstrap5.min.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/Component/StandardPage/StandardPage.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/Component/SplitBar/SplitBar.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/Component/MessageField/MessageField.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/Saas/css/Pm.css" asp-append-version="true" />
 }
 
-@* 案件：照公版，一張單一列（洽詢和訂單）。查詢區、資料表、面板都由公版的程式畫，資料一次只跟站台要畫面上那一頁。 *@
 <div class="container py-3" id="pm"
-     data-list-url="@Url.Action("List")" data-log-url="@Url.Action("Log")" data-act-url="@Url.Action("Act")" data-need-url="@Url.Action("Need")" data-sample-url="@Url.Action("Sample")" data-chat-url="@Url.Action("Chat")">
+     data-options-url="@Url.Action("Options")" data-list-url="@Url.Action("List")" data-log-url="@Url.Action("Log")"
+     data-act-urls='@Json.Serialize(new { sample = Url.Action("Sample"), agree = Url.Action("Agree"), quote = Url.Action("Quote"), chase = Url.Action("Chase"), back = Url.Action("Back"), cancel = Url.Action("Cancel"), restore = Url.Action("Restore"), stop = Url.Action("Stop"), renew = Url.Action("Renew") })'
+     data-need-url="@Url.Action("Need")" data-ask-url="@Url.Action("Ask")" data-sample-url="@Url.Action("Samples")" data-put-url="@Url.Action("Put")" data-chat-url="@Url.Action("Chat")" data-talk-url="@Url.Action("Talk")"
+     data-quote-url="@Url.Action("Quotes")" data-sheet-url="@Url.Action("Sheet")" data-drop-url="@Url.Action("Drop")">
     @Html.AntiForgeryToken()
     <div id="page"></div>
 </div>
-@* 看一張單的面板：程式把它搬到內容區旁邊 *@
 <aside id="panel" class="offcanvas sp-panel" tabindex="-1" aria-label="案件" data-bs-backdrop="false" data-bs-scroll="true"></aside>
 
-@* 面板下面一半：三個分頁，「開發對話」「樣品」「需求」。面板畫好後，程式照這一份放在欄位那一塊的下面，一開始佔面板一半的高度，跟欄位那一塊各自捲，
-   高度不跟著講了幾則、找到幾段變；中間的線（Component/SplitBar）按住可以拖，按正中間那一顆收起這一塊，只留分頁那一列。最上面一列是三個分頁，右邊平常是空的，做不成時寫原因
-   （data-bad 是樣品的網址寫得不對時的，data-lost 是連不上站台時的）。
-   每一頁最下面是共用的打字框（Component/MessageField）。
-   開發對話：中間是 PM 和開發的人來回的每一則（Partials/Index/_Chat）；打字框送出字和檔案。
-   樣品：中間最上面是客戶的網址，底下是放上來的每一個樣品（Partials/Index/_Sample），打字框送出網址或檔案。
-   需求：中間是問過的每一句和找到的需求（Partials/Index/_Need），打字框裡有「放 PLAN」；這個案件還沒有需求時不能打字。
-   三個分頁的內容，打開時和每次送出都跟站台要同一支 *@
 <template id="pmTalkSet">
-    <split-bar keep="case" fold="開發對話、樣品、需求"></split-bar>
-    <section class="d-flex flex-column overflow-hidden bg-body" aria-label="開發對話、樣品、需求">
+    <split-bar keep="case" fold="案件的分頁"></split-bar>
+    <section class="d-flex flex-column overflow-hidden bg-body" aria-label="案件的分頁">
         <div class="flex-shrink-0 d-flex align-items-center gap-3 px-3 border-bottom">
-            <div class="nav nav-underline flex-nowrap flex-shrink-0" role="tablist" aria-label="開發對話、樣品、需求">
+            <div class="nav nav-underline flex-nowrap flex-shrink-0" role="tablist" aria-label="案件的分頁">
                 <button type="button" class="nav-link h-row text-nowrap active" role="tab" id="pmTabChat" aria-controls="pmPaneChat" aria-selected="true">開發對話</button>
                 <button type="button" class="nav-link h-row text-nowrap" role="tab" id="pmTabSample" aria-controls="pmPaneSample" aria-selected="false">樣品</button>
                 <button type="button" class="nav-link h-row text-nowrap" role="tab" id="pmTabNeed" aria-controls="pmPaneNeed" aria-selected="false">需求</button>
+                <button type="button" class="nav-link h-row text-nowrap" role="tab" id="pmTabQuote" aria-controls="pmPaneQuote" aria-selected="false" data-may="quotation">報價</button>
             </div>
-            <span class="sp-cap sp-warn mf-warn text-truncate" id="pmSay" role="status" data-bad="網址要寫整個，例：https://demo.example.com" data-lost="連不上站台，等一下再試"></span>
+            <span class="sp-cap sp-warn mf-warn text-truncate" id="pmSay" role="status"></span>
         </div>
         <div class="flex-fill d-flex flex-column overflow-hidden" id="pmPaneChat" role="tabpanel" aria-labelledby="pmTabChat">
             <div class="flex-fill overflow-auto py-2" id="pmChat" tabindex="0" role="log" aria-label="開發對話"></div>
             <div class="flex-shrink-0 px-3 py-2">
-                <message-field id="pmChatBox" fid="pmText" label="要說的話" placeholder="例：客戶想要先看到預約的那一頁" files></message-field>
+                <message-field id="pmChatBox" fid="pmText" label="訊息內容" placeholder="例：客戶想要先看到預約的那一頁" files></message-field>
             </div>
         </div>
         <div class="flex-fill d-none flex-column overflow-hidden" id="pmPaneSample" role="tabpanel" aria-labelledby="pmTabSample">
@@ -53,20 +45,19 @@
         <div class="flex-fill d-none flex-column overflow-hidden" id="pmPaneNeed" role="tabpanel" aria-labelledby="pmTabNeed">
             <div class="flex-fill overflow-auto py-2" id="pmNeed" tabindex="0" role="log" aria-label="需求"></div>
             <div class="flex-shrink-0 px-3 py-2">
-                <message-field id="pmNeedBox" fid="pmAsk" label="客戶問的事" placeholder="客戶問的事，例：什麼時候可以上線" maxlength="200">
+                <message-field id="pmNeedBox" fid="pmAsk" label="客戶問題" placeholder="客戶問題，例：什麼時候可以上線" maxlength="200">
                     <button type="button" class="btn" id="pmPlan" title="選一個純文字檔，放上來就是這個案件現在的需求"><svg class="sp-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"></path><path d="m17 8-5-5-5 5"></path><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path></svg><span>放 PLAN</span></button>
                 </message-field>
                 <input type="file" class="d-none" id="pmPlanFile" accept=".md,.txt" tabindex="-1" aria-hidden="true" />
             </div>
         </div>
+        <div class="flex-fill d-none flex-column overflow-hidden" id="pmPaneQuote" role="tabpanel" aria-labelledby="pmTabQuote" data-may="quotation">
+            <div class="flex-fill overflow-auto pb-2" id="pmQuote" tabindex="0" aria-label="報價"></div>
+        </div>
     </section>
 </template>
 
 @section Scripts {
-    <script src="~/lib/datatables/dist/js/dataTables.min.js" asp-append-version="true"></script>
-    <script src="~/lib/datatables/dist/js/dataTables.bootstrap5.min.js" asp-append-version="true"></script>
-    <script src="~/Component/StandardPage/StandardPage.js" asp-append-version="true"></script>
-    <script src="~/Component/SplitBar/SplitBar.js" asp-append-version="true"></script>
-    <script src="~/Component/MessageField/MessageField.js" asp-append-version="true"></script>
+    <script src="~/Saas/js/PmQuote.js" asp-append-version="true"></script>
     <script src="~/Saas/js/Pm.js" asp-append-version="true"></script>
 }

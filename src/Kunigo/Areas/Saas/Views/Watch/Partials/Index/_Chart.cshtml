@@ -1,21 +1,21 @@
-@model Kunigo.Areas.Saas.Logic.WatchLogic.Chart
-@* 長條圖：左邊三條橫線的數字、一小格一根長條、底下最左、中間、最右的時間；停在一根上時，mp-tip 寫出它的數字和時間。 *@
+@* 長條圖：一段時間的多少，停在一根上寫出它的數字和時間 *@
+@model Models.Shared.vw_watch
 <div class="mp-plot">
     <div class="mp-lines sp-cap" aria-hidden="true">
-        @foreach (var line in Model.lines)
+        @foreach (var line in Model.lines!)
         {
             <span>@line</span>
         }
     </div>
     <div class="mp-bars">
-        @foreach (var bar in Model.bars)
+        @foreach (var (says, height, when) in Model.bars!.Zip(Model.heights!, Model.whens!))
         {
-            <span class="mp-slot" data-says="@bar.text" data-when="@bar.when"><i class="mp-bar" style="height:@(bar.height)%"></i></span>
+            <span class="mp-slot" data-says="@says" data-when="@when"><i class="mp-bar" style="height:@(height)%"></i></span>
         }
     </div>
 </div>
 <div class="mp-axis sp-cap" aria-hidden="true">
-    @foreach (var time in Model.axis)
+    @foreach (var time in Model.axis!)
     {
         <span>@time</span>
     }

@@ -1,32 +1,36 @@
-@model Kunigo.Areas.Saas.Logic.PmLogic.Samples
-@* 一個案件的樣品。最上面一列是客戶的網址（給過客戶才有，只有 PM 有）：複製、停用；停用後是「重新產生」。
-   底下一個樣品一個 article：第幾版、檔名（或網址）、誰放的、什麼時候；「打開」另開分頁看 Design 那一頁，檔案還有「下載」。
-   新的在上、舊的在下。還沒有樣品時只有中間一行字。 *@
-<div class="d-flex align-items-center gap-2 px-3 pb-2 mb-2 border-bottom" data-may="link" hidden="@(!Model.link.given)">
-    <label class="text-nowrap" for="pmLink">客戶的網址</label>
-    <input type="text" class="form-control" id="pmLink" value="@Model.link.url" readonly disabled="@(!Model.link.on)" />
-    <button type="button" class="btn btn-outline-secondary text-nowrap flex-shrink-0" data-link="copy" hidden="@(!Model.link.on)">複製</button>
-    <button type="button" class="btn btn-outline-secondary text-nowrap flex-shrink-0" data-link="stop" hidden="@(!Model.link.on)">停用</button>
-    <button type="button" class="btn btn-outline-secondary text-nowrap flex-shrink-0" data-link="renew" hidden="@Model.link.on">重新產生</button>
+@* 樣品：PM、開發看一個案件的每一版樣品和客戶的網址 *@
+@model List<Models.Kunigo.vw_pm>
+@{
+    var row = ViewData["case"] as Models.Kunigo.vw_pm;
+    var key = ViewData["key"] as string;
+    var design = Url.Action("Index", "Design", null, Context.Request.Scheme);
+}
+<div class="d-flex align-items-center gap-2 px-3 pb-2 mb-2 border-bottom" data-may="link" hidden="@(row?.given != true)">
+    <label class="text-nowrap" for="pmLink">客戶網址</label>
+    <input type="text" class="form-control" id="pmLink" value="@(key == null ? "停用了，客戶打不開" : $"{design}?key={key}")" readonly disabled="@(key == null)" />
+    <button type="button" class="btn btn-outline-secondary text-nowrap flex-shrink-0" data-link="copy" hidden="@(key == null)">複製</button>
+    <button type="button" class="btn btn-outline-secondary text-nowrap flex-shrink-0" data-link="stop" hidden="@(key == null)">停用</button>
+    <button type="button" class="btn btn-outline-secondary text-nowrap flex-shrink-0" data-link="renew" hidden="@(key != null)">重新產生</button>
 </div>
-@foreach (var one in Model.rows)
+@foreach (var one in Model)
 {
     <article class="d-flex align-items-center gap-3 px-3 py-2">
-        <span class="text-nowrap flex-shrink-0">第 @one.no 版</span>
+        <span class="text-nowrap flex-shrink-0">第 @one.version 版</span>
         <div class="flex-fill overflow-hidden">
             <div class="text-body text-truncate" title="@one.name">@one.name</div>
-            <div class="sp-cap d-flex flex-wrap column-gap-2"><span>@one.who</span><span class="text-nowrap">@one.at</span></div>
+            <div class="sp-cap d-flex flex-wrap column-gap-2"><span>@one.who</span><span class="text-nowrap">@one.at_text</span></div>
         </div>
-        @foreach (var file in one.files)
+        @foreach (var (id, name, size) in one.file_ids!.Zip(one.file_names!, one.file_sizes!))
         {
-            <a class="btn btn-outline-secondary square-control-lg flex-shrink-0" href="@Url.Action("File", new { id = file.id })" download="@file.name" aria-label="下載 @file.name" title="下載，@file.size">
+            <a class="btn btn-outline-secondary d-inline-flex align-items-center gap-1 text-nowrap flex-shrink-0" href="@Url.Action("File", new { id = id })" download="@name" aria-label="下載 @name" title="下載，@size">
                 <svg class="sp-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"></path><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="m7 10 5 5 5-5"></path></svg>
+                <span>下載</span>
             </a>
         }
-        <a class="btn btn-outline-secondary d-inline-flex align-items-center gap-1 text-nowrap flex-shrink-0" href="@one.open" target="_blank" rel="noopener">
+        <a class="btn btn-outline-secondary d-inline-flex align-items-center gap-1 text-nowrap flex-shrink-0" href="@($"{design}?case={row?.id}&v={one.version}")" target="_blank" rel="noopener">
             <svg class="sp-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></svg>
             <span>打開</span>
         </a>
     </article>
 }
-<div class="px-3 py-5 text-center sp-cap" hidden="@Model.some">@Model.empty</div>
+<div class="px-3 py-5 text-center sp-cap" hidden="@(Model.Count > 0)">還沒有樣品；程式設計師做好會放在這裡</div>

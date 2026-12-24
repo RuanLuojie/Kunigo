@@ -1,0 +1,27 @@
+@* 防火牆表單：管理員新增、移除雲端機房，下面列出每一條偵測規則 *@
+@model List<Models.Shared.vw_ip_range>
+<form id="FormDataFirewall" method="post" asp-action="SaveClouds" autocomplete="off">
+    <section class="card mb-3" data-name="雲端機房">
+        <div class="card-header d-flex flex-wrap align-items-center gap-3 sp-head">
+            <h2 class="fs-body fw-semibold m-0 text-nowrap">雲端機房</h2>
+            <span class="me-auto sp-cap">從這幾家網路來、又有可疑動作的，擋得比較快；正常登入使用的不擋</span>
+            <button type="button" class="btn btn-outline-secondary d-inline-flex align-items-center gap-1 text-nowrap" data-add="#cloudNew" data-into="#clouds">
+                <i data-lucide="plus" aria-hidden="true"></i><span>新增</span>
+            </button>
+        </div>
+        <ul class="list-unstyled m-0 cp-list" id="clouds" data-order="@string.Join(",", Model.Select(row => row.id))">
+            @foreach (var one in Model)
+            {
+                @await Html.PartialAsync("Partials/Index/_Cloud", one)
+            }
+        </ul>
+        <div class="card-body sp-cap cp-blank">還沒有雲端機房</div>
+        <template id="cloudNew">
+            @await Html.PartialAsync("Partials/Index/_Cloud", new Models.Shared.vw_ip_range { id = 0 })
+        </template>
+    </section>
+
+    <div data-live="@Url.Action("Rules")">
+        @await Html.PartialAsync("Partials/Index/_Rules", (List<Models.Shared.vw_firewall>)ViewData["rules"]!)
+    </div>
+</form>

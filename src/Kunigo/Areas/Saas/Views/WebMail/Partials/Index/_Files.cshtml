@@ -1,15 +1,14 @@
-@model Kunigo.Areas.Saas.Logic.WebMailLogic.FileList
-@* WebMail 一封信、一份草稿的附件那一列：一個附件一顆按鈕，寫檔名和大小，按了下載；草稿的每一個右邊多一顆移除（data-do 是要做的事，data-id 是哪一個附件）。
-   data-count 是有幾個：沒有附件時這一列不佔位置。 *@
-<div class="wm-files" data-count="@Model.rows.Count">
-    @foreach (var one in Model.rows)
+@* 附件列：讓公司人員下載一封信的附件，草稿的可以移除 *@
+@model List<Models.Shared.vw_mail>
+<div class="wm-files" data-count="@Model.Count">
+    @foreach (var one in Model)
     {
         <span class="wm-file">
-            <a class="btn btn-outline-secondary d-inline-flex align-items-center gap-1" href="@Url.Action("Download", new { id = one.id })" download="@one.name" title="下載 @one.name">
-                <i data-lucide="paperclip" aria-hidden="true"></i><span class="text-truncate">@one.name</span><span class="sp-cap text-nowrap">@one.size</span>
+            <a class="btn btn-outline-secondary d-inline-flex align-items-center gap-1" href="@Url.Action("Download", new { id = one.id })" download="@one.subject" title="下載 @one.subject">
+                <i data-lucide="paperclip" aria-hidden="true"></i><span class="text-truncate">@one.subject</span><span class="sp-cap text-nowrap">@one.size_text</span>
             </a>
-            <span hidden="@(!Model.edit)">
-                <button type="button" class="btn btn-outline-secondary border-0" data-do="detach" data-id="@one.id" title="移除" aria-label="移除 @one.name">
+            <span hidden="@(ViewData["edit"] is not true)">
+                <button type="button" class="btn btn-outline-secondary border-0" data-detach="@one.id" title="移除" aria-label="移除 @one.subject">
                     <i data-lucide="x" aria-hidden="true"></i>
                 </button>
             </span>

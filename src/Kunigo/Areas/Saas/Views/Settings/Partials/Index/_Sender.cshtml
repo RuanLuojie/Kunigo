@@ -1,23 +1,24 @@
-@model Kunigo.Areas.Saas.Logic.SettingsLogic.SenderItem
+@* 寄件服務：一個寄件服務的名稱、種類、啟用和展開後的欄位 *@
+@model Models.Shared.vw_sender
 @{
-    var id = "sender-" + Model.key;
-    var name = "senders[" + Model.key + "]";
+    var key = Model.id == 0 ? "__key__" : string.Concat(Model.id);
+    var id = "sender-" + key;
+    var name = "senders[" + key + "]";
 }
-@* 一個寄件服務：一列是第幾個、名稱、種類、啟用著嗎；點那一列，底下展開它的欄位，最後兩列是順序和移除。
-   只出現選到的種類要填的欄位：另一種的那一組（fieldset）停用著，不出現也不送出。 *@
-<li class="cp-item" data-key="@Model.key">
-    <input type="hidden" name="senders.Index" value="@Model.key" />
-    <input type="hidden" name="@(name).id" value="@Model.row.id" />
-    <details open="@Model.open">
+<li class="cp-item" data-key="@key">
+    <input type="hidden" name="senders.Index" value="@key" />
+    <input type="hidden" name="@(name).id" value="@Model.id" />
+    <details open="@(Model.id == 0)">
         <summary class="cp-row px-3 py-2">
             <span class="row g-2 align-items-center">
                 <span class="col">
                     <span class="d-flex align-items-baseline gap-2">
                         <span class="sp-cap cp-no"></span>
-                        <span class="cp-title" id="@(id)-title" data-blank="（還沒有名稱）">@Model.row.name</span>
+                        <span class="cp-title" id="@(id)-title" data-blank="（還沒有名稱）">@Model.name</span>
                     </span>
                     <span class="sp-cap cp-under d-flex column-gap-3">
                         <span data-kind="resend">Resend</span>
+                        <span data-kind="resend" class="@(Model.link == "refused" ? "sp-warn" : null)">@(Model.link switch { "on" => "已連接", "refused" => "要重新連接", _ => "未連接" })</span>
                         <span data-kind="smtp">SMTP</span>
                         <span data-item-when="on">啟用中</span>
                         <span data-item-when="off">停用</span>
@@ -41,7 +42,7 @@
                     </div>
                     <div class="col-12 col-md-5">
                         <label class="form-check form-switch sp-switch m-0">
-                            <input class="form-check-input cp-live" type="checkbox" role="switch" id="@(id)-active" name="@(name).is_active" value="true" checked="@Model.row.is_active" />
+                            <input class="form-check-input cp-live" type="checkbox" role="switch" id="@(id)-active" name="@(name).is_active" value="true" checked="@Model.is_active" />
                         </label>
                     </div>
                 </div>
@@ -54,7 +55,7 @@
                         <div class="sp-cap">清單上和紀錄裡顯示的名字</div>
                     </div>
                     <div class="col-12 col-md-5">
-                        <input class="form-control" type="text" autocomplete="off" spellcheck="false" maxlength="100" id="@(id)-name" name="@(name).name" value="@Model.row.name" data-echo="#@(id)-title" />
+                        <input class="form-control" type="text" autocomplete="off" spellcheck="false" maxlength="100" id="@(id)-name" name="@(name).name" value="@Model.name" data-echo="#@(id)-title" />
                     </div>
                 </div>
             </div>
@@ -66,7 +67,7 @@
                         <div class="sp-cap">有 Resend 帳號選 Resend；用公司自己的郵件伺服器選 SMTP</div>
                     </div>
                     <div class="col-12 col-md-5">
-                        <combo-field class="cp-kind" name="@(name).type" fid="@(id)-type" label="種類" value="@Model.row.type" data-was="@Model.row.type" empty="請選擇">
+                        <combo-field class="cp-kind" name="@(name).type" fid="@(id)-type" label="種類" value="@Model.type" data-was="@Model.type" empty="請選擇">
                             <option value="resend">Resend</option>
                             <option value="smtp">SMTP（自己的郵件伺服器）</option>
                         </combo-field>
@@ -74,22 +75,37 @@
                 </div>
             </div>
 
-            <fieldset data-kind="resend" disabled="@(Model.row.type != "resend")">
+            <fieldset data-kind="resend" disabled="@(Model.type != "resend")">
                 <div class="cp-row px-3 py-2">
                     <div class="row g-2 align-items-center">
                         <div class="col-12 col-md-7">
-                            <label class="d-block" for="@(id)-key">API 金鑰</label>
-                            <div class="sp-cap">Resend › API Keys › Create API Key 建立一把；儲存後不再顯示</div>
+                            <div>連接</div>
+                            @switch (Model.link)
+                            {
+                                case "on":
+                                    <div class="sp-cap">已連接，用這個 Resend 帳號寄信</div>
+                                    break;
+                                case "refused":
+                                    <div class="sp-cap sp-warn d-flex align-items-center gap-1"><i data-lucide="triangle-alert" aria-hidden="true"></i><span>要重新連接：@Model.link_reason</span></div>
+                                    break;
+                                case "none":
+                                    <div class="sp-cap">未連接：到 Resend 登入、同意，回到這一頁就連上，不用填 API 金鑰</div>
+                                    break;
+                                default:
+                                    <div class="sp-cap">儲存後才能連接</div>
+                                    break;
+                            }
                         </div>
                         <div class="col-12 col-md-5">
-                            <input class="form-control" type="password" autocomplete="new-password" maxlength="500" id="@(id)-key" name="@(name).secret"
-                                   placeholder="@(new[] { null, "已設定，要更換才填" }[Convert.ToInt32(Model.row.has_secret && Model.row.type == "resend")])" />
+                            <button type="button" class="btn btn-outline-secondary d-inline-flex align-items-center gap-1 text-nowrap" data-post="@Url.Action("Connect", new { type = "resend", id = Model.id })" disabled="@(Model.link == null)">
+                                <i data-lucide="plug" aria-hidden="true"></i><span>@(Model.link is "on" or "refused" ? "重新連接" : "連接 Resend")</span>
+                            </button>
                         </div>
                     </div>
                 </div>
             </fieldset>
 
-            <fieldset data-kind="smtp" disabled="@(Model.row.type != "smtp")">
+            <fieldset data-kind="smtp" disabled="@(Model.type != "smtp")">
                 <div class="cp-row px-3 py-2">
                     <div class="row g-2 align-items-center">
                         <div class="col-12 col-md-7">
@@ -97,7 +113,7 @@
                             <div class="sp-cap">郵件伺服器的位址，郵件伺服器的設定說明裡寫的「SMTP 伺服器」</div>
                         </div>
                         <div class="col-12 col-md-5">
-                            <input class="form-control font-monospace" type="text" autocomplete="off" spellcheck="false" maxlength="255" id="@(id)-host" name="@(name).host" value="@Model.row.host" placeholder="mail.example.com" />
+                            <input class="form-control font-monospace" type="text" autocomplete="off" spellcheck="false" maxlength="255" id="@(id)-host" name="@(name).host" value="@Model.host" placeholder="mail.example.com" />
                         </div>
                     </div>
                 </div>
@@ -109,7 +125,7 @@
                             <div class="sp-cap">照郵件伺服器的設定說明選；沒寫就選 587</div>
                         </div>
                         <div class="col-12 col-md-5">
-                            <combo-field name="@(name).port" fid="@(id)-port" label="埠" value="@Model.row.port" data-was="@Model.row.port" empty="請選擇">
+                            <combo-field name="@(name).port" fid="@(id)-port" label="埠" value="@Model.port" data-was="@Model.port" empty="請選擇">
                                 <option value="587">587（STARTTLS）</option>
                                 <option value="465">465（SSL）</option>
                             </combo-field>
@@ -124,7 +140,7 @@
                             <div class="sp-cap">登入郵件伺服器的帳號，通常就是寄件的信箱；伺服器不用登入就留空</div>
                         </div>
                         <div class="col-12 col-md-5">
-                            <input class="form-control font-monospace" type="text" autocomplete="off" spellcheck="false" maxlength="255" id="@(id)-user" name="@(name).username" value="@Model.row.username" />
+                            <input class="form-control font-monospace" type="text" autocomplete="off" spellcheck="false" maxlength="255" id="@(id)-user" name="@(name).username" value="@Model.username" />
                         </div>
                     </div>
                 </div>
@@ -136,8 +152,8 @@
                             <div class="sp-cap">登入郵件伺服器的密碼；儲存後不再顯示</div>
                         </div>
                         <div class="col-12 col-md-5">
-                            <input class="form-control" type="password" autocomplete="new-password" maxlength="500" id="@(id)-password" name="@(name).secret"
-                                   placeholder="@(new[] { null, "已設定，要更換才填" }[Convert.ToInt32(Model.row.has_secret && Model.row.type == "smtp")])" />
+                            <input class="form-control" type="password" autocomplete="new-password" maxlength="500" id="@(id)-password" name="@(name).secret_plain"
+                                   placeholder="@(Model.has_secret == true && Model.type == "smtp" ? "已設定，要更換才填" : null)" />
                         </div>
                     </div>
                 </div>

@@ -1,7 +1,4 @@
-/* MessageField.css｜<message-field> 的樣子
-   整個是一個大圓角的框：加上去的檔案、字、底下一列圓的按鈕，由上往下；框的圓角 = 裡面圓鈕的半徑 + 框的內距。
-   顏色、字級、高度取 Layout.css 的代幣。 */
-
+/* <message-field> 樣式：檔案、字和按鈕在同一個大圓角框裡的打字框 */
 message-field {
     --mf-ctl: var(--control-lg);
     --mf-pad: .5rem;
@@ -18,7 +15,7 @@ message-field {
 
 message-field:focus-within,
 message-field.mf-over {
-    border-color: var(--accent);
+    border-color: var(--accent-text);
 }
 
 message-field.mf-over {
@@ -34,7 +31,6 @@ message-field [hidden] {
     display: none !important;
 }
 
-/* 打字那一格：框線和底色都是外面那一個框的；一行起，最多 8 行 */
 .mf-text {
     display: block;
     width: 100%;
@@ -58,7 +54,6 @@ message-field [hidden] {
     cursor: not-allowed;
 }
 
-/* 底下那一列 */
 .mf-bar {
     display: flex;
     align-items: center;
@@ -86,7 +81,6 @@ message-field [hidden] {
     font-size: var(--text-desc);
 }
 
-/* 做不成的原因前面的圖示：有字才有；頁面寫在框外面的原因用同一個類別 */
 .mf-warn:not(:empty)::before {
     content: '';
     display: inline-block;
@@ -98,7 +92,6 @@ message-field [hidden] {
     mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 8v4M12 16h.01'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
-/* 圓的按鈕，和這一頁自己的按鈕（圖示加文字，兩頭是圓的）：同一個高度、同一個底色 */
 .mf-btn,
 .mf-own > .btn {
     --bs-btn-border-width: 0;
@@ -124,7 +117,8 @@ message-field [hidden] {
     white-space: nowrap;
 }
 
-.mf-btn {
+.mf-btn,
+.mf-own > .mf-btn {
     width: var(--mf-ctl);
     padding: 0;
 }
@@ -145,14 +139,12 @@ message-field [hidden] {
     flex: none;
 }
 
-/* 不能打字時框是淡灰底：裡面還能按的按鈕換成框平常的底色，看得出來能按 */
 message-field[disabled] .mf-own > .btn {
     --bs-btn-bg: var(--bg-panel);
     --bs-btn-hover-bg: var(--bg-panel);
     --bs-btn-active-bg: var(--bg-panel);
 }
 
-/* 送出：有內容時深色底；沒有內容時跟「＋」一樣淡；送出中圖示換成轉圈 */
 .mf-send {
     --bs-btn-color: var(--fg-on-accent);
     --bs-btn-bg: var(--fg);
@@ -169,7 +161,6 @@ message-field[save] .mf-send > [data-icon="send"],
     display: none;
 }
 
-/* 加上去的檔案：一個一塊，放不下就換行，多的時候在這裡捲 */
 .mf-files {
     display: flex;
     flex-wrap: wrap;
@@ -250,7 +241,6 @@ message-field[save] .mf-send > [data-icon="send"],
     color: var(--fg);
 }
 
-/* 送出去的圖片：在對話、留言裡，高度固定，照原本的比例 */
 .mf-sent {
     display: block;
     width: auto;
@@ -262,7 +252,6 @@ message-field[save] .mf-send > [data-icon="send"],
     object-fit: contain;
 }
 
-/* 用手指操作：按鈕 44；字用大一階的，手機的瀏覽器點進小字的框會把畫面放大 */
 @media (pointer: coarse) {
     message-field {
         --mf-ctl: var(--touch);

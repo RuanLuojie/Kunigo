@@ -1,0 +1,123 @@
+Kunigo 用到的別人的東西
+=======================
+
+Kunigo 自己的程式照 LICENSE（AGPL-3.0）。下面這些是別人的，照它們自己的授權。
+發布的那一包裡，licenses 資料夾放套件自己附的授權全文。
+
+
+搜尋用的模型：bin/Kunigo/Vector
+-------------------------------
+
+EmbeddingGemma 300M（Google）。Gemma is provided under and subject to the Gemma Terms of Use found at gemma.ai/resources/terms
+條款全文在那個資料夾的 GEMMA_TERMS.md，使用限制在 GEMMA_PROHIBITED_USE.md；用 Kunigo、把 Kunigo 給別人，都要遵守。
+
+
+IP 的國家、網路資料：bin/Kunigo.EdgeJob/Range
+----------------------------------------------
+
+IP to Country Lite、IP to ASN Lite，DB-IP（https://db-ip.com），CC BY 4.0（https://creativecommons.org/licenses/by/4.0/）
+
+
+常見密碼清單：database/Postgres/databases/shared/schemas/common_password/seed
+-----------------------------------------------------------------------------
+
+SecLists 的 100k-most-used-passwords-NCSC.txt，MIT，授權全文在同一個資料夾的 LICENSE
+
+
+網頁用的：bin/Kunigo/wwwroot/lib，每一個資料夾裡有它自己的授權全文
+--------------------------------------------------------------------
+
+Bootstrap、jQuery、DataTables（MIT）；Lucide（ISC）；IBM Plex Sans、IBM Plex Mono、Noto Sans TC（SIL Open Font License 1.1）
+
+
+.NET 的套件
+-----------
+
+MIT，© Microsoft Corporation：
+- Microsoft.EntityFrameworkCore
+- Microsoft.EntityFrameworkCore.Abstractions
+- Microsoft.EntityFrameworkCore.Relational
+- Microsoft.Extensions.Caching.Abstractions
+- Microsoft.Extensions.Caching.Memory
+- Microsoft.Extensions.Configuration
+- Microsoft.Extensions.Configuration.Abstractions
+- Microsoft.Extensions.Configuration.Binder
+- Microsoft.Extensions.Configuration.CommandLine
+- Microsoft.Extensions.Configuration.EnvironmentVariables
+- Microsoft.Extensions.Configuration.FileExtensions
+- Microsoft.Extensions.Configuration.Json
+- Microsoft.Extensions.Configuration.UserSecrets
+- Microsoft.Extensions.DependencyInjection
+- Microsoft.Extensions.DependencyInjection.Abstractions
+- Microsoft.Extensions.Diagnostics
+- Microsoft.Extensions.Diagnostics.Abstractions
+- Microsoft.Extensions.FileProviders.Abstractions
+- Microsoft.Extensions.FileProviders.Physical
+- Microsoft.Extensions.FileSystemGlobbing
+- Microsoft.Extensions.Hosting
+- Microsoft.Extensions.Hosting.Abstractions
+- Microsoft.Extensions.Http
+- Microsoft.Extensions.Logging
+- Microsoft.Extensions.Logging.Abstractions
+- Microsoft.Extensions.Logging.Configuration
+- Microsoft.Extensions.Logging.Console
+- Microsoft.Extensions.Logging.Debug
+- Microsoft.Extensions.Logging.EventLog
+- Microsoft.Extensions.Logging.EventSource
+- Microsoft.Extensions.Options
+- Microsoft.Extensions.Options.ConfigurationExtensions
+- Microsoft.Extensions.Primitives
+- Microsoft.ML.OnnxRuntime
+- Microsoft.ML.OnnxRuntime.Managed
+- Microsoft.ML.Tokenizers
+- System.Diagnostics.EventLog
+- System.Numerics.Tensors
+- System.Security.Cryptography.Pkcs
+
+MIT，© .NET Foundation and Contributors：
+- MailKit
+- MimeKit
+- MimeKit.Core
+- MimeKit.Cryptography
+
+MIT，© Legion of the Bouncy Castle Inc. 2000-2026（https://www.bouncycastle.org）：
+- BouncyCastle.Cryptography
+
+PostgreSQL License，Copyright (c) 2002-2025, Npgsql：
+- Npgsql
+- Npgsql.EntityFrameworkCore.PostgreSQL
+
+BSD-3-Clause，Copyright 2008 Google Inc.：
+- Google.Protobuf
+
+
+MIT License
+-----------
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+
+PostgreSQL License
+------------------
+
+Permission to use, copy, modify, and distribute this software and its documentation for any purpose, without fee, and without a written agreement is hereby granted, provided that the above copyright notice and this paragraph and the following two paragraphs appear in all copies.
+
+IN NO EVENT SHALL NPGSQL BE LIABLE TO ANY PARTY FOR DIRECT, INDIRECT, SPECIAL, INCIDENTAL, OR CONSEQUENTIAL DAMAGES, INCLUDING LOST PROFITS, ARISING OUT OF THE USE OF THIS SOFTWARE AND ITS DOCUMENTATION, EVEN IF NPGSQL HAS BEEN ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+NPGSQL SPECIFICALLY DISCLAIMS ANY WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE. THE SOFTWARE PROVIDED HEREUNDER IS ON AN "AS IS" BASIS, AND NPGSQL HAS NO OBLIGATIONS TO PROVIDE MAINTENANCE, SUPPORT, UPDATES, ENHANCEMENTS, OR MODIFICATIONS.
+
+
+BSD-3-Clause License
+--------------------
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+
+    * Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+    * Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+    * Neither the name of Google Inc. nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.

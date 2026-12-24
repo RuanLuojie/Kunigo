@@ -1,14 +1,15 @@
 'use strict';
 
-// 刪除確認：標記在 Areas/Saas/Views/Shared/_Confirm.cshtml，樣子全是 Bootstrap 的。
-
 (function () {
-    // 你正在「verb」kind target note；more 是連帶影響（沒有就不佔一行）；輸入 word 才按得下 act。
+    const role = (name) => document.querySelector('#confirmDialog [data-confirm-role="' + name + '"]');
+
+    // 確認：做了找不回來的事，打一次指定的字才按得下
     window.askConfirm = function (ask) {
         const dialog = document.getElementById('confirmDialog');
-        const role = (name) => dialog.querySelector('[data-confirm-role="' + name + '"]');
+        const box = bootstrap.Modal.getOrCreateInstance(dialog);
         const word = role('input');
         const go = role('go');
+        let agreed = false;
 
         ['action', 'verb', 'kind', 'target', 'note', 'more', 'word', 'act'].forEach((name) => {
             role(name).textContent = ask[name] || '';
@@ -17,14 +18,9 @@
         word.value = '';
         go.disabled = true;
         word.oninput = () => { go.disabled = word.value !== ask.word; };
-        word.onkeydown = (event) => {
-            [event.key === 'Enter' && !go.disabled].filter((ready) => ready).forEach(() => go.click());
-        };
-        go.onclick = () => {
-            bootstrap.Modal.getOrCreateInstance(dialog).hide();
-            ask.run();
-        };
+        word.form.onsubmit = (event) => { event.preventDefault(); agreed = true; box.hide(); };
         dialog.addEventListener('shown.bs.modal', () => word.focus(), { once: true });
-        bootstrap.Modal.getOrCreateInstance(dialog).show();
+        dialog.addEventListener('hidden.bs.modal', () => { if (agreed) ask.run(); }, { once: true });
+        box.show();
     };
 })();

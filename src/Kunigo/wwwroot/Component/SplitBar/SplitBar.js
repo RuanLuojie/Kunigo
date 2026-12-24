@@ -1,18 +1,19 @@
 'use strict';
 
-// SplitBar.js｜<split-bar>：上下兩塊中間的線，按住拖調兩塊的高度，按正中間那一顆收起下面那一塊、再按打開
-//
-// 放在兩塊的中間：<div>上面</div><split-bar keep="case" fold="信的內容"></split-bar><section>下面</section>
-//   keep：記在這台瀏覽器的名稱；同一個名稱的下次打開還是上次的高度、有沒有收起
-//   fold：下面那一塊叫什麼，寫在按鈕的名稱上（例：收起信的內容）
-// 收起時下面那一塊只留最上面那一列（它的第一個元素），按那一列也打開
-// 鍵盤：焦點在線上時，上下鍵一次調 5%
 (function () {
     const least = 96;
 
+    // <split-bar>：上下兩塊中間的分隔線，拖曳改高度、可收起下面那一塊
     class SplitBar extends HTMLElement {
+        // 放進畫面：畫出分隔線
         connectedCallback() {
             if (this.firstChild) return;
+            if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => this.Draw(), { once: true });
+            else this.Draw();
+        }
+
+        // 畫出來：照上次的高度和收起狀態，接上拖曳、鍵盤和收起
+        Draw() {
             this.innerHTML = '<div class="sb-grab" role="separator" aria-orientation="horizontal" aria-label="調整高度" aria-valuemin="0" aria-valuemax="100" tabindex="0"></div>' +
                 '<button type="button" class="sb-fold"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>';
             this.grab = this.firstElementChild;
@@ -47,15 +48,17 @@
             });
         }
 
-        // 上次的高度（下面那一塊佔幾 %）和有沒有收起
+        // 上次的樣子：上次的高度（下面那一塊佔幾 %）和有沒有收起
         Kept() {
             try { return { share: 50, low: false, ...JSON.parse(localStorage.getItem('split:' + this.getAttribute('keep'))) }; } catch { return { share: 50, low: false }; }
         }
 
+        // 記住：記下現在的高度和有沒有收起
         Keep() {
             localStorage.setItem('split:' + this.getAttribute('keep'), JSON.stringify({ share: this.share, low: this.hasAttribute('folded') }));
         }
 
+        // 高度：下面那一塊佔幾 %
         Size(share) {
             this.share = share;
             this.nextElementSibling.style.setProperty('--split', share + '%');
@@ -70,6 +73,7 @@
             this.Size(Math.max(parseFloat(getComputedStyle(below).minHeight), Math.min(room - least, height)) / this.parentElement.clientHeight * 100);
         }
 
+        // 收起：收起或打開下面那一塊
         Fold(low) {
             this.toggleAttribute('folded', low);
             const name = (low ? '打開' : '收起') + this.getAttribute('fold');

@@ -1,47 +1,48 @@
-@model Kunigo.Areas.Saas.Logic.WebMailLogic.Letter
-@* WebMail 右邊看一封信，排法照 Outlook：最上面一列左邊是「回覆」「全部回覆」「轉寄」，右邊是旗標、刪除、「⋯」三顆圖示；
-   底下左邊是人的圖示，右邊：寄件者（同一行最右邊是時間）、收件者、副本（有才有這一行）、密件副本（自己寄的信、有才有這一行）、主旨（寄出的信在主旨下面寫狀態）、這封信的分類；再一列附件（_Files）；再底下是內文：有 html 版的照信的格式顯示（<rich-view>，信裡的程式不跑、連結在新分頁打開），只有純文字的照原本的換行顯示。
-   還沒選信時只有一句話。「回覆」「全部回覆」收到的信才有；這三顆屬於表單 wmNew，value 是這一封的編號。
-   右邊三顆和選單裡的每一項：data-do 是要做的事（mark 記一筆、move 搬到一個信件匣），其他 data- 是要送的值；data-then="leave" 是做完這封信就不在右邊了，沒有的做完重新畫這一封（不記看過了）。
-   「⋯」的第一項：已讀的信是「標成未讀取」、未讀的信是「標成已讀取」（收到的信才有）。收到的信多一項「用寄件者建立規則」（data-rule-from 是這一封的編號）：打開設定的「規則」，新增的表單填好這封信的寄件者。「移動到」的子資料夾往右縮一格（--wm-depth 是第幾層）。
-   在刪除的郵件裡，刪除那一顆按了先出現「永久刪除，不能復原」。
-   窄螢幕最上面那一列的按鈕只有圖示，最左邊多一顆「返回」：右邊收起來，回到清單。 *@
-<div class="m-auto p-3 sp-cap" hidden="@(!Model.none)">選一封信來看</div>
+@* 看信：讓公司人員看一封信，回覆、轉寄、旗標、分類、搬動、刪除 *@
+@model Models.Shared.vw_mail
+@{
+    var letter = Model ?? new Models.Shared.vw_mail();
+    var menu = ViewData["menu"] as List<Models.Shared.vw_mail> ?? [];
+    var files = ViewData["files"] as List<Models.Shared.vw_mail> ?? [];
+    var flagged = letter.flag == "flag";
+    var unread = letter.state == "unread";
+}
+<div class="m-auto p-3 sp-cap" hidden="@(Model != null)">選一封信來看</div>
 
-<div class="flex-shrink-0 border-bottom" hidden="@Model.none">
-    <div class="d-flex align-items-center gap-1 p-2">
+<div class="flex-shrink-0 border-bottom" hidden="@(Model == null)">
+    <div class="d-flex flex-wrap align-items-center gap-1 p-2">
         <div class="d-md-none">
             <button type="button" class="btn btn-outline-secondary" data-back title="返回" aria-label="返回">
                 <i data-lucide="chevron-left" aria-hidden="true"></i>
             </button>
         </div>
-        <div class="wm-acts" hidden="@(Model.type != "received")">
-            <button type="submit" form="wmNew" name="reply" value="@Model.id" class="btn btn-outline-secondary d-inline-flex align-items-center gap-1 text-nowrap" title="回覆" aria-label="回覆">
+        <div class="wm-acts" hidden="@(letter.type != "received")">
+            <button type="submit" form="wmNew" name="reply" value="@letter.id" class="btn btn-outline-secondary d-inline-flex align-items-center gap-1 text-nowrap" title="回覆" aria-label="回覆">
                 <i data-lucide="reply" aria-hidden="true"></i><span class="d-none d-md-inline">回覆</span>
             </button>
-            <button type="submit" form="wmNew" name="all" value="@Model.id" class="btn btn-outline-secondary d-inline-flex align-items-center gap-1 text-nowrap" title="全部回覆" aria-label="全部回覆">
+            <button type="submit" form="wmNew" name="all" value="@letter.id" class="btn btn-outline-secondary d-inline-flex align-items-center gap-1 text-nowrap" title="全部回覆" aria-label="全部回覆">
                 <i data-lucide="reply-all" aria-hidden="true"></i><span class="d-none d-md-inline">全部回覆</span>
             </button>
         </div>
-        <button type="submit" form="wmNew" name="forward" value="@Model.id" class="btn btn-outline-secondary d-inline-flex align-items-center gap-1 text-nowrap" title="轉寄" aria-label="轉寄">
+        <button type="submit" form="wmNew" name="forward" value="@letter.id" class="btn btn-outline-secondary d-inline-flex align-items-center gap-1 text-nowrap" title="轉寄" aria-label="轉寄">
             <i data-lucide="forward" aria-hidden="true"></i><span class="d-none d-md-inline">轉寄</span>
         </button>
 
         <div class="ms-auto d-flex align-items-center gap-1">
-            <button type="button" class="btn btn-outline-secondary border-0 wm-flagger" data-do="mark" data-id="@Model.id" data-what="@Model.flag" aria-pressed="@Model.flagged" title="旗標" aria-label="旗標">
+            <button type="button" class="btn btn-outline-secondary border-0 wm-flagger" data-do="@(flagged ? "unflag" : "flag")" data-id="@letter.id" aria-pressed="@(flagged ? "true" : "false")" title="旗標" aria-label="旗標">
                 <i data-lucide="flag" aria-hidden="true"></i>
             </button>
-            <div hidden="@Model.deleted">
-                <button type="button" class="btn btn-outline-secondary border-0" data-do="move" data-id="@Model.id" data-box="deleted" data-then="leave" title="刪除" aria-label="刪除">
+            <div hidden="@(letter.box == "deleted")">
+                <button type="button" class="btn btn-outline-secondary border-0" data-do="delete" data-id="@letter.id" data-then="leave" title="刪除" aria-label="刪除">
                     <i data-lucide="trash-2" aria-hidden="true"></i>
                 </button>
             </div>
-            <div class="dropdown" hidden="@(!Model.deleted)">
+            <div class="dropdown" hidden="@(letter.box != "deleted")">
                 <button type="button" class="btn btn-outline-secondary border-0" data-bs-toggle="dropdown" aria-expanded="false" title="刪除" aria-label="刪除">
                     <i data-lucide="trash-2" aria-hidden="true"></i>
                 </button>
                 <ul class="dropdown-menu dropdown-menu-end">
-                    <li><button type="button" class="dropdown-item sp-warn" data-do="move" data-id="@Model.id" data-box="gone" data-then="leave">永久刪除，不能復原</button></li>
+                    <li><button type="button" class="dropdown-item sp-warn" data-do="delete" data-gone="@letter.id" data-then="leave">永久刪除，不能復原</button></li>
                 </ul>
             </div>
             <div class="dropdown">
@@ -49,26 +50,19 @@
                     <i data-lucide="ellipsis" aria-hidden="true"></i>
                 </button>
                 <ul class="dropdown-menu dropdown-menu-end wm-menu">
-                    <li hidden="@(Model.type != "received")"><button type="button" class="dropdown-item" data-do="mark" data-id="@Model.id" data-what="@Model.seen">@Model.seen_text</button></li>
-                    <li hidden="@Model.junk"><button type="button" class="dropdown-item" data-do="move" data-id="@Model.id" data-box="junk" data-then="leave">垃圾郵件</button></li>
-                    <li hidden="@(!Model.junk)"><button type="button" class="dropdown-item" data-do="move" data-id="@Model.id" data-box="inbox" data-then="leave">不是垃圾郵件</button></li>
-                    <li hidden="@(Model.type != "received")"><button type="button" class="dropdown-item" data-rule-from="@Model.id">用寄件者建立規則</button></li>
+                    <li hidden="@(letter.type != "received")"><button type="button" class="dropdown-item" data-do="@(unread ? "read" : "unread")" data-id="@letter.id">@(unread ? "標成已讀取" : "標成未讀取")</button></li>
+                    <li hidden="@(letter.box == "junk")"><button type="button" class="dropdown-item" data-do="junk" data-id="@letter.id" data-then="leave">垃圾郵件</button></li>
+                    <li hidden="@(letter.box != "junk")"><button type="button" class="dropdown-item" data-do="unjunk" data-id="@letter.id" data-then="leave">不是垃圾郵件</button></li>
+                    <li hidden="@(letter.type != "received")"><button type="button" class="dropdown-item" data-rule-from="@letter.id">用寄件者建立規則</button></li>
                     <li><h2 class="dropdown-header">移動到</h2></li>
-                    @foreach (var one in Model.moves)
-                    {
-                        <li>
-                            <button type="button" class="dropdown-item wm-folder d-flex align-items-center gap-2" style="--wm-depth: @one.depth" data-do="move" data-id="@Model.id" data-box="@one.code" data-then="leave">
-                                <i data-lucide="@one.icon" aria-hidden="true"></i><span class="text-truncate">@one.name</span>
-                            </button>
-                        </li>
-                    }
+                    @await Html.PartialAsync("Partials/Index/_Places", menu.Where(row => row.type == "letter_box").ToList())
                     <li><h2 class="dropdown-header">分類</h2></li>
-                    @foreach (var tag in Model.tags)
+                    @foreach (var tag in menu.Where(row => row.type == "letter_tag"))
                     {
                         <li>
-                            <button type="button" class="dropdown-item d-flex align-items-center gap-2" data-do="mark" data-id="@Model.id" data-what="@tag.what" data-value="@tag.code" aria-pressed="@tag.pressed">
-                                <span class="wm-tag" data-tag="@tag.code"></span><span class="me-auto">@tag.name</span>
-                                <span hidden="@(!tag.on)"><i data-lucide="check" aria-hidden="true"></i></span>
+                            <button type="button" class="dropdown-item d-flex align-items-center gap-2" data-do="@(tag.state == "on" ? "untag" : "tag")" data-id="@letter.id" data-value="@tag.tag" aria-pressed="@(tag.state == "on" ? "true" : "false")">
+                                <span class="wm-tag" data-tag="@tag.tag"></span><span class="me-auto">@tag.subject</span>
+                                <span hidden="@(tag.state != "on")"><i data-lucide="check" aria-hidden="true"></i></span>
                             </button>
                         </li>
                     }
@@ -78,31 +72,31 @@
     </div>
 </div>
 
-<div class="overflow-auto flex-fill" hidden="@Model.none" data-id="@Model.id" data-state="@Model.state">
+<div class="overflow-auto flex-fill" hidden="@(Model == null)" data-id="@letter.id" data-state="@letter.state">
     <div class="p-3 d-flex align-items-start gap-3 border-bottom">
         <span class="square-row rounded-circle bg-body-tertiary text-body-secondary d-none d-md-flex align-items-center justify-content-center flex-shrink-0" aria-hidden="true"><i data-lucide="user"></i></span>
         <div class="flex-fill wm-pane">
             <div class="d-flex align-items-baseline gap-2">
-                <div class="fw-semibold wm-text flex-fill wm-pane"><span class="visually-hidden">寄件者：</span>@Model.from</div>
-                <div class="sp-cap text-nowrap"><span class="visually-hidden">時間：</span>@Model.at</div>
+                <div class="fw-semibold wm-text flex-fill wm-pane"><span class="visually-hidden">寄件者：</span>@letter.from</div>
+                <div class="sp-cap text-nowrap"><span class="visually-hidden">時間：</span>@letter.created_text</div>
             </div>
-            <div class="sp-cap wm-text">收件者：@Model.to</div>
-            <div class="sp-cap wm-text" hidden="@(Model.cc == string.Empty)">副本：@Model.cc</div>
-            <div class="sp-cap wm-text" hidden="@(Model.bcc == string.Empty)">密件副本：@Model.bcc</div>
-            <h1 class="fs-body fw-normal m-0 pt-1 text-break" id="wmTitle" tabindex="-1"><span class="visually-hidden">主旨：</span>@Model.subject</h1>
-            <div class="@Model.look" role="status" hidden="@(Model.type != "sent")">@Model.state_text</div>
+            <div class="sp-cap wm-text">收件者：@letter.recipient_text</div>
+            <div class="sp-cap wm-text" hidden="@string.IsNullOrEmpty(letter.cc_text)">副本：@letter.cc_text</div>
+            <div class="sp-cap wm-text" hidden="@string.IsNullOrEmpty(letter.bcc_text)">密件副本：@letter.bcc_text</div>
+            <h1 class="fs-body fw-normal m-0 pt-1 text-break" id="wmTitle" tabindex="-1"><span class="visually-hidden">主旨：</span>@letter.subject</h1>
+            <div class="@(letter.state is "rejected" or "uncertain" ? "sp-warn" : "sp-cap")" role="status" hidden="@(letter.type != "sent")">@letter.state_text</div>
             <div class="wm-tags">
-                @foreach (var tag in Model.tags.Where(one => one.on))
+                @foreach (var tag in menu.Where(row => row.type == "letter_tag" && row.state == "on"))
                 {
-                    <span class="sp-cap d-inline-flex align-items-center gap-1"><span class="wm-tag" data-tag="@tag.code"></span>@tag.name</span>
+                    <span class="sp-cap d-inline-flex align-items-center gap-1"><span class="wm-tag" data-tag="@tag.tag"></span>@tag.subject</span>
                 }
             </div>
-            <partial name="Partials/Index/_Files" model="Model.files" />
+            <partial name="Partials/Index/_Files" model="files" />
         </div>
     </div>
 
-    <div class="p-3 wm-text" hidden="@(Model.html != string.Empty)">@Model.body</div>
-    <div class="p-3" hidden="@(Model.html == string.Empty)">
-        <rich-view html="@Model.html" label="內文"></rich-view>
+    <div class="p-3 wm-text" hidden="@(!string.IsNullOrEmpty(letter.screen_html))">@letter.text</div>
+    <div class="p-3" hidden="@string.IsNullOrEmpty(letter.screen_html)">
+        <rich-view html="@letter.screen_html" label="內文"></rich-view>
     </div>
 </div>
